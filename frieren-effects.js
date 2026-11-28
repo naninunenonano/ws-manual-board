@@ -61,17 +61,25 @@ function frierenRustMagic(p,done){
   frierenSearch(p,"銅像の錆を綺麗に取る魔法・黄のCX",card=>card.cx&&botDefinition(card)?.color==="黄",
     ()=>frierenToMemory(p,"勇者一行の像を思い出にする",card=>frierenIs(card,"S128-017"),()=>done()));
 }
-function frierenHeiterSearch(p,source,done){
+function frierenHeiterCosts(p,source){
+  const targets=stellaStage(p).filter(card=>card!==source);
+  if(p!==1)return targets;
+  const priority=card=>Number(frierenIs(card,"S136-006")&&!frierenEisenCount(p))*4+
+    Number(card.orientation===180)*2+Number(frierenIs(card,"S136-065"));
+  return targets.filter(card=>!frierenIs(card,"S136-001")&&!frierenIs(card,"S108-T04"))
+    .sort((a,b)=>priority(b)-priority(a)||botStats(p,a).power-botStats(p,b).power);
+}
+function frierenHeiterSearch(p,source,done,preferredNumber){
   const board=players[p],slot=stellaStageSlot(board,source);
   if(!slot){done();return}
-  const targets=stellaStage(p).filter(card=>card!==source&&(p!==1||!frierenIs(card,"S136-001")));
-  if(p===1)targets.sort((a,b)=>Number(a.orientation!==180)-Number(b.orientation!==180)||
-    botStats(p,a).power-botStats(p,b).power);
+  const targets=frierenHeiterCosts(p,source).filter(card=>!preferredNumber||card.orientation===180||
+    botDefinition(card)?.stats.level===0);
   stellaChoose(p,"ハイターと一緒に控え室に置くキャラ",targets,card=>{
     if(!card){done();return}
     stellaMove(board,stellaStageSlot(board,card),card,"waiting");
     stellaMove(board,slot,source,"waiting");
-    stellaLookAndTake(p,5,entry=>!entry.cx&&botEffectCard(entry).level>=1,false,done);
+    stellaLookAndTake(p,5,entry=>!entry.cx&&botEffectCard(entry).level>=1,false,done,
+      preferredNumber?entry=>frierenIs(entry,preferredNumber):undefined);
   },{optional:true});
 }
 function frierenChooseSlot(p,card,title,place,cancel,{botOrder=botSlots}={}){
@@ -192,13 +200,19 @@ function frierenTdCombo(p,source,done){
   if(!frierenNamedCx(p,"S108-T09")||!frierenOther(p,source).length){done();return}
   stellaLookAndTake(p,4,frierenAlly,false,done);
 }
+function frierenBotCanPayVow(p){
+  const board=players[p];
+  return board.level.length===0&&(match.bot.frierenVowClockPaid??0)<2&&
+    board.stock.length>0&&board.deck.length>0;
+}
 function frierenVowSearch(p,source,done){
   const board=players[p];
-  if(!board.stock.length||!board.deck.length){done();return}
+  if(!board.stock.length||!board.deck.length||p===1&&!frierenBotCanPayVow(p)){done();return}
   stellaConfirm(p,"1ストックと山札の上1枚をクロックに置いて、Lv1以下のキャラを探す？",use=>{
     if(!use){done();return}
     autoRulePay(p,1);
     botMove(board,"deck",board.deck.length-1,"clock");
+    if(p===1)match.bot.frierenVowClockPaid=(match.bot.frierenVowClockPaid??0)+1;
     resolveBoardRules(p,()=>{
       if(board.level.length>=4){done();return}
       frierenSearch(p,"Lv1以下のキャラを山札から選ぶ",
@@ -275,10 +289,25 @@ function frierenGrant(p,title,targets,{power=0,ability},done){
   });
 }
 function frierenSpellPower(p,source,done){
-  frierenGrant(p,"フリーレン・パワー＋1500するキャラ",stellaStage(p).filter(frierenAlly),{power:1500},done);
+  const allies=stellaStage(p).filter(frierenAlly);
+  if(p===1){
+    const board=players[p];
+    const candidates=allies.filter(card=>autoRuleAttackAllowed(p,stellaStageSlot(board,card),card));
+    const ranked=candidates.map(card=>({card,score:autoRuleBestBotFront(p,card).score}));
+    ranked.sort((a,b)=>b.score-a.score);
+    if(ranked.length)allies.splice(0,allies.length,...ranked.map(entry=>entry.card));
+  }
+  frierenGrant(p,"フリーレン・パワー＋1500するキャラ",allies,{power:1500},done);
 }
 function frierenSpellRetreat(p,source,done){
-  frierenGrant(p,"リバース時に仲間を後列へ動かせるキャラ",stellaStage(p),{ability:"frieren-reverse-retreat"},done);
+  let targets=stellaStage(p);
+  if(p===1){
+    const plans=autoRuleBestBotFront(p).plans.filter(plan=>plan.target&&
+      !plan.attacker.gainedAbilities?.includes("frieren-reverse-retreat"));
+    plans.sort((a,b)=>autoRuleBotAttackScore(b)-autoRuleBotAttackScore(a));
+    targets=plans.map(plan=>plan.attacker);
+  }
+  frierenGrant(p,"リバース時に仲間を後列へ動かせるキャラ",targets,{ability:"frieren-reverse-retreat"},done);
 }
 function frierenRetreat(p,source,done){
   const board=players[p];
@@ -286,6 +315,11 @@ function frierenRetreat(p,source,done){
   if(!empty.length){done();return}
   const others=stellaStage(p).filter(card=>card.uid!==source.uid&&oshiCanMove(card)&&
     (p!==1||stellaStageSlot(board,card).startsWith("front")&&card.orientation===90));
+  if(p===1){
+    const priority=card=>Number(frierenIs(card,"S136-001"))*10+
+      Number(autoRuleBotHasCombo(card,board.hand))*5+(botDefinition(card)?.stats.level??0);
+    others.sort((a,b)=>priority(b)-priority(a));
+  }
   stellaChoose(p,"レストして後列へ動かすキャラ",others,card=>{
     if(!card){done();return}
     function place(slot){

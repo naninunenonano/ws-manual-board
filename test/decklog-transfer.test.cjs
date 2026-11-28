@@ -4015,3 +4015,208 @@ test("勇者一行Botは山札9枚中CX5枚なら手札6枚でも集中を2回�
   assert.equal(page.run("opponent.stock.length"),0);
   assert.equal(page.run("opponent.hand.length"),11);
 });
+
+test("魔法の世界フリーレンは＋1500で勝てるキャラに強化と後列移動を与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid,botPower)=>({id:"SFN/"+n,uid,botPower,cx:false,faceUp:true,orientation:0});
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="main";
+    const weak=fri("S136-078","spell",500);
+    const matchUp=fri("S108-T13","himmel",2000);
+    opponent.front0.push(weak);
+    opponent.front1.push(matchUp);
+    for(let i=0;i<3;i++)own["front"+i].push({...card("001","enemy-"+i),botPower:3200});
+    frierenSpellPower(1,weak,()=>frierenSpellRetreat(1,weak,()=>{}));
+  `);
+  assert.equal(page.run("weak.turnPowerBonus"),undefined);
+  assert.equal(page.run("matchUp.turnPowerBonus"),1500);
+  assert.equal(page.run("matchUp.gainedAbilities[0]"),"frieren-reverse-retreat");
+});
+
+test("Botは後列移動を使えるキャラより先に別のキャラで攻撃し、攻撃済みの集中役を守る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid,botPower)=>({id:"SFN/"+n,uid,botPower,cx:false,faceUp:true,orientation:0});
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="attack";
+    const source=fri("S136-078","spell",4000);
+    source.gainedAbilities=["frieren-reverse-retreat"];
+    const brainstorm=fri("S136-001","brainstorm",500);
+    const standing=fri("S108-T13","standing",2000);
+    opponent.front0.push(source);
+    opponent.front1.push(brainstorm);
+    opponent.front2.push(standing);
+    own.front2.push({...card("001","enemy"),botPower:2000});
+    const attacked=[];
+    autoRuleAttack=(p,slot,uid)=>attacked.push(uid);
+    autoRuleBotStep();
+    brainstorm.orientation=90;
+    autoRuleBotStep();
+    frierenRetreat(1,source,()=>{});
+  `);
+  assert.equal(page.run("attacked.join()"),"brainstorm,spell");
+  assert.equal(page.run("opponent.back0[0].uid"),"brainstorm");
+  assert.equal(page.run("opponent.front2[0].uid"),"standing");
+});
+
+test("勇者一行Botは後攻1ターン目、集中役も前列に回して3回攻撃を狙う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid)=>({id:"SFN/"+n,uid,cx:false,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.firstPlayer=0;
+    match.turn.player=1;
+    match.turn.number=2;
+    match.turn.phase="main";
+    opponent.hand.push(fri("S136-001","brainstorm"),fri("S136-076","fern"),fri("S136-078","spell"));
+    opponent.deck.push(fri("S136-076","reserve"));
+    own.deck.push(card("001","reserve2"));
+    own.front1.push({...card("001","enemy"),botPower:2800});
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("match.turn.phase"),"climax");
+  assert.equal(page.run("botSlots.slice(0,3).filter(slot=>autoRuleReadyAttacker(opponent[slot].at(-1))).length"),3);
+  assert.equal(page.run("opponent.stock.length"),0);
+});
+
+test("勇者一行Botは0-5から旅の絆を残してクロックし、そのターンにレベル1へ上がる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid,cx=false)=>({id:"SFN/"+n,uid,cx,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.decks[1]=frierenDeck;
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="clock";
+    for(let i=0;i<5;i++)opponent.clock.push(fri("S136-006","clock-"+i));
+    opponent.hand.push(fri("S136-002","vow"),fri("S136-076","clockable"),fri("S136-078","spare"),
+      fri("S108-T09","combo",true));
+    opponent.stock.push(fri("S136-076","payment"));
+    opponent.deck.push(fri("S136-076","reserve"),fri("S108-T04","level-one"),
+      fri("S136-006","level-up"),fri("S136-076","draw-two"),fri("S136-076","draw-one"));
+    own.deck.push(card("001","reserve2"));
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("opponent.clock.length"),6);
+  assert.equal(page.run('opponent.hand.some(card=>card.uid==="vow")'),true);
+  page.run("autoRuleBotStep()");
+  assert.equal(page.run("opponent.level.length"),1);
+  assert.equal(page.run('opponent.front0[0].uid'),"vow");
+  assert.equal(page.run('botSlots.slice(0,3).some(slot=>opponent[slot].some(card=>card.uid==="level-one"))'),true);
+});
+
+test("旅の絆のBotはレベル0で合計2枚までクロックに置き、レベル1では使わない",async()=>{
+  for(const level of [0,1]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const fri=(n,uid)=>({id:"SFN/"+n,uid,cx:false,faceUp:true,orientation:0});
+      match.turn.player=1;
+      match.turn.phase="main";
+      if(${level})opponent.level.push(fri("S136-006","level"));
+      for(let i=0;i<3;i++){
+        opponent.stock.push(fri("S136-076","payment-"+i));
+        opponent["front"+i].push(fri("S136-002","vow-"+i));
+      }
+      for(let i=0;i<8;i++)opponent.deck.push(fri("S136-076","deck-"+i));
+      for(let i=0;i<3;i++)frierenVowSearch(1,opponent["front"+i][0],()=>{});
+    `);
+    assert.equal(page.run("opponent.clock.length"),level===0?2:0);
+    assert.equal(page.run("opponent.stock.length"),level===0?1:3);
+  }
+});
+
+test("レベル1の勇者一行Botは像を集中より優先し、3面目のヒンメルを出す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid,cx=false)=>({id:"SFN/"+n,uid,cx,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="main";
+    opponent.level.push(fri("S136-006","level"));
+    opponent.front0.push(fri("S108-T04","hero-0"));
+    opponent.front1.push(fri("S108-T04","hero-1"));
+    opponent.front2.push(fri("S136-076","front-2"));
+    opponent.back0.push(fri("S136-001","brainstorm"));
+    opponent.back1.push(fri("S128-017","statue"));
+    opponent.waiting.push(fri("S108-T04","hero-2"));
+    opponent.hand.push(fri("S108-T09","adventure",true));
+    opponent.stock.push(fri("S136-076","cost"));
+    for(let i=0;i<15;i++)opponent.deck.push(fri("S136-076","deck-"+i));
+    own.deck.push(card("001","reserve"));
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("match.turn.phase"),"climax");
+  assert.equal(page.run('botSlots.slice(0,3).filter(slot=>frierenIs(opponent[slot].at(-1),"S108-T04")).length'),3);
+  assert.equal(page.run("opponent.deck.length"),13);
+  assert.equal(page.run("opponent.back0[0].orientation"),0);
+});
+
+test("勇者一行Botは旅の日常ハイターとアイゼンを使い、集中より先に3面目を探す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid,cx=false)=>({id:"SFN/"+n,uid,cx,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="main";
+    opponent.level.push(fri("S136-006","level"));
+    opponent.front0.push(fri("S108-T04","hero-0"));
+    opponent.front1.push(fri("S108-T04","hero-1"));
+    opponent.back0.push(fri("S136-001","brainstorm"));
+    opponent.back1.push(fri("S136-005","heiter"));
+    opponent.hand.push(fri("S108-T09","adventure",true),fri("S136-006","eisen"));
+    opponent.stock.push(fri("S136-076","stock"));
+    for(let i=0;i<6;i++)opponent.deck.push(fri("S136-076","deck-"+i));
+    opponent.deck.push(fri("S108-T04","hero-2"),fri("S128-003","lv3"));
+    own.deck.push(card("001","reserve"));
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("match.turn.phase"),"climax");
+  assert.equal(page.run('opponent.waiting.some(card=>card.uid==="heiter")&&opponent.waiting.some(card=>card.uid==="eisen")'),true);
+  assert.equal(page.run('botSlots.slice(0,3).filter(slot=>frierenIs(opponent[slot].at(-1),"S108-T04")).length'),3);
+  assert.equal(page.run("opponent.stock.length"),1);
+  assert.equal(page.run("opponent.back0[0].orientation"),0);
+});
+
+test("勇者一行Botはレベル2で旅立ちヒンメルを集め、展開札がなければ出せる札を取る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid)=>({id:"SFN/"+n,uid,cx:false,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.decks[1]=frierenDeck;
+    const targets=[fri("S128-003","finisher"),fri("S136-076","fern")];
+    const best=()=>autoRuleBotOrderOpening(1,targets)[0].uid;
+    opponent.hand.push(fri("S136-076","playable"));
+  `);
+  assert.equal(page.run("best()"),"fern");
+  page.run('opponent.level.push(fri("S136-006","level1"),fri("S136-006","level2"))');
+  assert.equal(page.run("best()"),"finisher");
+  page.run("opponent.hand.length=0");
+  assert.equal(page.run("best()"),"fern");
+});
+
+test("勇者一行Botのハイターは対応CXがなければ上5枚から像を優先する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid)=>({id:"SFN/"+n,uid,cx:false,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.decks[1]=frierenDeck;
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="main";
+    opponent.level.push(fri("S136-006","level"));
+    opponent.front0.push(fri("S108-T04","hero"));
+    opponent.front1.push(fri("S136-006","eisen"));
+    opponent.back0.push(fri("S136-005","heiter"));
+    for(let i=0;i<6;i++)opponent.deck.push(fri("S136-076","deck-"+i));
+    opponent.deck.push(fri("S128-017","statue"),fri("S108-T04","another-hero"));
+    own.deck.push(card("001","reserve"));
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("match.turn.phase"),"climax");
+  assert.equal(page.run("opponent.hand[0].uid"),"statue");
+});
