@@ -83,10 +83,11 @@ function stellaRevealTop(p,done){
     stellaShow(p,"山札の上を公開",top?[top]:[],()=>done(top));
   });
 }
-function stellaLookAndTake(p,max,filter,stockSecond,done){
+function stellaLookAndTake(p,max,filter,stockSecond,done,prefer){
   const board=players[p];
   botLookUpTo(p,max,viewed=>{
     const candidates=autoRuleBotOrderOpening(p,viewed.filter(filter));
+    if(p===1&&prefer)candidates.sort((a,b)=>Number(prefer(b))-Number(prefer(a)));
     stellaChoose(p,"手札に加えるカード",candidates,hand=>{
       function finish(stock){
         stellaShow(p,"選んだカードを公開",[hand,stock].filter(Boolean),()=>{
