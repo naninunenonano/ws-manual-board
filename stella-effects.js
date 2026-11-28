@@ -381,7 +381,222 @@ function stellaFirenHoliday(p,source,done){
     mill(2);
   });
 }
+const stellaAllyOrEvent=card=>stellaAlly(card)||botDefinition(card)?.type==="event";
+const stellaOthers=(p,source)=>stellaStage(p).filter(card=>card.uid!==source.uid&&stellaAlly(card)).length;
+const stellaHasMarker=card=>Boolean(card.markers?.length);
+
+function stellaLookAndTakeSeveral(p,max,limit,done){
+  const board=players[p];
+  botLookUpTo(p,max,viewed=>{
+    const candidates=autoRuleBotOrderOpening(p,viewed.filter(stellaAlly)),picked=[];
+    function finish(){
+      stellaShow(p,"選んだカードを公開",picked,()=>{
+        for(const card of viewed)stellaMove(board,"deck",card,picked.includes(card)?"hand":"waiting");
+        resolveBoardRules(p,done);
+      });
+    }
+    function choose(){
+      if(picked.length>=limit){finish();return}
+      stellaChoose(p,"手札に加えるカード（残り"+(limit-picked.length)+"枚まで）",
+        candidates.filter(card=>!picked.includes(card)),card=>{
+          if(!card){finish();return}
+          picked.push(card);
+          choose();
+        },{optional:true,shown:viewed.filter(card=>!picked.includes(card))});
+    }
+    choose();
+  });
+}
+
+function stellaPayCombo(p,title,cost,filter,apply,done){
+  const board=players[p];
+  const candidates=board.hand.filter(filter);
+  if(board.stock.length<cost||!candidates.length){done();return}
+  if(p===1)candidates.sort((a,b)=>Number(Boolean(b.cx))-Number(Boolean(a.cx))||
+    (botEffectCard(b).level??0)-(botEffectCard(a).level??0));
+  stellaChoose(p,title+"・"+(cost?cost+"ストックと":"")+"控え室に置く手札",candidates,card=>{
+    if(!card){done();return}
+    autoRulePay(p,cost);
+    stellaMove(board,"hand",card,"waiting");
+    apply();
+  },{optional:true});
+}
+
+function stellaHealOnPlay(p,source,done){
+  const board=players[p];
+  if(stellaIs(source,"T18"))autoRuleAddTurnStat(source,"power",1500);
+  const top=board.clock.at(-1);
+  if(!top){done();return}
+  stellaConfirm(p,"クロックの一番上を控え室に置く？",use=>{
+    if(use)stellaMove(board,"clock",top,"waiting");
+    done();
+  });
+}
+
+function stellaMistyCombo(p,source,done){
+  const board=players[p],slot=stellaStageSlot(board,source);
+  if(!slot){done();return}
+  stellaConfirm(p,"ミスティを手札に戻して控え室のキャラをストックに置く？",use=>{
+    if(!use){done();return}
+    stellaMove(board,slot,source,"hand");
+    stellaChoose(p,"ストックに置くキャラ",board.waiting.filter(stellaAlly),card=>{
+      if(card)stellaMove(board,"waiting",card,"stock");
+      done();
+    });
+  });
+}
+
+function stellaSeinaSplit(p,source,done,context){
+  if((botStats(p,source).soul??0)>4){done();return}
+  stellaPayCombo(p,"通常ダメージをソウルの回数の1点に分ける",3,card=>stellaIs(card,"028"),()=>{
+    context.splitAttackDamage?.();
+    done();
+  },done);
+}
+
+function stellaFuyukaCombo(p,source,done){
+  const target=1-p,level=players[target].level.length;
+  if(level<2){done();return}
+  const damage=level>=3?3:2;
+  stellaPayCombo(p,"相手に"+damage+"ダメージ",damage===3?1:0,()=>true,
+    ()=>botAbilityDamage(target,damage,done,source),done);
+}
+
+function stellaShiaStand(p,source,done){
+  if(stellaHasMarker(source))source.orientation=0;
+  done();
+}
+
+function stellaKohakuMill(p,source,done){
+  const board=players[p];
+  function mill(remaining){
+    if(!remaining||board.level.length>=4){done();return}
+    stellaConfirm(p,"山札の上1枚を控え室に置く？",use=>{
+      if(!use){done();return}
+      let revealed;
+      botRevealTop(p,card=>{
+        revealed=card;
+        card.faceUp=true;
+        board.waiting.push(card);
+        recordBotMovement(p,card,"deck","waiting");
+      },found=>{
+        if(!found){done();return}
+        stellaShow(p,"控え室に置いたカード",[revealed],()=>{
+          if(!stellaAllyOrEvent(revealed)||!stellaMove(board,"waiting",revealed,"hand")){done();return}
+          mill(remaining-1);
+        });
+      });
+    });
+  }
+  mill(2);
+}
+
+function stellaNazunaCombo(p,source,done){
+  const board=players[p];
+  stellaRevealTop(p,top=>{
+    if(!top){done();return}
+    const level=top.cx?0:botEffectCard(top).level;
+    const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(card=>
+      botDefinition(card)?.type==="character"&&botEffectCard(card).level<=level));
+    stellaChoose(p,"控え室から手札に戻すキャラ（Lv"+level+"以下）",candidates,card=>{
+      if(card)stellaMove(board,"waiting",card,"hand");
+      if(level!==0||!stellaHasMarker(source)){done();return}
+      stellaConfirm(p,"公開した山札の上1枚をストックに置く？",use=>{
+        if(use)stellaMove(board,"deck",top,"stock");
+        resolveBoardRules(p,done);
+      });
+    },{optional:true});
+  });
+}
+
+function stellaChitoseCombo(p,source,done){
+  if(!stellaHasMarker(source)){done();return}
+  const board=players[p],target=1-p,rival=players[target];
+  const blue=card=>botDefinition(card)?.color==="青";
+  const count=Math.max(0,rival.waiting.filter(card=>card.cx).length-2);
+  const options=[];
+  if(board.stock.length>=1&&board.hand.length)options.push({
+    label:"1ストックと手札1枚で3ダメージ",
+    run:()=>stellaPayCombo(p,"相手に3ダメージ",1,()=>true,()=>botAbilityDamage(target,3,done,source),done)
+  });
+  if(board.stock.length>=3&&board.hand.some(blue))options.push({
+    label:"3ストックと青の手札1枚で1ダメージ×"+count,
+    run:()=>stellaPayCombo(p,"相手に1ダメージ×"+count,3,blue,()=>{
+      function repeat(left){
+        if(!left||rival.level.length>=4){done();return}
+        botAbilityDamage(target,1,()=>repeat(left-1),source);
+      }
+      repeat(count);
+    },done)
+  });
+  if(!options.length){done();return}
+  if(p===1){(count>=3?options.at(-1):options[0]).run();return}
+  const body=showResolution("チトセ・CXコンボ",[]);
+  for(const option of options)deckButton(body,option.label,()=>{closeResolution();option.run()});
+  deckButton(body,"使わない",()=>{closeResolution();done()});
+}
+
+function stellaAyameCombo(p,source,done){
+  stellaRevealTop(p,top=>{
+    if(!top){done();return}
+    stellaLookAndTakeSeveral(p,4,botTriggerIcons(p,top).includes("ソウル")?2:1,done);
+  });
+}
+
+function stellaReverseActions(p,source,target){
+  return stellaIs(source,"095")?botTriggeredActions(p,source,"on_battle_opponent_reverse",{opposingUid:target.uid}):[];
+}
+
+function stellaCalmCx(p,source,done){
+  const board=players[p];
+  stellaChoose(p,"穏やかな時間・ストックに置くLv1以下のキャラ",board.waiting.filter(card=>
+    botDefinition(card)?.type==="character"&&botEffectCard(card).level<=1),card=>{
+    if(card)stellaMove(board,"waiting",card,"stock");
+    for(const ally of stellaStage(p))autoRuleAddTurnStat(ally,"soul",1);
+    done();
+  },{optional:true});
+}
+
+function stellaFreesiaCombo(p,source,done){
+  if(!stellaHasMarker(source)){done();return}
+  const board=players[p],cx=board.cx.find(card=>stellaIs(card,"100"));
+  if(!cx){done();return}
+  stellaConfirm(p,"CXを控え室に置いて山札を4枚まで見る？",use=>{
+    if(!use){done();return}
+    stellaMove(board,"cx",cx,"waiting");
+    stellaLookAndTakeSeveral(p,4,4,done);
+  });
+}
+
+function stellaTrialKohakuCombo(p,source,done){
+  if(!stellaHasMarker(source)){done();return}
+  const target=1-p;
+  stellaPayCombo(p,"相手に2ダメージ",1,stellaAlly,()=>{
+    botAbilityDamage(target,2,result=>{
+      if(result.cancelled||!result.cards.length||players[target].level.length>=4){done();return}
+      stellaConfirm(p,"相手の山札の上1枚をクロックに置く？",use=>{
+        if(!use){done();return}
+        botRevealTop(target,card=>{
+          card.faceUp=true;
+          players[target].clock.push(card);
+          recordBotMovement(target,card,"deck","clock");
+        },done);
+      });
+    },source);
+  },done);
+}
+
 const stellaActions={
+  "stella-standby-play":(p,source,done)=>oshiStandby(p,done),
+  "stella-calm-play":stellaCalmCx,"stella-combo-heal":stellaHealOnPlay,
+  "stella-misty-combo":stellaMistyCombo,"stella-seina-split":stellaSeinaSplit,
+  "stella-minerva-combo":(p,source,done)=>stellaLookAndTake(p,6,stellaAllyOrEvent,false,done),
+  "stella-fuyuka-combo":stellaFuyukaCombo,"stella-shia-combo":stellaShiaStand,
+  "stella-kohaku-mill":stellaKohakuMill,"stella-nazuna-combo":stellaNazunaCombo,
+  "stella-chitose-combo":stellaChitoseCombo,"stella-ayame-combo":stellaAyameCombo,
+  "stella-freesia-combo":stellaFreesiaCombo,
+  "stella-trial-seina-combo":(p,source,done)=>stellaLookAndTake(p,4,stellaAlly,false,done),
+  "stella-trial-kohaku-combo":stellaTrialKohakuCombo,
   "shia-recover-entry":stellaShiaRecover,"shia-recover-leave":stellaShiaRecover,
   "otoha-backup-soul":stellaOtohaBackup,
   "kohaku-deploy":stellaKohakuDeploy,"kohaku-swap":stellaKohakuSwap,
@@ -392,8 +607,24 @@ const stellaActions={
   "shimiao-look":stellaShimiao,"freesia-reveal":stellaFreesia,"teresa-recall":stellaTeresa
 };
 function stellaPower(p,card){
-  const shimiao=stellaIs(card,"071");
-  if(!shimiao&&!stellaIs(card,"068"))return 0;
-  if(!stellaStage(p).every(stellaAlly))return 0;
-  return shimiao?3000:match.turn.player===p?500:1500;
+  if(!botCatalog||!stellaStageSlot(players[p],card))return 0;
+  const ownTurn=match.turn.player===p,other=stellaOthers(p,card);
+  let power=0;
+  if(stellaAlly(card)){
+    power+=1500*botSlots.slice(0,3).filter(slot=>players[p][slot].some(source=>
+      source.faceUp&&stellaIs(source,"037"))).length;
+  }
+  if(stellaIs(card,"036")&&stellaHasMarker(card))power+=4500;
+  if(stellaIs(card,"084")&&other>=2)power+=4000;
+  if(ownTurn){
+    if(stellaIs(card,"051")||stellaIs(card,"059")&&other>=1)power+=3000;
+    if(stellaIs(card,"069"))power+=2000;
+    if(stellaIs(card,"095"))power+=1000*other;
+    if(stellaIs(card,"T06")&&other>=2)power+=4000;
+  }
+  if(stellaStage(p).every(stellaAlly)){
+    if(stellaIs(card,"071"))power+=3000;
+    if(stellaIs(card,"068"))power+=ownTurn?500:1500;
+  }
+  return power;
 }

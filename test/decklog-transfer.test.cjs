@@ -3375,7 +3375,7 @@ test("カード情報のみの収録カードを含むデッキはBot戦を開�
   await page.settle();
   page.run(`
     const newDeck={...stellaDeck,cards:stellaDeck.cards.map(card=>
-      card.id==="STS/W140-094"?{...card,id:"STS/W140-005"}:card)};
+      card.id==="STS/W140-094"?{...card,id:"STS/W140-006"}:card)};
     startBotMatch(newDeck,stellaCustomScenario,stellaDeck);
   `);
   assert.equal(page.run("isDeckSetup()"),true);
@@ -4219,4 +4219,230 @@ test("勇者一行Botのハイターは対応CXがなければ上5枚から像�
   `);
   assert.equal(page.run("match.turn.phase"),"climax");
   assert.equal(page.run("opponent.hand[0].uid"),"statue");
+});
+
+test("ステラソラのCX14種と対応キャラを通常版・パラレル版で認識する",async()=>{
+  const page=await launchStellaAbility();
+  const pairs={
+    "002":"031","004":"032","005":"033","028":"034","036":"064","037":"065","051":"066",
+    "059":"067","069":"097","070":"098","084":"100","095":"099","T06":"T11","T18":"T20"
+  };
+  for(const [source,cx] of Object.entries(pairs)){
+    assert.equal(page.run(`autoRuleBotComboCx(card("${source}","source"))`),"STS/W140-"+cx);
+    assert.equal(page.run(`Boolean(botDefinition(card("${source}","source")).catalogOnly)`),false);
+    assert.equal(page.run(`Boolean(botDefinition(card("${cx}","cx",true)).catalogOnly)`),false);
+    for(const variant of page.run(`botDefinition(card("${cx}","cx",true)).variants`)){
+      assert.ok(page.run(`sameBotCardNumber(${JSON.stringify(variant)},"STS/W140-${cx}")`),variant);
+      assert.ok(page.run(`isKnownClimaxImage(${JSON.stringify(variant)})`),variant);
+    }
+  }
+});
+
+test("ミスティはCX配置時に自身を手札に戻し、スタンバイで登場したシアはアタック開始時にスタンドする",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;
+    opponent.back0.push(card("005","misty"));
+    opponent.waiting.push(card("002","recover"));
+    opponent.hand.push(card("033R","treasure",true));
+    opponent.deck.push(card("001","deck"));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"cx",done));
+  `);
+  assert.equal(page.run("opponent.stock[0].uid"),"recover");
+  assert.equal(page.run("opponent.hand[0].uid"),"misty");
+  page.run(`
+    opponent.cx.length=0;
+    opponent.front1.push(card("002","ally"));
+    opponent.level.push(card("036","lv1"));
+    opponent.waiting.push(card("051","shia"));
+    opponent.hand.unshift(card("066R","standby",true));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"cx",done));
+  `);
+  assert.equal(page.run("opponent.front0[0].orientation"),90);
+  page.run(`
+    opponent.front0[0].markers=[{card:card("007","marker"),faceUp:true}];
+    runRuleOperation(autoRuleAttackStart);
+  `);
+  assert.equal(page.run("opponent.front0[0].orientation"),0);
+});
+
+test("セイナの通常ダメージはトリガーのソウルを加算してから1点ずつキャンセル判定する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+    opponent.front0.push(card("028","seina"));
+    opponent.hand.push(card("028S","discard"));
+    for(let i=0;i<3;i++)opponent.stock.push(card("001","cost"+i));
+    opponent.cx.push(card("034R","cx",true));
+    opponent.deck.push(card("001","reserve"),card("028","soul"));
+    for(let i=0;i<7;i++)own.deck.push(card("001","damage"+i));
+    own.deck.push(card("031","cancel",true));
+    autoRuleAttack(1,"front0","seina","direct");
+  `);
+  assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),"soul");
+  assert.equal(page.run("own.waiting[0].uid"),"cancel");
+  assert.equal(page.run("own.clock.length"),4);
+  const actions=Array.from(page.run("match.bot.battleLog.map(entry=>entry.text)"));
+  assert.ok(actions.findIndex(action=>action.startsWith("トリガーチェック"))<actions.indexOf("CXでダメージをキャンセル"));
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("フリージアとナズナのアタック終了時連動は通常ダメージとバトルの後に解決する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.bot.battleLog=[];match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+    opponent.front0.push({...card("084","freesia"),markers:[{card:card("007","marker"),faceUp:true}]});
+    opponent.back0.push(card("001","ally1"));
+    opponent.back1.push(card("036","ally2"));
+    opponent.cx.push(card("100R","cx",true));
+    own.front2.push(card("001","defender"));
+    for(let i=0;i<7;i++)own.deck.push(card("001","damage"+i));
+    for(let i=0;i<5;i++)opponent.deck.push(card("036","take"+i));
+    opponent.deck.push(card("001","trigger"));
+    autoRuleAttack(1,"front0","freesia","front");
+  `);
+  assert.equal(page.run("own.front2[0].orientation"),180);
+  assert.equal(page.run("opponent.hand.length"),4);
+  assert.equal(page.run("own.clock.length"),2);
+  const actions=Array.from(page.run("match.bot.battleLog.map(entry=>entry.text)"));
+  assert.ok(actions.findIndex(action=>action.startsWith("バトル"))<actions.indexOf("CX → 控え室"));
+  assert.equal(page.run("opponent.cx.length"),0);
+
+  page.run(`
+    opponent.front0[0]={...card("069","nazuna"),markers:[{card:card("007","marker2"),faceUp:true}]};
+    opponent.cx.push(card("097R","cx2",true));
+    opponent.waiting.push(card("001","recovered"),card("028","too-high"));
+    opponent.deck.push(card("031","stock-target",true),card("001","second-trigger"));
+    own.deck.push(card("032","cancel",true));
+    own.front2.length=0;
+    autoRuleAttack(1,"front0","nazuna","direct");
+  `);
+  assert.equal(page.run("opponent.stock.at(-1).uid"),"stock-target");
+  assert.ok(page.run('opponent.hand.some(c=>c.uid==="recovered")'));
+  assert.ok(page.run('opponent.waiting.some(c=>c.uid==="too-high")'));
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("穏やかな時間はLv1以下をストックに置き、アヤメはバトル相手のリバース後に最大2枚取る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.bot.battleLog=[];match.turn.player=1;match.turn.number=2;
+    opponent.front0.push(card("095","ayame"));
+    opponent.back0.push(card("001","ally"));
+    opponent.hand.push(card("099R","calm",true));
+    opponent.waiting.push(card("028","too-high"),card("001","resource"));
+    opponent.deck.push(card("001","reserve"),card("001","take"),card("028","soul-top"),card("001","trigger"));
+    own.front2.push(card("001","target"));
+    own.deck.push(card("001","reserve"),card("001","second"),card("001","first"));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"cx",done));
+    autoRuleAttack(1,"front0","ayame","front");
+  `);
+  assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),"resource,trigger");
+  assert.equal(page.run("own.clock.length"),2);
+  assert.equal(page.run("opponent.hand.length"),2);
+  assert.ok(page.run("opponent.hand.some(c=>c.uid==='soul-top')"));
+  assert.equal(page.run("own.front2[0].orientation"),180);
+  assert.equal(page.run("ruleBusy"),false);
+  page.run('botMove(opponent,"front0",0,"hand");botMove(opponent,"hand",opponent.hand.length-1,"front0")');
+  assert.equal(page.run("botStats(1,opponent.front0[0]).soul"),1);
+});
+
+test("コハクのTD連動は2点が通った場合のみトリガー前にクロックを追加する",async()=>{
+  for(const cancel of [true,false]){
+    const page=await launchStellaAbility();
+    page.run(`
+      match.bot.battleLog=[];match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+      opponent.front0.push({...card("T18","kohaku"),markers:[{card:card("007","marker"),faceUp:true}]});
+      opponent.cx.push(card("T20S","combo",true));
+      opponent.stock.push(card("001","stock"));
+      opponent.hand.push(card("T06","discard"));
+      opponent.deck.push(card("001","reserve"),card("001","trigger"));
+      for(let i=0;i<8;i++)own.deck.push(card("001","damage"+i));
+      if(${cancel})own.deck.push(card("031","cancel",true));
+      else own.deck.splice(4,0,card("032","normal-cancel",true));
+      autoRuleAttack(1,"front0","kohaku","direct");
+    `);
+    const actions=Array.from(page.run("match.bot.battleLog.map(entry=>entry.text)"));
+    assert.equal(actions.includes("山札 → クロック"),!cancel);
+    if(!cancel)assert.ok(actions.indexOf("山札 → クロック")<actions.findIndex(action=>action.startsWith("トリガーチェック")));
+    assert.equal(page.run("ruleBusy"),false);
+  }
+});
+
+test("ミネルバ・コハク・TDセイナはアタック宣言時にそれぞれの条件で手札を増やす",async()=>{
+  for(const [source,cx,top,expected] of [
+    ["036","064R",["030","033"],"event"],
+    ["059","067A",["030","001"],"character,event"],
+    ["059","067A",["033","001"],""],
+    ["T06","T11S",["030","001"],"character"]
+  ]){
+    const page=await launchStellaAbility();
+    page.run(`
+      match.bot.battleLog=[];match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+      opponent.front0.push(card("${source}","source"));
+      opponent.back0.push(card("001","ally"));
+      opponent.cx.push(card("${cx}","combo",true));
+      opponent.deck.push(card("031","reserve",true),card("001","trigger"),card("031","filler",true));
+      if("${source}"==="036")for(let i=0;i<3;i++)opponent.deck.push(card("031","extra"+i,true));
+      opponent.deck.push(
+        card("${top[1]}","${top[1]==="001"?"character":"miss"}",${top[1]==="033"}),
+        card("${top[0]}","${top[0]==="030"?"event":"miss-first"}",${top[0]==="033"}));
+      own.deck.push(card("001","reserve"),card("031","cancel",true));
+      autoRuleAttack(1,"front0","source","direct");
+    `);
+    assert.equal(page.run("opponent.hand.map(c=>c.uid).sort().join()"),expected,source);
+    assert.equal(page.run("ruleBusy"),false);
+    const actions=Array.from(page.run("match.bot.battleLog.map(entry=>entry.text)"));
+    const recovery=actions.findIndex(action=>action.endsWith("→ 手札")||action.startsWith("選んだカードを公開"));
+    if(expected)assert.ok(recovery>=0&&recovery<actions.findIndex(action=>action.startsWith("トリガーチェック")));
+  }
+});
+
+test("フユカのバーンは宣言時、チトセの連続バーンは通常ダメージの後に解決する",async()=>{
+  for(const [source,cx,level,expected] of [["037","065",2,2],["037","065",3,3],["070","098",2,1]]){
+    const page=await launchStellaAbility();
+    page.run(`
+      match.bot.battleLog=[];match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+      opponent.front0.push({...card("${source}","source"),markers:[{card:card("007","marker"),faceUp:true}]});
+      opponent.back0.push(card("001","ally1"));
+      opponent.back1.push(card("001","ally2"));
+      opponent.cx.push(card("${cx}","combo",true));
+      for(let i=0;i<3;i++)opponent.stock.push(card("001","cost"+i));
+      opponent.hand.push(card("069","blue"));
+      opponent.deck.push(card("031","reserve",true),card("001","trigger"));
+      for(let i=0;i<${level};i++)own.level.push(card("001","level"+i));
+      for(let i=0;i<5;i++)own.waiting.push(card("031","waiting"+i,true));
+      for(let i=0;i<8;i++)own.deck.push(card("001","damage"+i));
+      if("${source}"==="070")own.deck.push(card("032","cancel",true));
+      else own.deck.splice(8-${expected},0,card("032","cancel",true));
+      autoRuleAttack(1,"front0","source","direct");
+    `);
+    const actions=Array.from(page.run("match.bot.battleLog.map(entry=>entry.text)"));
+    const trigger=actions.findIndex(action=>action.startsWith("トリガーチェック"));
+    const damage=actions.indexOf("ダメージ "+expected+"枚");
+    assert.ok(damage>=0);
+    assert.equal(damage<trigger,source==="037");
+    assert.equal(page.run("own.clock.length"),source==="037"?expected:4);
+    assert.equal(page.run("ruleBusy"),false);
+  }
+});
+
+test("ステラソラのCXはトリガー種別に従って回収・展開し、トレジャーだけ自身を手札へ戻す",async()=>{
+  for(const [number,waitingNumber,waitingCx,expected] of [
+    ["033","001",false,"treasure"],["067","001",false,"hand"],
+    ["097","031",true,"hand"],["064","036",false,"stage"]
+  ]){
+    const page=await launchStellaAbility();
+    page.run(`
+      match.turn.player=1;
+      opponent.waiting.push(card("${waitingNumber}","target",${waitingCx}));
+      opponent.deck.push(card("001","reserve"),card("001","top"));
+      runRuleOperation(done=>botResolveTriggerIcons(1,card("${number}","trigger",true),done));
+    `);
+    assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),
+      expected==="treasure"?"trigger":expected==="hand"?"target":"",number);
+    assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),expected==="treasure"?"top":"trigger",number);
+    if(expected==="stage")assert.equal(page.run("opponent.front0[0].uid+':'+opponent.front0[0].orientation"),"target:90");
+    assert.equal(page.run("ruleBusy"),false);
+  }
 });

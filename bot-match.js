@@ -774,13 +774,16 @@ function botCheckEnd(){
   showMatchScreen();
   return true;
 }
+function clearBotTurnModifiers(card){
+  if(card.turnPowerBonus){card.botPower-=card.turnPowerBonus;delete card.turnPowerBonus}
+  if(card.turnSoulBonus){card.botSoul-=card.turnSoulBonus;delete card.turnSoulBonus}
+  if(card.turnLevelBonus){card.botLevel-=card.turnLevelBonus;delete card.turnLevelBonus}
+}
 function botEndTurn(p){
   for(const board of players)for(const zone of zones){
     for(const card of board[zone]){
       delete card.gainedAbilities;
-      if(card.turnPowerBonus){card.botPower-=card.turnPowerBonus;delete card.turnPowerBonus}
-      if(card.turnSoulBonus){card.botSoul-=card.turnSoulBonus;delete card.turnSoulBonus}
-      if(card.turnLevelBonus){card.botLevel-=card.turnLevelBonus;delete card.turnLevelBonus}
+      clearBotTurnModifiers(card);
     }
   }
   while(players[p].cx.length)botMove(players[p],"cx",0,"waiting");
