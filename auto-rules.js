@@ -611,6 +611,7 @@ function autoRuleAskAttack(p,zone,index){
 
 function autoRuleStageChange(card,from,to,owner){
   if(isStageZone(from)&&!isStageZone(to)){
+    clearBotTurnModifiers(card);
     delete card.gainedAbilities;
     delete card.oshiLockedUntil;
   }
@@ -797,6 +798,7 @@ function autoRuleResolveReversals(reversals,done){
       ...granted.map(()=>({owner:1-owner,target:source,slot:sourceSlot,clockSwap:true})),
       ...oshiReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...oshiTournamentReversals(owner,source,target),
+      ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...(methode?[{owner,source,methode:true}]:[]),
       ...(oshiIs(source,"S121-030")&&oshiOther(owner,source).length>=2?[{owner,source,oshiReturn:true}]:[]),
       ...(mage?[{owner:1-owner,target:source,slot:sourceSlot,zone:"deck",position:"bottom",optional:true,anyOrientation:true}]:[]),
@@ -886,10 +888,16 @@ function autoRuleAttack(p,zone,uid,type){
         else next();
       });
     }
-    function battle(){
-      if(type==="front")autoRuleResolveReversals(botBattle(p,zone,uid,targetUid,opposite)??[],done);
-      else done();
+    function endAttack(){
+      const active=stellaStage(p).find(card=>card.uid===uid);
+      if(!active){done();return}
+      botDispatch(active,"on_attack_end",()=>checkpoint(done),p,{opposingUid:targetUid});
     }
+    function battle(){
+      if(type==="front")autoRuleResolveReversals(botBattle(p,zone,uid,targetUid,opposite)??[],()=>checkpoint(endAttack));
+      else endAttack();
+    }
+    let splitDamage=false;
     function damage(){
       const active=current();
       if(!active){done();return}
@@ -899,7 +907,13 @@ function autoRuleAttack(p,zone,uid,type){
       }
       const amount=Math.max(0,botStats(p,active).soul??0);
       autoRuleLog("ソウル "+amount);
-      botDamage(1-p,amount,()=>checkpoint(battle));
+      if(!splitDamage){botDamage(1-p,amount,()=>checkpoint(battle));return}
+      autoRuleLog("通常ダメージを1ダメージ×"+amount+"に分ける");
+      function repeat(left){
+        if(!left){battle();return}
+        botDamage(1-p,1,()=>checkpoint(()=>repeat(left-1)));
+      }
+      repeat(amount);
     }
     function counter(){
       if(type==="front")autoRuleCounter(1-p,current(),defender(),()=>checkpoint(damage));
@@ -933,7 +947,8 @@ function autoRuleAttack(p,zone,uid,type){
       });
     }
     let triggerChecks;
-    const context={opposingUid:targetUid,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2};
+    const context={opposingUid:targetUid,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
+      splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
     attackActions.push(...botAttackTriggeredActions(p,attacker),...frierenHeiterAttackActions(p,attacker,context));
     function afterAttackAbilities(){
