@@ -64,7 +64,7 @@ function frierenRustMagic(p,done){
 function frierenHeiterSearch(p,source,done){
   const board=players[p],slot=stellaStageSlot(board,source);
   if(!slot){done();return}
-  const targets=stellaStage(p).filter(card=>card!==source);
+  const targets=stellaStage(p).filter(card=>card!==source&&(p!==1||!frierenIs(card,"S136-001")));
   if(p===1)targets.sort((a,b)=>Number(a.orientation!==180)-Number(b.orientation!==180)||
     botStats(p,a).power-botStats(p,b).power);
   stellaChoose(p,"ハイターと一緒に控え室に置くキャラ",targets,card=>{
@@ -216,7 +216,8 @@ function frierenVowLeave(p,source,done){
 }
 function frierenMoonLeave(p,source,done){
   const board=players[p];
-  stellaChoose(p,"クロックに置く手札を選ぶ",board.hand,card=>{
+  const candidates=p===1?board.hand.filter(card=>!autoRuleBotKeepsCombo(p,card)):board.hand;
+  stellaChoose(p,"クロックに置く手札を選ぶ",candidates,card=>{
     if(!card){done();return}
     stellaMove(board,"hand",card,"clock");
     resolveBoardRules(p,()=>{
@@ -283,7 +284,8 @@ function frierenRetreat(p,source,done){
   const board=players[p];
   const empty=["back0","back1"].filter(slot=>!board[slot].length);
   if(!empty.length){done();return}
-  const others=stellaStage(p).filter(card=>card.uid!==source.uid&&oshiCanMove(card));
+  const others=stellaStage(p).filter(card=>card.uid!==source.uid&&oshiCanMove(card)&&
+    (p!==1||stellaStageSlot(board,card).startsWith("front")&&card.orientation===90));
   stellaChoose(p,"レストして後列へ動かすキャラ",others,card=>{
     if(!card){done();return}
     function place(slot){
@@ -324,10 +326,22 @@ function frierenChoiceTrigger(p,done){
   const eligible=board.waiting.filter(card=>
     botDefinition(card)?.type==="character"&&botDefinition(card).triggers?.includes("ソウル")||
     heiter&&frierenIs(card,"S128-021"));
+  if(p===1)eligible.sort((a,b)=>autoRuleBotRecoveryPriority(p,b)-autoRuleBotRecoveryPriority(p,a));
   stellaChoose(p,"チョイス・控え室から選ぶ",eligible,card=>{
     if(!card){done();return}
     function move(to){stellaMove(board,"waiting",card,to);done()}
-    if(p===1){move(board.hand.length<6?"hand":"stock");return}
+    if(p===1){
+      if(board.hand.length<4){move("hand");return}
+      const playableAttackers=board.hand.filter(entry=>!botDefinition(entry)?.cannotAttack&&
+        !autoRuleLegalPlay(p,entry,"main","character",{planning:true})).length;
+      const buildsStockReserve=board.stock.length===0&&
+        stellaStage(p).some(entry=>frierenIs(entry,"S136-001"));
+      const neededCombo=autoRuleBotKeepsCombo(p,card)&&
+        !board.hand.some(entry=>sameBotCardNumber(entry.id,card.id));
+      const keepsAttackers=playableAttackers>=2&&!neededCombo;
+      move(buildsStockReserve&&keepsAttackers?"stock":"hand");
+      return;
+    }
     const body=showResolution("チョイス・選んだカードの行き先",[card]);
     deckButton(body,"手札へ",()=>{closeResolution();move("hand")});
     deckButton(body,"ストックへ",()=>{closeResolution();move("stock")});

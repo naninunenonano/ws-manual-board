@@ -3890,3 +3890,128 @@ test("デッキ作成で採用版だけを表示し、画像を拡大できる",
   filter.onchange();
   assert.ok(list.children.length>1);
 });
+
+test("勇者一行Botは最後の1ストックを像より集中に使い、集中役を後列に残す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid)=>({id:"SFN/"+n,uid,cx:false,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="main";
+    opponent.front0.push(fri("S108-T13","attacker"));
+    opponent.back0.push(fri("S136-001","brainstorm"));
+    opponent.back1.push(fri("S128-017","statue"));
+    opponent.stock.push(fri("S128-017","payment"));
+    opponent.waiting.push(fri("S108-T04","waiting-himmel"));
+    for(let i=0;i<6;i++)opponent.deck.push(fri("S136-076","miss-"+i));
+    own.deck.push(card("001","reserve"));
+    autoRuleBotStep();
+  `);
+  assert.equal(page.get("dialogTitle").textContent,"Botの集中・CX 0枚");
+  ruleButton(page,"確認して進む");
+  assert.equal(page.run("match.turn.phase"),"climax");
+  assert.equal(page.run("opponent.back0[0].uid"),"brainstorm");
+  assert.equal(page.run("opponent.back1[0].uid"),"statue");
+  assert.equal(page.run("opponent.hand.length"),0);
+});
+
+test("勇者一行Botは先攻の初手でフェルンを前列に置き、集中役を後列に残す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(number,uid)=>({id:"SFN/"+number,uid,cx:false,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.turn.player=match.firstPlayer=1;
+    match.turn.number=1;
+    match.turn.phase="main";
+    opponent.hand.push(fri("S136-001","brainstorm"),fri("S108-T13","moon"),fri("S136-076","fern"));
+    opponent.deck.push(fri("S136-076","reserve"));
+    own.deck.push(card("001","reserve2"));
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("opponent.front0[0].uid"),"fern");
+  assert.equal(page.run("opponent.back0[0].uid"),"brainstorm");
+  assert.equal(page.run("opponent.hand[0].uid"),"moon");
+});
+
+test("勇者一行Botはリフレッシュ前に2回目の集中で非CXを戻すのを抑え、CXなら払う",async()=>{
+  for(const cx of [false,true]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const fri=(n,uid,cx=false)=>({id:"SFN/"+n,uid,cx,faceUp:true,orientation:0});
+      match.turn.player=1;
+      match.turn.number=4;
+      match.turn.phase="main";
+      match.bot.scenario="stella-custom";
+      opponent.front0.push(fri("S108-T13","front0"));
+      opponent.front1.push(fri("S136-076","front1"));
+      opponent.back0.push(fri("S136-001","brainstorm1"));
+      opponent.back1.push(fri("S136-001","brainstorm2"));
+      opponent.stock.push(fri(${cx?'"S108-T09"':'"S136-076"'},"second-payment",${cx}));
+      opponent.stock.push(fri("S136-076","first-payment"));
+      opponent.waiting.push(fri("S108-T09","waiting-cx",true));
+      opponent.hand.push(fri("S128-003","too-high"));
+      for(let i=0;i<8;i++)opponent.deck.push(fri("S136-076","miss-"+i));
+      own.deck.push(card("001","reserve"));
+      autoRuleBotStep();
+    `);
+    assert.equal(page.get("dialogTitle").textContent,"Botの集中・CX 0枚");
+    ruleButton(page,"確認して進む");
+    assert.equal(page.run("opponent.stock.length"),cx?0:1);
+    assert.equal(page.run("opponent.back1[0]?.orientation"),cx?90:0);
+  }
+});
+
+test("勇者一行Botのチョイスは手札枚数だけでストックを選ばない",async()=>{
+  for(const [handSize,needStock,destination] of [[3,true,"hand"],[4,true,"stock"],[9,false,"hand"]]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const fri=(n,uid)=>({id:"SFN/"+n,uid,cx:false,faceUp:true,orientation:0});
+      match.turn.player=1;
+      match.turn.phase="attack";
+      for(let i=0;i<${handSize};i++)opponent.hand.push(fri("S136-076","attacker-"+i));
+      opponent.deck.push(fri("S136-076","last"));
+      if(${needStock})opponent.back0.push(fri("S136-001","brainstorm"));
+      opponent.waiting.push(fri("S128-009","recovered"));
+      frierenChoiceTrigger(1,()=>{});
+    `);
+    assert.equal(page.run('opponent.hand.some(card=>card.uid==="recovered")'),destination==="hand");
+    assert.equal(page.run('opponent.stock.some(card=>card.uid==="recovered")'),destination==="stock");
+  }
+});
+
+test("勇者一行Botは山札9枚中CX5枚なら手札6枚でも集中を2回使って圧縮する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const fri=(n,uid,cx=false)=>({id:"SFN/"+n,uid,cx,faceUp:true,orientation:0});
+    match.bot.scenario="stella-custom";
+    match.turn.player=1;
+    match.turn.number=4;
+    match.turn.phase="main";
+    match.decks[1].cards=[
+      {id:"SFN/S108-T09",num:8,cx:true},{id:"SFN/S136-076",num:42,cx:false}
+    ];
+    for(let i=0;i<3;i++)opponent["front"+i].push(fri("S136-076","attacker-"+i));
+    for(let i=0;i<2;i++){
+      opponent["back"+i].push(fri("S136-001","brainstorm-"+i));
+      opponent.stock.push(fri("S136-076","payment-"+i));
+    }
+    for(let i=0;i<6;i++)opponent.hand.push(fri("S136-076","hand-"+i));
+    for(let i=0;i<3;i++)opponent.waiting.push(fri("S108-T09","waiting-cx-"+i,true));
+    for(let i=0;i<25;i++)opponent.waiting.push(fri("S136-076","waiting-"+i));
+    for(let i=0;i<9;i++){
+      const cx=[1,2,5,6,8].includes(i);
+      opponent.deck.push(fri(cx?"S108-T09":"S136-076","deck-"+i,cx));
+    }
+    own.deck.push(card("001","reserve"));
+    autoRuleBotStep();
+  `);
+  for(const hits of [3,2]){
+    assert.equal(page.get("dialogTitle").textContent,"Botの集中・CX "+hits+"枚");
+    ruleButton(page,"確認して進む");
+    ruleButton(page,"確認して進む");
+  }
+  assert.equal(page.run("opponent.deck.length"),1);
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("opponent.hand.length"),11);
+});
