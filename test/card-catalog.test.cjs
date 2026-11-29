@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("../card-catalog.js");
-const {officialImageUrl,cardImageUrl,effectChoiceImageUrl,cardLaboImageUrl,isKnownClimaxImage,setCardImage} = require("../card-images.js");
+const {officialImageUrl,cardImageUrl,effectChoiceImageUrl,cardLaboImageUrl,isKnownClimaxImage,setCardImage,zoomCardImageUrl} = require("../card-images.js");
 
 const card = (number="TEST/S001-001",attrs={}) => ({cardNumber:number,type:"character",
   color:"青",title:"テストタイトル",product:"試験商品",stats:{level:0,cost:0,power:1000,soul:1},effects:[],...attrs});
@@ -73,6 +73,30 @@ test("image load failures first try the official printing",()=>{
   assert.equal(missing,0);
   img.onerror();
   assert.equal(missing,1);
+});
+
+test("Persona zoom uses sharper scans of the same printing, with the board image as a fallback",()=>{
+  const filenames={
+    "PRS/S138-059":"000000012224_sBS5vLC.jpg",
+    "PRS/S138-060":"000000012225_Xy8UgJ9.jpg",
+    "PRS/S138-061":"000000012226_DchzoKn.jpg",
+    "PRS/S138-127S":"000000012144_6bqeUfX.jpg"
+  };
+  for(const [id,filename] of Object.entries(filenames)){
+    const img={};
+    let missing=0;
+    assert.equal(setCardImage(img,id,()=>missing++,zoomCardImageUrl),true);
+    assert.equal(new URL(img.src).pathname.split("/").at(-1),filename);
+    img.onerror();
+    assert.equal(img.src,cardLaboImageUrl(id));
+    img.onerror();
+    assert.equal(img.src,officialImageUrl(id));
+    img.onerror();
+    assert.equal(missing,1);
+  }
+  for(const id of ["PRS/S138-061SSP","PRS/S138-094","SFN/S128-003"]){
+    assert.equal(zoomCardImageUrl(id),cardImageUrl(id));
+  }
 });
 
 test("Stella Sora and Frieren regular releases are present with playable stats",()=>{
