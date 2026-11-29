@@ -209,6 +209,15 @@ test("Frieren foil printings resolve to their own edition, rules and image",()=>
     assert.notEqual(cardImageUrl(foil),cardImageUrl(base),foil);
     assert.equal(isKnownClimaxImage(foil),card.type==="climax",foil);
   }
+  for(const [number,file] of [
+    ["SFN/S108-005S","wssfns108_028"],
+    ["SFN/S128-005S","wssfns128_033"],
+    ["SFN/S128-066S","wssfns128-066s"],
+    ["SFN/S136-080S","wssfns136_099"],
+    ["SFN/S108-T20OFR","wssfns108t_004"]
+  ]){
+    assert.equal(cardImageUrl(number),"https://www.c-labo-online.jp/data/c-labo/product/"+file+".jpg");
+  }
   const printings=cards.flatMap(C.cardNumbers);
   assert.equal(new Set(printings).size,printings.length);
 });
