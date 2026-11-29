@@ -935,7 +935,7 @@ function botAbilityDamage(target,amount,done,source){
   }
   botDamage(target,amount,result=>{
     autoRuleCollectDirectDamage(target,source,result);
-    frierenExpansionDamageCancel(target,source,result,()=>done(result));
+    oshiRrDamageCancel(target,source,result,()=>done(result));
   });
 }
 function botDamage(target,amount,done){

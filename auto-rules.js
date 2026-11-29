@@ -968,7 +968,7 @@ function autoRuleAttack(p,zone,uid,type){
       if(!splitDamage){
         botDamage(1-p,amount,result=>{
           autoRuleCollectDirectDamage(1-p,active,result);
-          frierenExpansionDamageCancel(1-p,active,result,()=>checkpoint(battle));
+          oshiRrDamageCancel(1-p,active,result,()=>checkpoint(battle));
         });
         return;
       }
@@ -977,7 +977,7 @@ function autoRuleAttack(p,zone,uid,type){
         if(!left){battle();return}
         botDamage(1-p,1,result=>{
           autoRuleCollectDirectDamage(1-p,active,result);
-        frierenExpansionDamageCancel(1-p,active,result,()=>checkpoint(()=>repeat(left-1)));
+        oshiRrDamageCancel(1-p,active,result,()=>checkpoint(()=>repeat(left-1)));
         });
       }
       repeat(amount);
@@ -1047,7 +1047,7 @@ function autoRuleAttack(p,zone,uid,type){
         else afterAttackAbilities();
         }));
       };
-      if(type==="front"&&defender())frierenExpansionFront(1-p,attacker,defender(),cover);
+      if(type==="front"&&defender())oshiActorAkaneCover(1-p,defender(),()=>defender()?frierenExpansionFront(1-p,attacker,defender(),cover):cover());
       else afterAttackAbilities();
     },takeDamageActions);
   });

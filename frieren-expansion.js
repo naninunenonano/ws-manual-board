@@ -718,7 +718,7 @@ function frierenExpansionTrigger(p,trigger,done){
   const board=players[p],icons=botTriggerIcons(p,trigger);
   const icon=icons.find(x=>["フォーカス","ドロー","ゲート","カムバック"].includes(x));
   const gateEvent=board.waiting.some(c=>frierenIs(c,"S136-095"));
-  if(!icon||!(trigger.id.startsWith("SFN/")||icon==="ゲート"&&gateEvent))return false;
+  if(!icon||!(/^(SFN|OSK)\//.test(trigger.id)||icon==="ゲート"&&gateEvent))return false;
   if(icon==="ドロー"){
     stellaConfirm(p,"ドロー・1枚引く？",use=>use?stellaDraw(p,1,done):done());
     return true;
