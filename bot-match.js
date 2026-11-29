@@ -323,6 +323,7 @@ function botResolveTriggered(p,actions,done){
   next();
 }
 function botStageEntry(p,card,from,done){
+  if(from==="hand")card.stellaEntryTurn=match.turn.number;
   const actions=from==="hand"?botTriggeredActions(p,card,"from_hand_to_stage"):[];
   if(botDefinition(card)?.type==="character"&&!card.markers?.length&&
     players[p].memory.some(entry=>botMarkerAbility(entry,"own_character_enter_stage"))){
@@ -330,7 +331,7 @@ function botStageEntry(p,card,from,done){
   }
   botResolveTriggered(p,actions,done);
 }
-function botAttackTriggeredActions(p,attacker){
+function botAttackTriggeredActions(p,attacker,context={}){
   const board=players[p];
   const actions=frierenHimmelMemoryActions(p,attacker);
   if(oshiAlly(attacker))for(const ruby of oshiFrontRuby(p))actions.push({
@@ -339,7 +340,8 @@ function botAttackTriggeredActions(p,attacker){
   if(["巡遊者","魔王"].some(trait=>matchesPracticeTrait(attacker,trait))){
     for(const marker of attacker.markers??[]){
       const effect=marker.faceUp&&botMarkerAbility(marker.card,"marker_host_attack");
-      if(effect)actions.push({label:stellaName(marker.card)+"・"+effect.category,run:next=>autoRuleReorderTop(p,next,true)});
+      if(effect)actions.push({label:stellaName(marker.card)+"・"+effect.category,
+        run:next=>stellaMarkerAttack(p,attacker,marker.card,next,context)});
     }
   }
   for(const slot of botSlots)for(const source of board[slot]){
@@ -407,7 +409,7 @@ function botTriggeredActions(p,card,timing,context={}){
 }
 function botDispatch(card,timing,done,p=0,context={}){
   const actions=botTriggeredActions(p,card,timing,context);
-  if(timing==="on_attack")actions.push(...botAttackTriggeredActions(p,card));
+  if(timing==="on_attack")actions.push(...botAttackTriggeredActions(p,card,context));
   botResolveTriggered(p,actions,done);
 }
 function botTriggerIcons(p,card){
@@ -780,6 +782,7 @@ function clearBotTurnModifiers(card){
   if(card.turnLevelBonus){card.botLevel-=card.turnLevelBonus;delete card.turnLevelBonus}
 }
 function botEndTurn(p){
+  delete match.bot.stellaWaitingPlays;
   for(const board of players)for(const zone of zones){
     for(const card of board[zone]){
       delete card.gainedAbilities;
@@ -1061,11 +1064,12 @@ function renderBotControls(){
   const card=selected?.p===0&&isStageZone(selected.z)?players[0][selected.z][selected.index]:null;
   const abilities=botDefinitionForAbilities(card);
   document.getElementById("botAbility").hidden=!abilities.length;
+  document.getElementById("stellaWaitingPlay").hidden=ruleBusy||!stellaWaitingPlays(0).length;
 }
 function botDefinitionForAbilities(card){
   if(!card||match.turn.player!==0||match.turn.phase!=="main"||ruleBusy)return [];
-  return (botDefinition(card)?.effects??[]).filter(ability=>ability.type==="activated"&&
-    oshiTournamentAbilityReady(0,card,ability.id)&&
+  return (botDefinition(card)?.effects??[]).filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&
+    oshiTournamentAbilityReady(0,card,ability.id)&&stellaCanActivate(0,card,ability)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(0,card))&&
     (ability.id!=="teresa-recall"||card.orientation===0&&players[0].hand.length>0)&&
     (ability.id!=="replace-with-natsuka"||players[0].level.length>=3)&&
@@ -1157,3 +1161,5 @@ function openBotAbility(){
   });
 }
 document.getElementById("botAbility").onclick=openBotAbility;
+
+document.getElementById("stellaWaitingPlay").onclick=()=>runRuleOperation(done=>stellaPlayWaiting(0,done));

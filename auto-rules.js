@@ -422,14 +422,14 @@ function autoRuleHandLevel(p,card,definition){
     card.faceUp&&matchesPracticeTrait(card,reduction.stageTrait)).length<reduction.count)return level;
   return Math.max(0,level-reduction.amount);
 }
-function autoRuleLegalPlay(p,card,phase,type,{planning=false}={}){
+function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false}={}){
   const def=botDefinition(card),board=players[p];
   if(!def||def.type!==type)return "このカードは現在の操作ではプレイできません";
   if(!planning&&(match.turn.phase!==phase||(phase!=="attack"&&match.turn.player!==p)))return "現在のフェイズではプレイできません";
   const level=autoRuleHandLevel(p,card,def),cost=autoRulePlayCost(p,def);
   if(!Number.isInteger(cost)||board.stock.length<cost)return "ストックが不足しています（必要 "+cost+"枚）";
   if(level!=null&&board.level.length<level)return "プレイヤーのレベルが不足しています（必要 Lv"+level+"）";
-  if(def.color&&(type==="climax"||level>0)&&
+  if(!ignoreColor&&def.color&&(type==="climax"||level>0)&&
     !(type==="event"&&stellaStage(p).some(source=>frierenIs(source,"S136-001")))&&![...board.level,...board.clock].some(c=>botDefinition(c)?.color===def.color))
     return "レベル置場かクロックに同じ色が必要です";
   return "";
@@ -476,7 +476,8 @@ function autoRuleResolvePlay(p,index,zone,done){
   autoRuleLog(botCardInfo(card).name+"をプレイ"+(cost?"（ストック−"+cost+"）":""));
   const finish=()=>resolveBoardRules(p,done);
   if(zone==="cx")botResolveTriggered(p,[...botTriggeredActions(p,card,"on_cx_play"),...frierenEisenActions(p,card),
-    ...stellaStage(p).flatMap(source=>botTriggeredActions(p,source,"own_cx_placed"))],finish);
+    ...stellaStage(p).flatMap(source=>botTriggeredActions(p,source,"own_cx_placed"))],()=>
+    autoRuleDispatchBoard(1-p,"opponent_cx_placed",finish));
   else botStageEntry(p,card,"hand",finish);
 }
 const autoRuleEventEffects=Object.freeze({"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done)});
@@ -543,10 +544,11 @@ function autoRulePlayFromHand(p,index){
   }
 }
 
+function autoRuleBoardActions(p,timing){
+  return stellaStage(p).flatMap(card=>botTriggeredActions(p,card,timing));
+}
 function autoRuleDispatchBoard(p,timing,done){
-  const actions=botSlots.flatMap(zone=>players[p][zone]).filter(card=>card.faceUp)
-    .flatMap(card=>botTriggeredActions(p,card,timing));
-  botResolveTriggered(p,actions,done);
+  botResolveTriggered(p,autoRuleBoardActions(p,timing),done);
 }
 function autoRuleAttackStart(done){
   const turn=match.turn.player;
@@ -564,7 +566,8 @@ function autoRuleDraw(p){
   }));
 }
 function autoRuleEndPhase(p){
-  runRuleOperation(done=>autoRuleDispatchBoard(p,"at_end_start",()=>resolveBoardRules(p,done)));
+  runRuleOperation(done=>botResolveTriggered(p,[...autoRuleBoardActions(p,"at_end_start"),...stellaEndActions(p)],
+    ()=>resolveBoardRules(p,done)));
 }
 function autoRuleEnterEncore(turn){
   runRuleOperation(finish=>autoRuleDispatchBoard(turn,"at_encore_start",()=>
@@ -610,7 +613,13 @@ function autoRuleAskAttack(p,zone,index){
 }
 
 function autoRuleStageChange(card,from,to,owner){
+  if(from==="waiting"&&to!=="waiting"&&match?.bot?.stellaWaitingPlays){
+    match.bot.stellaWaitingPlays=match.bot.stellaWaitingPlays.filter(entry=>entry.uid!==card.uid);
+  }
   if(isStageZone(from)&&!isStageZone(to)){
+    delete card.stellaEntryTurn;
+    delete card.stellaTemporaryTurn;
+    delete card.stellaCounterLock;
     clearBotTurnModifiers(card);
     delete card.gainedAbilities;
     delete card.oshiLockedUntil;
@@ -634,6 +643,7 @@ function autoRuleEntryBattleBuff(card){
 }
 function autoRuleCounter(p,attacker,target,done){
   const board=players[p];
+  if(attacker?.stellaCounterLock===match.turn.number){done();return}
   const candidates=board.hand.filter(card=>{
     const def=botDefinition(card);
     if(def?.backup){
@@ -646,7 +656,7 @@ function autoRuleCounter(p,attacker,target,done){
   function play(card){
     const {backup,counter,stats}=botDefinition(card);
     autoRulePay(p,backup?.cost??stats.cost);
-    botMove(board,"hand",board.hand.indexOf(card),"waiting");
+    botMove(board,"hand",board.hand.indexOf(card),backup?.destination??"waiting");
     const bonus=(backup??counter).power;
     autoRuleAddTurnStat(target,"power",bonus);
     if(backup?.reverseMove)target.botBackupReverse={...backup.reverseMove,turn:match.turn.number};
@@ -799,6 +809,8 @@ function autoRuleResolveReversals(reversals,done){
       ...oshiReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...oshiTournamentReversals(owner,source,target),
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
+      ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
+      ...stellaReverseMoves(owner,source,target,slot,sourceSlot),
       ...(methode?[{owner,source,methode:true}]:[]),
       ...(oshiIs(source,"S121-030")&&oshiOther(owner,source).length>=2?[{owner,source,oshiReturn:true}]:[]),
       ...(mage?[{owner:1-owner,target:source,slot:sourceSlot,zone:"deck",position:"bottom",optional:true,anyOrientation:true}]:[]),
@@ -816,6 +828,17 @@ function autoRuleResolveReversals(reversals,done){
     if(effect.methode){frierenMethodeReverse(owner,next,effect.source);return}
     if(effect.frierenRetreat){frierenRetreat(owner,effect.source,next);return}
     if(effect.retreat){stellaT03Retreat(owner,effect.source,next);return}
+    if(effect.clockTopSwap){
+      const index=rival[slot].findIndex(card=>card.uid===target.uid);
+      if(index<0||!rival.clock.length){next();return}
+      stellaConfirm(owner,"相手のクロックの一番上を控え室に置き、バトル相手をクロックに置く？",use=>{
+        if(!use){next();return}
+        botMove(rival,"clock",rival.clock.length-1,"waiting");
+        botMove(rival,slot,index,"clock");
+        resolveBoardRules(1-owner,next);
+      });
+      return;
+    }
     if(effect.clockSwap){
       const index=rival[slot].findIndex(card=>card.uid===target.uid);
       const level=index<0?null:botEffectCard(rival[slot][index]).level;
@@ -852,7 +875,7 @@ function autoRuleResolveReversals(reversals,done){
   const turn=match.turn.player;
   const actions=p=>pending.filter(effect=>effect.owner===p).map(effect=>({
     label:effect.label??(effect.oshiReturn?stellaName(effect.source)+"・手札に戻す":effect.methode?"猛攻 メトーデ・相手の山札下5枚":effect.frierenRetreat?"仲間を後列へ移動":effect.retreat?stellaName(effect.source)+"・後列へ移動":
-      stellaName(effect.target)+"を"+(effect.position==="bottom"?"山札の下":labels[effect.clockSwap?"clock":effect.zone])+"へ"),
+      stellaName(effect.target)+"を"+(effect.position==="bottom"?"山札の下":labels[effect.clockSwap||effect.clockTopSwap?"clock":effect.zone])+"へ"),
     run:next=>resolve(effect,next)
   }));
   botResolveTriggered(turn,actions(turn),()=>botResolveTriggered(1-turn,actions(1-turn),done));
@@ -950,7 +973,7 @@ function autoRuleAttack(p,zone,uid,type){
     const context={opposingUid:targetUid,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
       splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
-    attackActions.push(...botAttackTriggeredActions(p,attacker),...frierenHeiterAttackActions(p,attacker,context));
+    attackActions.push(...botAttackTriggeredActions(p,attacker,context),...frierenHeiterAttackActions(p,attacker,context));
     function afterAttackAbilities(){
       if(rival.level.length>=4||board.level.length>=4){done();return}
       const definition=botDefinition(attacker);
@@ -1360,7 +1383,7 @@ function autoRuleBotMain(p,done){
     const teresa=stellaStage(p).find(card=>stellaIs(card,"077")&&card.orientation===0);
     if(teresa&&board.hand.length&&board.waiting.some(card=>botDefinition(card)?.type==="character"&&
       botDefinition(card).stats.level>=1)){stellaTeresa(p,teresa,playEvent);return}
-    playEvent();
+    if(!stellaBotMainAction(p,playEvent))playEvent();
   }
   function ensureAttacker(){
     if(players.some(b=>b.level.length>=4)){done();return}
@@ -1478,6 +1501,9 @@ function autoRuleBotStep(){
       break;
     }
     case "main":{
+      if(stellaWaitingPlays(p).length){
+        runRuleOperation(done=>stellaPlayWaiting(p,done));break;
+      }
       if(isDeckMirror(match.bot.scenario)){
         runRuleOperation(done=>autoRuleBotMain(p,()=>{
           autoRuleArrangeBotFront(p);
