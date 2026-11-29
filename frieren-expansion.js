@@ -639,7 +639,8 @@ function frierenExpansionStartMain(){
 function frierenExpansionPower(p,card){
   if(!stellaStage(p).includes(card))return 0;
   const spec=botDefinition(card)?.frierenPowerBoost;
-  let power=sfnActive(card,"masterPower")?2500:0;
+  let power=(sfnActive(card,"masterPower")?2500:0)+(sfnActive(card,"socialFernPower")?1000*card.socialFernBoost:0);
+  if(sfnActive(card,"strongestEisen")&&match.turn.player!==p)power+=2000;
   if(spec&&(!spec.ownTurn||match.turn.player===p)){
     const count=frierenOther(p,card).length;
     if(count>=spec.min&&(!spec.all||stellaStage(p).every(frierenAlly)))power+=spec.base+count*spec.perAlly;
@@ -650,7 +651,7 @@ function frierenExpansionSoul(p,card){
   if(!sfnFront(p,card))return 0;
   const slot=stellaStageSlot(players[p],card);
   const opposite=players[1-p][autoRuleOpposite(slot)].at(-1);
-  return sfnActive(opposite,"oppositeSoul")?-2:0;
+  return (sfnActive(opposite,"oppositeSoul")?-2:0)-(slot==="front1"&&sfnActive(opposite,"strongestEisen")?1:0);
 }
 function frierenExpansionGreatPerformance(p){
   const center=players[1-p].front1.at(-1);
@@ -733,7 +734,9 @@ function frierenExpansionChoiceIcons(p,card,icons){
   return support&&!icons.includes("チョイス")?[...icons,"チョイス"]:icons;
 }
 function frierenExpansionHandEncore(p,card){
-  return sfnActive(card,"starkEncore")?players[p].hand.filter(sfnCharacter):[];
+  const hand=players[p].hand;
+  if(sfnActive(card,"starkEncore")||frierenIs(card,"S136-057"))return hand.filter(sfnCharacter);
+  return frierenIs(card,"S108-081")&&frierenOther(p,card).length>=2?hand.filter(sfnEventOrCx):[];
 }
 function frierenExpansionLeave(p,card,from,to){
   if(to!=="waiting"||!sfnActive(card,"freeEncore")||personaEncoreLocked(card))return;
@@ -809,4 +812,296 @@ function frierenExpansionClimaxScore(p,card){
   if(frierenIs(card,"S136-098")&&stellaStage(p).some(c=>frierenIs(c,"S136-081")&&
     (sfnFront(p,c)||board.stock.length>=3&&board.hand.length>=2)))return 5;
   return 0;
+}
+
+Object.assign(frierenExpansionActions,{
+  "sfn-party-himmel-recover":(p,source,done)=>{
+    const board=players[p],standing=stellaStage(p).filter(card=>card.orientation===0);
+    if(!board.stock.length||standing.length<2){done();return}
+    if(p===1)standing.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b)));
+    sfnChooseMany(p,"レストするキャラ",standing,2,chosen=>{
+      if(chosen.length!==2){done();return}
+      autoRulePay(p,1);
+      for(const card of chosen)card.orientation=90;
+      frierenMill(p,3,false,milled=>{
+        const level=milled.filter(frierenAlly).length;
+        stellaChoose(p,"手札に戻す特徴キャラ",board.waiting.filter(card=>frierenAlly(card)&&stellaLevel(card)<=level),card=>{
+          if(card)stellaMove(board,"waiting",card,"hand");
+          done();
+        },{optional:true});
+      });
+    });
+  },
+  "sfn-kiss-search":(p,source,done)=>sfnPay(p,"山札サーチのコスト",1,1,()=>true,
+    ()=>frierenSearch(p,"山札から特徴キャラを選ぶ",frierenAlly,done),done),
+  "sfn-kiss-stock":(p,source,done)=>{
+    const board=players[p];
+    stellaChoose(p,"ストックに置く手札",board.hand,card=>{
+      if(card)stellaMove(board,"hand",card,"stock");
+      done();
+    },{optional:true});
+  },
+  "sfn-strongest-eisen-entry":(p,source,done)=>{sfnApply(source,"strongestEisen",1);done()},
+  "sfn-shopping-salvage":(p,source,done)=>sfnPay(p,"イベントかCXを控え室へ",0,1,sfnEventOrCx,
+    ()=>stellaSalvage(p,frierenAlly,done),done),
+  "sfn-magic-life-entry":(p,source,done)=>{
+    const board=players[p];
+    autoRuleAddTurnStat(source,"power",1500);
+    const options=[["山札を確認",()=>sfnLook(p,sfnAllies(p).length,1,()=>true,done)]];
+    if(board.clock.length&&board.hand.length)options.push(["クロック上をストックに置く",()=>
+      sfnPay(p,"控え室に置く手札",0,1,()=>true,()=>{
+        stellaMove(board,"clock",board.clock.at(-1),"stock");
+        done();
+      },done)]);
+    sfnChoice(p,"フェルンの登場時能力",options,done);
+  },
+  "sfn-ubel-memory":(p,source,done)=>{
+    const board=players[p],rival=players[1-p],slot=stellaStageSlot(board,source);
+    if(!slot){done();return}
+    stellaMove(board,slot,source,"clock");
+    resolveBoardRules(p,()=>{
+      if(board.level.length>=4){done();return}
+      stellaChoose(p,"思い出に置く相手のキャラ",stellaStage(1-p).filter(stellaCanTarget),card=>{
+        if(card)stellaMove(rival,stellaStageSlot(rival,card),card,"memory");
+        done();
+      });
+    });
+  },
+  "sfn-appeasing-fern-top":(p,source,done)=>frierenOther(p,source).length>=2?
+    sfnSortTopToWaiting(p,done):done(),
+  "sfn-alert-fern-entry":(p,source,done)=>personaHeal(p,"クロック上を回復する？",()=>{
+    const rival=players[1-p],targets=stellaStage(1-p).filter(stellaCanTarget);
+    if(!targets.length){done();return}
+    sfnPay(p,"相手キャラを戻すために特徴キャラを捨てる",0,1,frierenAlly,()=>
+      stellaChoose(p,"手札に戻す相手のキャラ",targets,card=>{
+        if(card)stellaMove(rival,stellaStageSlot(rival,card),card,"hand");
+        done();
+      }),done);
+  })
+});
+
+function sfnEventOrCx(card){return card.cx||sfnEvent(card)}
+
+function sfnSortTopToWaiting(p,done){
+  const board=players[p];
+  resolveBoardRules(p,()=>{
+    const card=board.deck.at(-1);
+    if(!card||board.level.length>=4){done();return}
+    const mill=()=>{stellaMove(board,"deck",card,"waiting");resolveBoardRules(p,done)};
+    if(p===1){if(card.cx)done();else mill();return}
+    const body=showResolution("自分の山札の上1枚",[card]);
+    deckButton(body,"山札の上に戻す",()=>{closeResolution();done()});
+    deckButton(body,"控え室に置く",()=>{closeResolution();mill()});
+  });
+}
+
+Object.assign(frierenExpansionActions,{
+  "sfn-heiter-backup":(p,source,done)=>sfnAntiEarlyBackup(p,"stock",done),
+  "sfn-return-fern-backup":(p,source,done)=>sfnAntiEarlyBackup(p,"waiting",done),
+  "sfn-hunt-event":(p,source,done)=>{
+    if(!sfnActive(source,"huntEvent")){
+      sfnApply(source,"huntEvent");
+      source.botLevel=stellaLevel(source)+1;
+      source.turnLevelBonus=(source.turnLevelBonus??0)+1;
+      autoRuleAddTurnStat(source,"power",1000);
+    }
+    done();
+  },
+  "sfn-hunt-attack":(p,source,done)=>sfnActive(source,"huntEvent")?sfnStockRevealedLevel(p,done):done(),
+  "sfn-date-stark-stock":(p,source,done)=>frierenOther(p,source).length&&!players[p].cx.length?
+    sfnStockRevealedLevel(p,done):done(),
+  "sfn-date-stark-power":(p,source,done)=>{
+    const slot=stellaStageSlot(players[p],source);
+    const opposite=slot?.startsWith("front")?players[1-p][autoRuleOpposite(slot)].at(-1):null;
+    if(opposite&&stellaLevel(opposite)===2)autoRuleAddTurnStat(source,"power",3000);
+    done();
+  },
+  "sfn-meaning-himmel-recover":(p,source,done)=>{
+    const board=players[p];
+    if(!board.clock.length){done();return}
+    sfnPay(p,"クロックのカードを手札に戻すコスト",0,1,frierenAlly,()=>{
+      stellaMove(board,"clock",board.clock.at(-1),"hand");
+      done();
+    },done);
+  },
+  "sfn-meaning-himmel-reverse":(p,source,done,{opposingUid}={})=>{
+    const rival=players[1-p];
+    const target=stellaStage(1-p).find(card=>card.uid===opposingUid);
+    if(match.turn.player!==p||!stellaStage(p).every(frierenAlly)||!target||target.orientation!==180){done();return}
+    stellaConfirm(p,"リバースした相手を山札の上に置く？",use=>{
+      if(use)stellaMove(rival,stellaStageSlot(rival,target),target,"deck");
+      done();
+    });
+  }
+});
+
+function sfnAntiEarlyBackup(p,destination,done){
+  const board=players[p],rival=players[1-p];
+  const targets=stellaStage(1-p).filter(card=>stellaCanTarget(card)&&stellaLevel(card)>rival.level.length);
+  const payByHand=destination==="stock";
+  if(!targets.length||board.stock.length<(payByHand?1:2)){done();return}
+  const costs=payByHand?board.hand:stellaStage(p);
+  stellaChoose(p,payByHand?"追加コストで捨てる手札":"追加コストで控え室に置く舞台のキャラ",costs,cost=>{
+    if(!cost){done();return}
+    autoRulePay(p,payByHand?1:2);
+    stellaMove(board,payByHand?"hand":stellaStageSlot(board,cost),cost,"waiting");
+    stellaChoose(p,"相手プレイヤーよりレベルが高いキャラ",targets,card=>{
+      if(card)stellaMove(rival,stellaStageSlot(rival,card),card,destination);
+      done();
+    });
+  },{optional:true});
+}
+
+function sfnStockRevealedLevel(p,done){
+  const board=players[p];
+  resolveBoardRules(p,()=>{
+    const card=board.deck.at(-1);
+    if(!card||board.level.length>=4){done();return}
+    stellaShow(p,"山札の上を公開",[card],()=>{
+      if(!card.cx&&stellaLevel(card)>=1)stellaMove(board,"deck",card,"stock");
+      resolveBoardRules(p,done);
+    });
+  });
+}
+
+Object.assign(frierenExpansionActions,{
+  "sfn-apprentice-stock":(p,source,done)=>frierenExpansionActions["sfn-kiss-stock"](p,source,done),
+  "sfn-apprentice-event":(p,source,done)=>sfnPay(p,"イベント回収のコスト",1,1,card=>card.cx,
+    ()=>stellaSalvage(p,sfnEvent,done),done),
+  "sfn-social-fern-entry":(p,source,done)=>{
+    const board=players[p];
+    resolveBoardRules(p,()=>{
+      const card=board.deck.at(-1);
+      if(!card||board.level.length>=4){done();return}
+      stellaShow(p,"山札の上を公開",[card],()=>{
+        if(!sfnEligible(card)){done();return}
+        stellaMove(board,"deck",card,"hand");
+        stellaDiscard(p,()=>resolveBoardRules(p,done));
+      });
+    });
+  },
+  "sfn-social-fern-cx":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot){done();return}
+    stellaConfirm(p,"フェルンを手札に戻して味方を強化する？",use=>{
+      if(!use){done();return}
+      stellaMove(board,slot,source,"hand");
+      stellaChoose(p,"次の相手ターン終了まで強化するキャラ",stellaStage(p),card=>{
+        if(card){
+          card.socialFernBoost=(sfnActive(card,"socialFernPower")?card.socialFernBoost:0)+1;
+          sfnApply(card,"socialFernPower",1);
+        }
+        done();
+      });
+    });
+  },
+  "sfn-land-entry":(p,source,done)=>sfnBuffOne(p,frierenAlly,1500,done),
+  "sfn-land-draw":(p,source,done)=>frierenMill(p,2,false,milled=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot||!milled.some(card=>!card.cx&&stellaLevel(card)>=2)){done();return}
+    stellaConfirm(p,"ラントを手札に戻す？",use=>{
+      if(use)stellaMove(board,slot,source,"hand");
+      done();
+    });
+  }),
+  "sfn-genau-entry":(p,source,done)=>{
+    const rival=players[1-p];
+    stellaChoose(p,"パワーを－1000する相手前列",stellaStage(1-p).filter(card=>
+      stellaStageSlot(rival,card).startsWith("front")&&stellaCanTarget(card)),card=>{
+        if(card)autoRuleAddTurnStat(card,"power",-1000);
+        done();
+      });
+  },
+  "sfn-genau-exchange":(p,source,done)=>{
+    const board=players[p];
+    if(!board.stock.length){done();return}
+    stellaConfirm(p,"1ストックで山札と手札のCXを交換する？",use=>{
+      if(!use){done();return}
+      autoRulePay(p,1);
+      function finish(){shuffle(board.deck);resolveBoardRules(p,done)}
+      stellaChoose(p,"山札から交換するCX",board.deck.filter(card=>card.cx),fromDeck=>{
+        if(!fromDeck){finish();return}
+        stellaChoose(p,"手札から交換するCX",board.hand.filter(card=>card.cx),fromHand=>{
+          if(!fromHand){finish();return}
+          stellaShow(p,"交換するCXを公開",[fromDeck,fromHand],()=>{
+            stellaMove(board,"hand",fromHand,"deck");
+            stellaMove(board,"deck",fromDeck,"hand");
+            finish();
+          });
+        },{optional:true});
+      },{optional:true});
+    });
+  },
+  "sfn-examiner-genau-power":(p,source,done)=>stellaChoose(p,"ソウルに応じて強化する味方",
+    frierenOther(p,source),card=>{if(card)autoRuleAddTurnStat(card,"power",botStats(p,card).soul*1000);done()}),
+  "sfn-examiner-genau-trigger":(p,source,done,{trigger}={})=>{
+    if(!trigger||!botTriggerIcons(p,trigger).includes("トレジャー")){done();return}
+    stellaChoose(p,"控え室から回収するキャラ",players[p].waiting.filter(sfnCharacter),card=>{
+      if(card)stellaMove(players[p],"waiting",card,"hand");
+      done();
+    },{optional:true});
+  }
+});
+
+Object.assign(frierenExpansionActions,{
+  "sfn-fern-stark-entry":(p,source,done)=>stellaChoose(p,"トリガーチェックを2回にするキャラ",
+    stellaStage(p),card=>{if(card)sfnApply(card,"fernStarkDouble");done()}),
+  "sfn-fern-stark-look":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot||!board.stock.length){done();return}
+    autoRulePay(p,1);
+    stellaMove(board,slot,source,"waiting");
+    sfnLook(p,4,1,frierenAlly,done);
+  },
+  "sfn-elder-sister-event":(p,source,done)=>{
+    if(!sfnActive(source,"elderSisterEvent")&&frierenOther(p,source).length){
+      sfnApply(source,"elderSisterEvent");
+      autoRuleAddTurnStat(source,"power",3000);
+    }
+    done();
+  },
+  "sfn-elder-sister-attack":(p,source,done)=>{
+    for(const card of stellaStage(p))sfnApply(card,"elderSisterTrigger");
+    done();
+  }
+});
+
+Object.assign(frierenExpansionActions,{
+  "sfn-ubel-console":(p,source,done)=>{
+    const board=players[p],rival=players[1-p];
+    resolveBoardRules(p,()=>{
+      const top=board.deck.at(-1);
+      if(!top||board.level.length>=4){done();return}
+      stellaShow(p,"山札上を公開",[top],()=>{
+        if(!sfnEligible(top)){done();return}
+        const targets=rival.front0.concat(rival.front1,rival.front2).filter(card=>stellaCanTarget(card)&&stellaLevel(card)<=3);
+        stellaChoose(p,"控え室に置く相手の前列",targets,card=>{
+          if(card)stellaMove(rival,stellaStageSlot(rival,card),card,"waiting");
+          done();
+        },{optional:true});
+      });
+    });
+  },
+  "sfn-fern-frieren-loot":(p,source,done)=>{
+    if(source.orientation!==0||frierenOther(p,source).length<3){done();return}
+    source.orientation=90;
+    stellaDraw(p,1,()=>stellaDiscard(p,done));
+  },
+  "sfn-north-fern-encore":(p,source,done)=>{
+    const board=players[p];
+    if(match.turn.player!==p||!board.cx.some(card=>botTriggerIcons(p,card).includes("ドロー"))||
+      stellaStage(p).some(card=>card!==source&&frierenIs(card,"S108-077"))){done();return}
+    stellaConfirm(p,"アンコールステップ開始時に1枚引く？",use=>use?stellaDraw(p,1,done):done());
+  }
+});
+
+function sfnQueueDrawAbilities(p){
+  if(match.turn.player!==p||!["main","attack"].includes(match.turn.phase))return;
+  for(const card of stellaStage(p).filter(source=>frierenIs(source,"S108-077"))){
+    const key="sfn-north-fern:"+match.turn.number+":"+card.uid;
+    const count=match.bot.uses[key]??0;
+    if(count>=3)continue;
+    match.bot.uses[key]=count+1;
+    waitingAbilities.push({p,card,run:done=>sfnBuffOne(p,sfnCharacter,1000,done)});
+  }
 }

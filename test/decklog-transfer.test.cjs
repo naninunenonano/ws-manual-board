@@ -5144,3 +5144,38 @@ test("飛行魔法の使用には舞台に《冒険者》か《魔法》が必�
   page.run('own.back0.push(sfn("S108-025","serie"))');
   assert.equal(page.run("flightError()"),"");
 });
+
+test("フリーレンの通常Rは全版でBot未対応の対象外",async()=>{
+  const page=await launchStellaAbility();
+  assert.equal(page.run('botCatalog.cards.filter(card=>card.cardNumber.startsWith("SFN/")&&card.rarity==="R"&&card.catalogOnly).length'),0);
+  for(const id of ["S108-005","S128-005"]){
+    assert.equal(page.run(`botDefinition({id:"SFN/${id}"}).effects[0].id`),"sfn-kiss-search");
+  }
+});
+
+test("警戒態勢フェルンの早出しは控え室のドローCXだけを数える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const sfn=(number,uid,cx=false)=>({...card("",uid,cx),id:"SFN/"+number});
+    const fern=sfn("S136-080","fern");
+    const handLevel=()=>autoRuleHandLevel(1,fern,botDefinition(fern));
+    opponent.waiting.push(sfn("S108-110","book1",true),sfn("S128-111","book2",true),sfn("S108-109","gate",true));
+  `);
+  assert.equal(page.run("handLevel()"),3);
+  page.run('opponent.waiting.push(sfn("S108-111","book3",true))');
+  assert.equal(page.run("handLevel()"),2);
+});
+
+test("討伐依頼フリーレンのイベント誘発はレベルとパワーを一度だけ上げ、ソウルは変えない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const hunter={...card("","hunter"),id:"SFN/S108-080"};
+    opponent.front0.push(hunter);
+    const before=botEffectCard(hunter);
+    botDispatch(hunter,"on_own_event",()=>{},1);
+    botDispatch(hunter,"on_own_event",()=>{},1);
+  `);
+  assert.equal(page.run("botEffectCard(hunter).level-before.level"),1);
+  assert.equal(page.run("botEffectCard(hunter).power-before.power"),1000);
+  assert.equal(page.run("botEffectCard(hunter).soul"),page.run("before.soul"));
+});

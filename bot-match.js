@@ -18,7 +18,14 @@ function botDefinition(card){
     return {name:card.cx?"BotのCX":"Botの練習キャラ",type:card.cx?"climax":"character",
       stats:{level:0,cost:0,power:2500,soul:1},traits:[],keywords:[]};
   }
-  if(card)return findBotCard(card.id);
+  if(card){
+    const exact=findBotCard(card.id);
+    if(exact?.catalogOnly){
+      const reprint=findBotCard(botRulesNumber(card.id));
+      if(reprint&&!reprint.catalogOnly&&reprint.name===exact.name)return reprint;
+    }
+    return exact;
+  }
   return null;
 }
 const findBotCard=number=>botCatalog?WSFormalCards.find(botCatalog,number):undefined;
@@ -387,7 +394,7 @@ function botAttackTriggeredActions(p,attacker,context={}){
 }
 function botTriggeredActions(p,card,timing,context={}){
   const effects=botDefinition(card)?.effects?.filter(item=>item.timing===timing&&item.type==="auto"
-    &&(timing!=="on_own_climax_trigger"||card.gainedAbilities?.includes(item.id))
+    &&(timing!=="on_own_climax_trigger"||item.id==="sfn-examiner-genau-trigger"||card.gainedAbilities?.includes(item.id))
     &&(!Object.hasOwn(frierenConditions,item.id)||frierenConditions[item.id](p,card))
     &&(item.id!=="t03-attack"||card.gainedAbilities?.includes("STS/W140-T03:loot"))
     &&(!item.conditions?.length||WSEffects.triggerConditionsMet(item,botEffectBoard(p),
@@ -468,7 +475,13 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
       });
       botResolveTriggered(p,frieren,done);return;
     }
-    const actions=source?botTriggeredActions(p,source,"on_own_climax_trigger",{triggerClimax:true}):[];
+    const actions=source?botTriggeredActions(p,source,"on_own_climax_trigger",{triggerClimax:true,trigger}):[];
+    if(source&&sfnActive(source,"elderSisterTrigger"))actions.push({
+      label:"年上のお姉さん・トリガー時の能力",
+      run:next=>sfnPay(p,"1ストックで山札上をストックに置く？",1,0,()=>true,()=>
+        sfnStockTop(p,1,()=>stellaConfirm(p,"1枚引いて手札を交換する？",use=>
+          use?stellaDraw(p,1,()=>stellaDiscard(p,next)):next())),next)
+    });
     botResolveTriggered(p,[...actions,...stellaMemoryActions(p),...frieren],done);
   });
 }
@@ -818,10 +831,13 @@ function botEndTurn(p){
   match.bot.uses={};
 }
 
-function botRevealTop(p,receive,done){
+function botRevealTop(p,receive,done,{draw=false}={}){
   resolveBoardRules(p,()=>{
     const card=players[p].deck.pop();
-    if(card)receive(card);
+    if(card){
+      receive(card);
+      if(draw&&isAutoRules())sfnQueueDrawAbilities(p);
+    }
     resolveBoardRules(p,()=>done(!!card));
   });
 }

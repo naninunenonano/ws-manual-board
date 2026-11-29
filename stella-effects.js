@@ -630,7 +630,7 @@ function stellaDraw(p,count,done){
   const board=players[p];
   function next(left){
     if(!left||board.level.length>=4){done();return}
-    botRevealTop(p,card=>{card.faceUp=true;board.hand.push(card)},found=>next(found?left-1:0));
+    botRevealTop(p,card=>{card.faceUp=true;board.hand.push(card)},found=>next(found?left-1:0),{draw:true});
   }
   next(count);
 }
