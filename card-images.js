@@ -127,20 +127,38 @@ function cardImageUrl(id){
 }
 const effectChoiceImageUrl=cardImageUrl;
 
+// Higher-resolution scans of these exact printings for the zoom dialog.
+const personaZoomFiles=Object.freeze({
+  "PRS/S138-059":"000000012224_sBS5vLC.jpg",
+  "PRS/S138-060":"000000012225_Xy8UgJ9.jpg",
+  "PRS/S138-061":"000000012226_DchzoKn.jpg",
+  "PRS/S138-127S":"000000012144_6bqeUfX.jpg"
+});
+function zoomCardImageUrl(id){
+  const file=personaZoomFiles[String(id).trim().toUpperCase()];
+  return file?"https://makeshop-multi-images.akamaized.net/toreque02/itemimages/"+file:cardImageUrl(id);
+}
+
 function isKnownClimaxImage(id){
   return /^(?:PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T09|S128-022)|OSK\/S133-0(?:59|60)|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
 }
 
 function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){
-  const source=imageUrl(id),official=officialImageUrl(id);
+  const source=imageUrl(id);
   if(!source)return false;
-  img.onerror=()=>{
-    img.onerror=()=>onMissing?.();
-    if(source===official)onMissing?.();
-    else img.src=official;
+  const fallback=imageUrl===zoomCardImageUrl?cardImageUrl(id):null;
+  const sources=[...new Set([source,fallback,officialImageUrl(id)].filter(Boolean))];
+  const loadNext=()=>{
+    const url=sources.shift();
+    if(url)img.src=url;
+    else{
+      img.onerror=null;
+      onMissing?.();
+    }
   };
-  img.src=source;
+  img.onerror=loadNext;
+  loadNext();
   return true;
 }
 
-if(typeof module==="object")module.exports={officialImageUrl,cardImageUrl,cardLaboImageUrl,effectChoiceImageUrl,isKnownClimaxImage,setCardImage};
+if(typeof module==="object")module.exports={officialImageUrl,cardImageUrl,cardLaboImageUrl,effectChoiceImageUrl,zoomCardImageUrl,isKnownClimaxImage,setCardImage};
