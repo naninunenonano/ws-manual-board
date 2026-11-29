@@ -47,6 +47,11 @@ const connectDeckBuilder=(()=>{
       ["W127-038",2],["W127-084",4],["W127-063",4],["W127-T09",3],["W127-102",2],
       ["W127-109",1],["W127-025",4],["W127-058",4]
     ])},
+    personaWonder:{url:"https://www.ws-cardlist.com/?p=28426",deck:recipeDeck("PRS",[
+      ["S138-059",4],["S138-062",3],["S138-063",3],["S138-064",4],["S138-069",3],["S138-072",2],
+      ["S138-073",4],["S138-083",3],["S138-084",3],["S138-075",1],["S138-087",1],
+      ["S138-060",3],["S138-061",4],["S138-092",4],["S138-094",4],["S138-096",4]
+    ])},
     empty:{deck:{cards:[]}}
   };
   const tabs=[get("editOwnBotDeck"),get("editOpponentBotDeck"),get("editNewDeck")];
@@ -102,8 +107,9 @@ const connectDeckBuilder=(()=>{
       notice.textContent="端末に保存できません。この画面では編集を続けられます。";
     }
   }
-  const groups=deck=>new Set(Object.keys(deck).map(id=>id.split("/")[0]));
-  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校"};
+  const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
+  const groups=deck=>new Set(Object.keys(deck).map(titleCode));
+  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
   function showDeckTitle(deck){
@@ -172,9 +178,9 @@ const connectDeckBuilder=(()=>{
       const editions=document.createElement("select");
       const isPromo=card.cardNumber.split("-").at(-1).startsWith("P");
       const editionNames=ids.map(id=>{
-        const suffix=id.slice(card.cardNumber.length);
+        const suffix=id===card.cardNumber?"":id.split("-").at(-1).replace(/^[A-Z]*\d+/,"");
         if(isPromo)return {S:"PR（箔押し）",EX:"PR+（サイン）"}[suffix]??(suffix||"通常");
-        return {S:"SR",R:"RRR"}[suffix]??(suffix||"通常");
+        return {S:"SR",R:"RRR",SP:"SP"}[suffix]??(suffix||"通常");
       });
       if(ids.length>1){
         editions.className="bot-deck-edition";

@@ -78,11 +78,11 @@ function appendBotCardDetails(parent,detail){
   }
   parent.append(box);
 }
-function botMove(board,from,index,to,position="top"){
+function botMove(board,from,index,to,position="top",{faceUp=!["deck","stock"].includes(to)}={}){
   if(from!==to&&isStageZone(from)&&isStageZone(to)&&!oshiCanMove(board[from][index]))return null;
   const card=board[from].splice(index,1)[0];
   if(!card)return null;
-  card.faceUp=!["deck","stock"].includes(to);
+  card.faceUp=faceUp;
   if(isStageZone(from)&&!isStageZone(to)){
     card.orientation=0;
     for(const marker of card.markers??[]){
@@ -274,7 +274,7 @@ function botStats(p,card){
       }
     }
   }
-  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card);
+  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card);
   return {power,soul};
 }
 
@@ -306,9 +306,10 @@ function botResolveRecall(p,entrant,done){
   }));
   deckButton(body,"マーカーにしない",()=>{closeResolution();done()});
 }
-function botResolveTriggered(p,actions,done){
+function botResolveTriggered(p,actions,done,collect){
   const pending=[...actions];
   function next(){
+    if(collect)pending.push(...collect());
     if(!pending.length){done?.();return}
     function resolve(index){
       const [action]=pending.splice(index,1);
@@ -387,7 +388,8 @@ function botTriggeredActions(p,card,timing,context={}){
     &&(!item.conditions?.length||WSEffects.triggerConditionsMet(item,botEffectBoard(p),
       {...context,sourceUid:card.uid},findBotCard)))??[];
   return effects.map(effect=>({label:stellaName(card)+"・"+(effect.category??effect.id),run:resume=>{
-    if(Object.hasOwn(stellaActions,effect.id))stellaActions[effect.id](p,card,resume,context);
+    if(Object.hasOwn(personaActions,effect.id))personaActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(stellaActions,effect.id))stellaActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(frierenActions,effect.id))frierenActions[effect.id](p,card,resume);
     else if(Object.hasOwn(oshiActions,effect.id))oshiActions[effect.id](p,card,resume);
     else if(Object.hasOwn(oshiAdditionalActions,effect.id))oshiAdditionalActions[effect.id](p,card,resume,context);
@@ -786,6 +788,7 @@ function botEndTurn(p){
   for(const board of players)for(const zone of zones){
     for(const card of board[zone]){
       delete card.gainedAbilities;
+      delete card.personaNoEncoreTurn;
       clearBotTurnModifiers(card);
     }
   }
@@ -819,8 +822,9 @@ function recordBotMovement(p,card,from,to){
   if(!match?.bot||!isMatchActive()||p<0||from===to)return;
   const publicZone=zone=>isStageZone(zone)||["waiting","clock","level","memory","cx"].includes(zone);
   if(!publicZone(from)&&!publicZone(to))return;
-  const text=labels[from]+" → "+labels[to];
-  const entry=recordBotBattleAction(text,p,[card]);
+  const hidden=to==="memory"&&!card.faceUp;
+  const text=labels[from]+" → "+labels[to]+(hidden?"（裏向き）":"");
+  const entry=recordBotBattleAction(text,p,hidden?[]:[card]);
   if(to==="hand"&&publicZone(from))match.bot.latestRecovery=entry;
 }
 function renderBotRecovery(){
@@ -898,7 +902,10 @@ function botAbilityDamage(target,amount,done,source){
     done({cards:[],cancelled:false});
     return;
   }
-  botDamage(target,amount,done);
+  botDamage(target,amount,result=>{
+    autoRuleCollectDirectDamage(target,source,result);
+    done(result);
+  });
 }
 function botDamage(target,amount,done){
   const board=players[target],revealed=[];
@@ -1153,6 +1160,7 @@ function openBotAbility(){
     closeResolution();
     if(ability.brainstorm){activateBrainstorm(0,card,ability.brainstorm);return}
     if(ability.id==="replace-with-natsuka"){runRuleOperation(done=>botReplaceWithNatsuka(0,card,done));return}
+    if(Object.hasOwn(personaActions,ability.id)){runRuleOperation(done=>personaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(stellaActions,ability.id)){runRuleOperation(done=>stellaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(frierenActions,ability.id)){runRuleOperation(done=>frierenActions[ability.id](0,card,done));return}
     if(Object.hasOwn(oshiActions,ability.id)){runRuleOperation(done=>oshiActions[ability.id](0,card,done));return}

@@ -78,6 +78,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   }
   vm.runInContext(read("auto-rules.js"),context);
   vm.runInContext(read("stella-effects.js"),context);
+  vm.runInContext(read("persona-effects.js"),context);
   vm.runInContext(read("frieren-effects.js"),context);
   vm.runInContext(read("oshi-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
@@ -4657,6 +4658,220 @@ test("巡遊者ナノハは相手のアタック開始時にストックか舞�
     assert.equal(page.run("own.back0[0].orientation"),90);
     assert.equal(page.run("own.back0[0].markers[0].card.uid"),"recall");
     assert.equal(page.run("own.waiting[0].uid"),sacrifice?"rear0":"stock");
+    assert.equal(page.run("ruleBusy"),false);
+  }
+});
+
+test("ペルソナのワンダー構築16種50枚をプリセットから選びBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  page.click("openBotDeckEditor");
+  await page.settle();
+  page.get("botDeckPreset").value="personaWonder";
+  page.click("applyBotDeckPreset");
+  assert.equal(page.get("builderTitleFilter").value,"PRS");
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("startEditedBotBattle");
+  assert.equal(page.run("match.decks[0].title"),"ペルソナ");
+  assert.equal(page.run("match.decks[0].cards.length"),16);
+  assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
+  assert.equal(page.run("match.decks[0].cards.filter(card=>card.cx).reduce((n,card)=>n+card.num,0)"),8);
+  assert.equal(page.run("match.phase"),"mulligan");
+});
+
+test("反逆の炎とワンダーの連動は、思い出を伏せて作り、ダイレクトのダメージ成立後に追撃する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(number,uid,cx=false)=>({...card(number,uid,cx),id:"PRS/S138-"+number});
+    match.turn.player=1;match.turn.number=2;match.turn.phase="main";match.bot.battleLog=[];
+    opponent.front0.push(prs("061","wonder"));
+    opponent.front1.push(prs("061SSP","other-wonder"));
+    opponent.back0.push(prs("062","navi"));
+    opponent.level.push(prs("063","red"),prs("064","red2"),prs("059","red3"));
+    opponent.hand.push(prs("092","event"),prs("094R","combo",true),prs("087","cost1"),prs("072","cost2"));
+    opponent.deck.push(prs("063","persona-reserve"),prs("064","trigger"));
+    own.front2.push(card("036","defender"));
+    own.hand.push(card("028","secret"));
+    own.deck.push(card("001","reserve"),card("001","after2"),card("001","after1"),card("031","cancel",true),
+      ...Array.from({length:4},(_,i)=>card("001","normal"+i)));
+    runRuleOperation(done=>autoRuleResolveEvent(1,0,botDefinition(opponent.hand[0]),autoRuleEventEffect(botDefinition(opponent.hand[0])),done));
+  `);
+  ruleButton(page,"1．ワイルドドライブ セイナ");
+  ruleButton(page,"使わない");
+  assert.equal(page.run("own.memory[0].faceUp"),false);
+  assert.equal(page.run('botBattleLogText().includes("ワイルドドライブ セイナ")'),false);
+  assert.equal(page.run('own.hand[0].uid'),"defender");
+  page.run(`
+    match.turn.phase="climax";
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"cx",done));
+    match.turn.phase="attack";
+    autoRuleAttack(1,"front0","wonder","direct");
+  `);
+  const actions=Array.from(page.run("match.bot.battleLog.map(entry=>entry.text)"));
+  const normal=actions.indexOf("ダメージ 4枚"),cancel=actions.indexOf("CXでダメージをキャンセル");
+  assert.ok(normal>=0&&normal<cancel&&cancel<actions.indexOf("ダメージ 2枚"));
+  assert.equal(page.run("own.clock.length"),6);
+  assert.equal(page.run("own.memory.length"),0);
+  assert.equal(page.run('own.waiting.find(c=>c.uid==="secret").faceUp'),true);
+  assert.equal(page.run("opponent.hand.length"),0);
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("P5主人公の同名2面はCX配置時にイベントを手札とストックへ振り分ける",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    match.turn.player=1;match.turn.number=2;match.turn.phase="climax";
+    opponent.front0.push(prs("073","protagonist"));
+    opponent.front1.push(prs("073S","other"));
+    opponent.hand.push(prs("096A","cx",true));
+    opponent.waiting.push(prs("092","hand-event"));
+    opponent.deck.push(prs("064","reserve"),prs("092","stock-event"));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"cx",done));
+  `);
+  assert.equal(page.run("opponent.hand[0].uid"),"hand-event");
+  assert.equal(page.run("opponent.stock[0].uid"),"stock-event");
+  assert.equal(page.run("botStats(1,opponent.front0[0]).power"),6500);
+  assert.equal(page.run("botStats(1,opponent.front1[0]).power"),6500);
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("ナビの集中は扉だけを数え、1枚につきキャラ回収とソウル付与を1回ずつ行う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    match.turn.player=1;match.turn.phase="main";
+    opponent.back0.push(prs("062","navi"));
+    opponent.front0.push(prs("063","target"));
+    opponent.stock.push(prs("064","pay"));
+    opponent.deck.push(prs("064","reserve"),prs("059","recover"),card("031","treasure",true),
+      prs("094","comeback1",true),prs("096","comeback2",true));
+    runRuleOperation(done=>resolveBrainstorm(1,opponent.back0[0],botDefinition(opponent.back0[0]).effects[1].brainstorm,done));
+  `);
+  assert.equal(page.run("opponent.back0[0].orientation"),90);
+  assert.equal(page.run("opponent.hand.length"),2);
+  assert.equal(page.run("botStats(1,opponent.front0[0]).soul"),3);
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("クローザーとのバトルでリバースしたキャラは3ストックアンコールを選べない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u)=>({...card(n,u),id:"PRS/S138-"+n});
+    match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+    opponent.front0.push(prs("084","closer"));
+    own.front2.push(prs("064","defender"));
+    own.stock.push(prs("063","pay1"),prs("063","pay2"),prs("063","pay3"));
+    own.deck.push(prs("063","reserve"),prs("094","cancel",true));own.deck.at(-1).cx=true;
+    opponent.deck.push(prs("063","persona-reserve"),prs("063","trigger"));
+    autoRuleAttack(1,"front0","closer","front");
+    encoreAction("enter");
+    chooseEncoreCard(0,"front2",0);
+  `);
+  assert.equal(page.get("dialogBody").children.some(el=>el.textContent==="3ストック"),false);
+  ruleButton(page,"アンコールしない");
+  assert.equal(page.run("own.front2.length"),0);
+  assert.equal(page.run("own.stock.length"),3);
+});
+
+test("ワンダーの宣言時2点がダイレクト中に通ると、トリガー前に追撃を解決できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    match.turn.player=0;match.turn.number=2;match.turn.phase="attack";match.bot.battleLog=[];
+    own.front0.push(prs("061","wonder"));own.front1.push(prs("061","other"));
+    own.cx.push(prs("094","combo",true));
+    own.deck.push(prs("064","reserve-self"),prs("064","trigger"));
+    own.stock.push(prs("064","pay"));
+    own.hand.push(prs("087","cost1"),prs("072","cost2"));
+    opponent.memory.push({...prs("064","hidden"),faceUp:false});
+    opponent.deck.push(prs("064","reserve-rival"),prs("094","normal-cancel",true),prs("096","chase2",true),
+      prs("094","chase1",true),prs("064","burn2"),prs("064","burn1"));
+    personaWonderCombo(0,own.front0[0],()=>{});
+    autoRuleAttack(0,"front0","wonder","direct");
+  `);
+  ruleButton(page,"使う");
+  ruleButton(page,"使う");
+  ruleButton(page,"1．“ウィンド”多祢村理子");
+  ruleButton(page,"1．モルガナ in クラブ・ベルベット");
+  const lines=Array.from(page.run("match.bot.battleLog.map(entry=>entry.text)"));
+  const trigger=lines.indexOf("トリガーチェック");
+  assert.ok(lines.indexOf("ダメージ 2枚")<lines.indexOf("思い出 → 控え室"));
+  assert.equal(lines.slice(0,trigger).filter(line=>line==="CXでダメージをキャンセル").length,2);
+  assert.equal(lines.slice(trigger).filter(line=>line==="CXでダメージをキャンセル").length,1);
+  assert.equal(page.run("opponent.clock.length"),2);
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("主人公＆アルセーヌの旧版と再録SRは同じペルソナデッキに入れられる",async()=>{
+  const storage=new Map();
+  const page=launch("",storage,null,100,null,true);
+  await page.settle();
+  page.click("openBotDeckEditor");
+  await page.settle();
+  page.get("botDeckPreset").value="personaWonder";
+  page.click("applyBotDeckPreset");
+  const key="ws-stella-bot-decks-v1",counts=JSON.parse(storage.get(key));
+  counts[0]["PRS/S138-061"]=1;
+  counts[0]["P5/S45-001"]=1;
+  counts[0]["P5/S45-001SP"]=1;
+  counts[0]["PRS/S138-127S"]=1;
+  storage.set(key,JSON.stringify(counts));
+  const reopened=launch("",storage,null,100,null,true);
+  await reopened.settle();
+  reopened.click("openBotDeckEditor");
+  await reopened.settle();
+  assert.equal(reopened.get("builderTitleFilter").value,"PRS");
+  assert.equal(reopened.get("startEditedBotBattle").disabled,false);
+  reopened.click("startEditedBotBattle");
+  assert.equal(reopened.run("match.decks[0].title"),"ペルソナ");
+  assert.equal(reopened.run("match.decks[0].cards.filter(personaArsene).length"),3);
+  assert.ok(reopened.run('sameBotCardNumber("P5/S45-001SP","PRS/S138-127S")'));
+});
+
+test("主人公＆アルセーヌは自分のアンコール開始時に前列の怪盗の枚数分だけ総攻撃する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    const joker={...prs("127S","joker"),orientation:180};
+    match.turn.player=1;match.turn.phase="attack";match.bot.battleLog=[];
+    opponent.front0.push(joker);
+    opponent.front1.push(prs("073","front1"));
+    opponent.front2.push(prs("061","front2"));
+    opponent.back0.push(prs("062","back"));
+    own.front2.push({...card("036","defender"),orientation:180});
+    opponent.stock.push(prs("062","cost-stock1"),prs("062","cost-stock2"),prs("062","cost-stock3"));
+    opponent.hand.push(card("036","not-a-thief"),prs("069","cost-hand"));
+    opponent.deck.push(prs("062","deck-spare"),prs("094","deck-cx",true),prs("092","deck-event"),prs("060","deck-level3"));
+    for(let i=0;i<9;i++)own.deck.push(card("001","damage"+i));
+  `);
+  assert.equal(page.run("botStats(1,opponent.front0[0]).power"),10500);
+  page.run('encoreAction("enter")');
+  assert.equal(page.run("own.clock.length"),4);
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("opponent.hand[0].uid"),"not-a-thief");
+  assert.equal(page.run('match.bot.battleLog.filter(e=>e.text.startsWith("山札の上を公開：")).length'),3);
+  assert.equal(page.run("opponent.deck.length"),4);
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("主人公＆アルセーヌの総攻撃は相手前列にリバースしていないキャラがいる時と相手ターンには使えない",async()=>{
+  for(const [turn,orientation] of [[1,90],[0,180]]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const prs=(n,u)=>({...card(n,u),id:"PRS/S138-"+n});
+      match.turn.player=${turn};match.turn.phase="attack";
+      opponent.front0.push({...prs("127S","joker"),id:"P5/S45-001SP"});
+      own.front2.push({...card("036","defender"),orientation:${orientation}});
+      opponent.stock.push(prs("062","stock1"),prs("062","stock2"),prs("062","stock3"));
+      opponent.hand.push(prs("069","cost-hand"));
+      opponent.deck.push(prs("060","deck-level3"),prs("060","deck-level3-2"));
+      own.deck.push(card("001","reserve"),card("001","reserve2"));
+      encoreAction("enter");
+    `);
+    assert.equal(page.run("opponent.stock.length"),3);
+    assert.equal(page.run("opponent.hand[0].uid"),"cost-hand");
+    assert.equal(page.run("own.clock.length"),0);
     assert.equal(page.run("ruleBusy"),false);
   }
 });
