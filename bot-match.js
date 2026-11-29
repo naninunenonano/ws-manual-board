@@ -285,7 +285,7 @@ function botStats(p,card){
   if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
-    if(soul!=null)soul+=frierenExpansionSoul(p,card);
+    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card);
   }
   return {power,soul};
 }
@@ -346,7 +346,15 @@ function botStageEntry(p,card,from,done){
 }
 function botAttackTriggeredActions(p,attacker,context={}){
   const board=players[p];
-  const actions=frierenHimmelMemoryActions(p,attacker);
+  const actions=[...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker)];
+  const firstStageCount=sfnActive(attacker,"oshiFirstStage")?attacker.oshiFirstStageCount:0;
+  delete attacker.oshiFirstStageCount;
+  delete attacker.frierenUntil?.oshiFirstStage;
+  for(let i=0;i<firstStageCount;i++)actions.push({
+    label:"ファーストステージ・3ダメージ",
+    run:done=>stellaConfirm(p,"相手に3ダメージを与える？",use=>
+      use?botAbilityDamage(1-p,3,done,attacker):done())
+  });
   if(oshiAlly(attacker))for(const ruby of oshiFrontRuby(p))actions.push({
     label:stellaName(ruby)+"・山札上を確認",run:next=>oshiRubyTop(p,next)
   });
@@ -406,7 +414,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(frierenExpansionActions,effect.id))frierenExpansionActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(oshiActions,effect.id))oshiActions[effect.id](p,card,resume);
     else if(Object.hasOwn(oshiAdditionalActions,effect.id))oshiAdditionalActions[effect.id](p,card,resume,context);
-    else if(Object.hasOwn(oshiTournamentActions,effect.id))oshiTournamentActions[effect.id](p,card,resume);
+    else if(Object.hasOwn(oshiTournamentActions,effect.id))oshiTournamentActions[effect.id](p,card,resume,context);
     else if(effect.reorderTop)autoRuleReorderTop(p,resume);
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
@@ -482,7 +490,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
         sfnStockTop(p,1,()=>stellaConfirm(p,"1枚引いて手札を交換する？",use=>
           use?stellaDraw(p,1,()=>stellaDiscard(p,next)):next())),next)
     });
-    botResolveTriggered(p,[...actions,...stellaMemoryActions(p),...frieren],done);
+    botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source),...stellaMemoryActions(p),...frieren],done);
   });
 }
 
@@ -928,8 +936,9 @@ function botAbilityDamage(target,amount,done,source){
   }
   const battle=autoRuleFrontBattle?.[target];
   const current=battle&&players[target][battle.slot].at(-1);
-  if(current?.uid===battle?.uid&&frierenIs(current,"S128-003")&&frierenEisenCount(target)&&frierenStatues(target)>=3){
-    autoRuleLog("旅の日常 アイゼン・キャラの自動能力によるダメージを受けない");
+  if(current&&current.uid===battle.uid&&(sfnActive(current,"oshiBurnMemShield")||
+     frierenIs(current,"S128-003")&&frierenEisenCount(target)&&frierenStatues(target)>=3)){
+    autoRuleLog("キャラの自動能力によるダメージを受けない");
     done({cards:[],cancelled:false});
     return;
   }
@@ -1111,7 +1120,7 @@ function renderBotControls(){
 function botDefinitionForAbilities(card){
   if(!card||match.turn.player!==0||match.turn.phase!=="main"||ruleBusy)return [];
   return (botDefinition(card)?.effects??[]).filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&
-    oshiTournamentAbilityReady(0,card,ability.id)&&stellaCanActivate(0,card,ability)&&
+    oshiTournamentAbilityReady(0,card,ability.id)&&oshiRareMainReady(0,card,ability.id)&&stellaCanActivate(0,card,ability)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(0,card))&&
     (ability.id!=="teresa-recall"||card.orientation===0&&players[0].hand.length>0)&&
     (ability.id!=="replace-with-natsuka"||players[0].level.length>=3)&&

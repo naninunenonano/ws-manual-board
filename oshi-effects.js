@@ -19,7 +19,9 @@ function oshiPower(p,card){
   const gotandaPower=500*oshiOther(p,card).filter(source=>oshiIs(source,"S133-079")).length;
   const bladePower=oshiIs(card,"S121-047")&&players[p].front1.includes(card)?1500*oshiOther(p,card).length:0;
   const memPower=oshiIs(card,"S133-013")&&match.turn.player===p&&oshiExperience(p)>=5?5000:0;
-  return rubyPower+ownTurnPower+tsukuyomiPower+idolPower+coffeePower+gotandaPower+bladePower+memPower+oshiRrPower(p,card);
+  return rubyPower+ownTurnPower+tsukuyomiPower+idolPower+coffeePower+gotandaPower+bladePower+memPower+oshiRrPower(p,card)+oshiRarePower(p,card)+
+    (match.turn.player===p&&oshiNameHas(card,"ルビー","有馬かな","MEMちょ")?
+      500*players[p].memory.filter(entry=>entry.faceUp&&oshiIs(entry,"S121-022")).length:0);
 }
 
 function oshiStandby(p,done){
@@ -149,7 +151,10 @@ const oshiActions=Object.freeze({
 
 const oshiFront=p=>botSlots.slice(0,3).flatMap(slot=>players[p][slot]);
 const oshiAuditionCard=card=>oshiIs(card,"S133-095");
-const oshiLevel=card=>botEffectCard(card).level??0;
+const oshiLevel=card=>{
+  const level=stellaLevel(card);
+  return level+(oshiIs(card,"S107-009")&&players.some(board=>board.level.includes(card))?3:0);
+};
 
 function oshiHandCost(p,stock,eligible,done,{resonance=false}={}){
   const board=players[p];
@@ -390,6 +395,8 @@ function oshiCanMove(card){
 const oshiExperience=p=>players[p].level.reduce((sum,card)=>sum+oshiLevel(card),0);
 function oshiEncoreHand(p,card){
   if(oshiIs(card,"S121-029")&&oshiMemoryPerformers(p).length>=2)return players[p].hand.filter(oshiAlly);
+  if(sfnActive(card,"oshiRevengeEncore")||oshiIs(card,"S121-036")&&players[p].memory.length||
+     oshiIs(card,"S133-071")&&oshiOtherCount(p,card)>=2)return players[p].hand.filter(oshiIsCharacter);
   const required=botDefinition(card)?.oshiEncoreExperience;
   return required!==undefined&&oshiExperience(p)>=required?players[p].hand.filter(oshiAlly):[];
 }
@@ -548,6 +555,12 @@ function oshiStageBuff(p,eligible,power,soul,done){
 
 function oshiTournamentReversals(owner,source,target){
   const actions=botTriggeredActions(owner,source,"on_oshi_reverse",{opposingUid:target.uid}).map(action=>({owner,...action}));
+  if(sfnActive(source,"oshiPieyonSalvage"))actions.push({owner,label:"バトル相手のリバース・回収",
+    run:done=>oshiOptionalSalvage(owner,oshiIsCharacter,done)});
+  for(const support of stellaStage(owner).filter(card=>card!==source&&oshiIs(card,"S107-038")))
+    actions.push({owner,label:stellaName(support)+"・パワー＋1500",run:done=>sfnBuffOne(owner,oshiAlly,1500,done)});
+  if(sfnActive(source,"oshiVisitSearch"))actions.push({owner,label:"観劇デート 黒川あかね・サーチ",
+    run:done=>frierenSearch(owner,"山札から選ぶ《芸能界》",oshiAlly,done)});
   if(sfnActive(source,"oshiSpringRecover"))actions.push({owner,label:"Happy Spring Day MEMちょ・回収",run:done=>
     oshiOptionalSalvage(owner,oshiIsCharacter,done)});
   if(oshiIs(source,"S133-013")&&oshiLevel(target)>=2)actions.push({
@@ -921,3 +934,842 @@ function oshiActorAkaneCover(p,defender,done){
   }
   botResolveTriggered(p,actions,done);
 }
+
+const oshiNameHas=(card,...names)=>names.some(name=>stellaName(card).includes(name));
+const oshiFirstStage=card=>oshiIs(card,"S107-029")||oshiIs(card,"S107-P11");
+const oshiEventError=(p,def)=>{
+  const stage=stellaStage(p);
+  if(def.oshiEvent==="last-words"&&!stage.some(card=>oshiNameHas(card,"アクア","ルビー")))
+    return "「アクア」か「ルビー」を含むキャラが必要です";
+  if(["now","scandal"].includes(def.oshiEvent)&&!stage.some(oshiAlly))
+    return "《芸能界》のキャラが必要です";
+  return "";
+};
+
+const oshiEvents={
+  "first-stage":(p,finish)=>{
+    const board=players[p],allies=stellaStage(p);
+    sfnChoice(p,"ファーストステージの効果",[
+      ["山札からCXを探す",()=>frierenSearch(p,"山札から選ぶCX",card=>card.cx,finish)],
+      ["キャラ1枚にパワー＋4000、このカードをストックへ",()=>stellaChoose(p,"強化するキャラ",allies,card=>{
+        if(!card){finish();return}
+        autoRuleAddTurnStat(card,"power",4000);
+        finish("stock");
+      })],
+      ["4ストックでアタック時の3ダメージを付与",()=>{
+        if(board.stock.length<4){finish();return}
+        stellaChoose(p,"能力を付与するキャラ",allies,card=>{
+          if(card){
+            autoRulePay(p,4);
+            card.oshiFirstStageCount=sfnActive(card,"oshiFirstStage")?card.oshiFirstStageCount+1:1;
+            sfnApply(card,"oshiFirstStage");
+          }
+          finish();
+        },{optional:true});
+      }]
+    ],finish);
+  },
+  "last-words":(p,finish)=>frierenSearch(p,"山札から選ぶ《芸能界》",oshiAlly,()=>{
+    if(oshiMemoryAi(p)){finish("memory");return}
+    frierenToMemory(p,"思い出に置くアイ",card=>oshiIs(card,"S107-034"),()=>finish("memory"));
+  }),
+  now:(p,finish)=>{
+    const board=players[p];
+    if(board.level.length<3){
+      stellaLookAndTake(p,4,oshiAlly,false,()=>finish());
+      return;
+    }
+    oshiHandCost(p,2,card=>oshiIs(card,"S107-096"),paid=>{
+      if(!paid){finish();return}
+      let remaining=2;
+      function choose(){
+        stellaChoose(p,"正面のソウルを－2するキャラ",stellaStage(p),card=>{
+          if(card){
+            card.oshiNowCount=sfnActive(card,"oshiNow")?card.oshiNowCount+1:1;
+            sfnApply(card,"oshiNow");
+          }
+          if(--remaining)choose();
+          else finish("memory");
+        });
+      }
+      choose();
+    });
+  },
+  "mother-child":(p,finish)=>{
+    const board=players[p],stage=stellaStage(p),end=()=>finish("memory");
+    if(!stage.some(card=>oshiNameHas(card,"気味の悪い子供 アクア"))||
+       !stage.some(card=>oshiNameHas(card,"一緒に練習 ルビー&アイ","一緒に練習 ルビー＆アイ"))){end();return}
+    stellaChoose(p,"舞台に出す絶対的センター アイ",board.hand.filter(card=>oshiNameHas(card,"絶対的センター アイ")),card=>{
+      if(!card){end();return}
+      frierenChooseSlot(p,card,"アイを置く枠",slot=>{
+        if(board[slot].length)botMove(board,slot,0,"waiting");
+        stellaMove(board,"hand",card,slot);
+        sfnApply(card,"oshiCounterLock");
+        botStageEntry(p,card,"hand",end);
+      },end);
+    },{optional:true});
+  },
+  attention:(p,finish)=>stellaRevealTop(p,card=>{
+    if(card&&(oshiAlly(card)||botDefinition(card)?.type==="event"))stellaMove(players[p],"deck",card,"hand");
+    resolveBoardRules(p,()=>finish("memory"));
+  }),
+  girl:(p,finish)=>frierenMill(p,2,false,cards=>oshiOptionalSalvage(p,
+    card=>oshiAlly(card)&&oshiLevel(card)<=cards.reduce((sum,entry)=>sum+oshiLevel(entry),0),finish)),
+  "ai-fan":(p,finish)=>stellaSalvage(p,oshiAlly,()=>finish("memory")),
+  revenge:(p,finish)=>frierenMill(p,3,false,cards=>stellaSalvage(p,
+    card=>oshiAlly(card)&&oshiLevel(card)<=cards.filter(oshiAlly).length,()=>finish())),
+  past:(p,finish)=>{
+    const board=players[p];
+    stellaShow(0,"両プレイヤーの手札を公開",[...players[0].hand,...players[1].hand],()=>
+      sfnChooseMany(p,"控え室から手札に戻すキャラ",autoRuleBotOrderOpening(p,board.waiting.filter(oshiAlly)),2,cards=>{
+        for(const card of cards)stellaMove(board,"waiting",card,"hand");
+        stellaChoose(p,"控え室に置く手札",board.hand,card=>{
+          if(card)stellaMove(board,"hand",card,"waiting");
+          finish("memory");
+        });
+      }));
+  },
+  scandal:(p,finish)=>sfnChoice(p,"スキャンダルで探す領域",[
+    ["山札",()=>frierenSearch(p,"山札から選ぶ《芸能界》",oshiAlly,finish)],
+    ["控え室",()=>oshiOptionalSalvage(p,oshiAlly,finish)]
+  ],finish)
+};
+
+function oshiOpposingSoul(p,card){
+  const slot=stellaStageSlot(players[p],card);
+  if(!slot?.startsWith("front"))return 0;
+  const source=players[1-p][autoRuleOpposite(slot)].at(-1);
+  return sfnActive(source,"oshiNow")?-2*source.oshiNowCount:0;
+}
+
+function oshiMainStart(p,done){
+  const board=players[p],actions=board.memory.filter(card=>card.faceUp&&oshiIs(card,"S121-096")).map(card=>({
+    label:"アイ無限恒久永遠推し!!!を手札に戻す",
+    run:next=>oshiHandCost(p,0,candidate=>candidate.cx,paid=>{
+      if(paid)stellaMove(board,"memory",card,"hand");
+      next();
+    })
+  }));
+  botResolveTriggered(p,actions,done);
+}
+
+const oshiLookPrivate=(p,max,done)=>stellaLookAndTake(p,max,()=>true,false,done,undefined,{reveal:false});
+const oshiCxIcon=(p,icon)=>players[p].cx.some(card=>botDefinition(card)?.triggers?.includes(icon));
+const oshiOtherCount=(p,card)=>oshiOther(p,card).length;
+const oshiSalvageAfterCost=(p,stock,cost,target,done)=>oshiHandCost(p,stock,cost,paid=>
+  paid?stellaSalvage(p,target,done):done());
+const oshiSearchAfterCost=(p,cost,target,done)=>oshiHandCost(p,0,cost,paid=>
+  paid?frierenSearch(p,"山札から選ぶカード",target,done):done());
+const oshiBuffSelf=(card,power,done)=>{autoRuleAddTurnStat(card,"power",power);done()};
+const oshiBuffAny=(p,power,done)=>sfnBuffOne(p,()=>true,power,done);
+const oshiCxCardIcon=(card,icon)=>card.cx&&botDefinition(card)?.triggers?.includes(icon);
+const oshiChangeLevel=(card,amount)=>{
+  card.botLevel=(botEffectCard(card).level??0)+amount;
+  card.turnLevelBonus=(card.turnLevelBonus??0)+amount;
+};
+const oshiTopStock=(p,filter,done)=>stellaRevealTop(p,card=>{
+  if(card&&filter(card))stellaMove(players[p],"deck",card,"stock");
+  resolveBoardRules(p,done);
+});
+const oshiResonance=(p,done)=>stellaChoose(p,"共鳴で公開する個人間オーディション",
+  players[p].hand.filter(oshiAuditionCard),card=>stellaShow(p,"共鳴で公開",card?[card]:[],()=>done(Boolean(card))),{optional:true});
+
+function oshiRarePower(p,card){
+  const own=match.turn.player===p,allies=oshiOther(p,card),memory=players[p].memory.length;
+  let power=500*allies.filter(source=>oshiIs(source,"S121-006")).length;
+  if(own)power+=1000*allies.filter(source=>oshiIs(source,"S107-010")).length;
+  if(oshiIs(card,"S107-007")&&own&&players[p].stock.length<=3)power+=2000;
+  if(oshiIs(card,"S121-004"))power+=(allies.length?1500:0)+2000*players[p].level.filter(oshiAlly).length;
+  if((oshiIs(card,"S121-007")||oshiIs(card,"S121-008"))&&own&&oshiExperience(p)>=2)power+=2000;
+  if(oshiIs(card,"S121-036")&&memory)power+=own?3000:500;
+  if(oshiIs(card,"S121-009")&&own&&oshiExperience(p)>=6)power+=5000;
+  if(oshiIs(card,"S133-033")&&own&&memory>=2)power+=2000;
+  if(oshiIs(card,"S133-036")&&memory>=4)power+=1500;
+  if(oshiIs(card,"S133-065")&&own&&allies.length)power+=3000;
+  if(oshiIs(card,"S133-071")&&own&&allies.length>=2)power+=3000;
+  const slot=stellaStageSlot(players[p],card);
+  const supports=slot==="front0"?["back0"]:slot==="front1"?["back0","back1"]:slot==="front2"?["back1"]:[];
+  if(oshiMemoryPerformers(p).length>=2)
+    power+=2000*supports.filter(zone=>players[p][zone].some(entry=>oshiIs(entry,"S121-038"))).length;
+  power+=500*oshiLevel(card)*supports.filter(zone=>players[p][zone].some(entry=>oshiIs(entry,"S107-040"))).length;
+  if(slot==="front1")power+=1500*oshiLevel(card)*stellaStage(p).filter(entry=>entry!==card&&oshiIs(entry,"S121-072")).length;
+  if(sfnActive(card,"oshiRevengeEncore"))power+=1000;
+  if(sfnActive(card,"oshiFrillPower"))power+=1000;
+  if(sfnActive(card,"oshiIdolPower"))power+=2000;
+  return power;
+}
+
+Object.assign(oshiTournamentActions,{
+  "oshi-r-choice-swap":(p,source,done)=>oshiSalvageAfterCost(p,0,card=>oshiCxCardIcon(card,"チョイス"),card=>oshiCxCardIcon(card,"チョイス"),done),
+  "oshi-r-door-swap":(p,source,done)=>oshiSalvageAfterCost(p,0,card=>oshiCxCardIcon(card,"カムバック"),card=>oshiCxCardIcon(card,"カムバック"),done),
+  "oshi-r-kana-return":(p,source,done)=>frierenMill(p,2,false,cards=>{
+    if(!cards.some(card=>oshiLevel(card)>=2)){done();return}
+    stellaConfirm(p,"有馬かなを手札に戻す？",use=>{
+      const board=players[p],slot=stellaStageSlot(board,source);
+      if(use&&slot)stellaMove(board,slot,source,"hand");
+      done();
+    });
+  }),
+  "oshi-r-mem-bounce":(p,source,done)=>stellaChoose(p,"手札に戻す相手前列のキャラ",oshiFront(1-p).filter(card=>oshiLevel(card)<=0&&stellaCanTarget(card)),card=>{
+    if(card){const rival=players[1-p];stellaMove(rival,stellaStageSlot(rival,card),card,"hand")}
+    done();
+  },{optional:true}),
+  "oshi-r-mem-recover":(p,source,done)=>oshiSalvageAfterCost(p,1,()=>true,oshiIsCharacter,done),
+  "oshi-r-mem-recover-leave":(p,source,done)=>oshiTournamentActions["oshi-r-mem-recover"](p,source,done),
+  "oshi-r-mem-stock":(p,source,done)=>oshiHandCost(p,0,()=>true,paid=>{
+    if(!paid){done();return}
+    const board=players[p];
+    stellaChoose(p,"ストックから手札に戻すキャラ",board.stock.filter(oshiIsCharacter),card=>{
+      if(card)stellaMove(board,"stock",card,"hand");
+      shuffle(board.stock);
+      stellaShow(p,"ストックから選んだカードを公開",card?[card]:[],done);
+    },{optional:true});
+  }),
+  "oshi-r-mem-choice":(p,source,done)=>{
+    if(oshiCxIcon(p,"チョイス"))for(const card of stellaStage(p))autoRuleAddTurnStat(card,"power",500);
+    done();
+  },
+  "oshi-r-light-choice":(p,source,done)=>{
+    if(!oshiCxIcon(p,"チョイス")){done();return}
+    sfnSortTop(p,p,2,()=>oshiBuffSelf(source,1000,done),{mill:false});
+  },
+  "oshi-r-light-experience":(p,source,done)=>oshiExperience(p)>=2?oshiBuffAny(p,500*oshiOtherCount(p,source),done):done(),
+  "oshi-r-ruby-attack":(p,source,done)=>oshiOtherCount(p,source)?oshiBuffSelf(source,1500,done):done(),
+  "oshi-r-ruby-memory":(p,source,done)=>{
+    if(!oshiMemoryAi(p)){done();return}
+    autoRuleAddTurnStat(source,"power",500);
+    oshiTopStock(p,card=>oshiLevel(card)>=2||oshiNameHas(card,"復讐の仮面 アクア"),done);
+  },
+  "oshi-r-akane-remake-stock":(p,source,done)=>{
+    if(oshiOtherCount(p,source)<4||players[p].stock.length<2){done();return}
+    stellaConfirm(p,"2ストックで相手のストックを入れ替える？",use=>{
+      if(!use){done();return}
+      autoRulePay(p,2);
+      const rival=players[1-p],count=rival.stock.length;
+      while(rival.stock.length)stellaMove(rival,"stock",rival.stock.at(-1),"deck");
+      shuffle(rival.deck);
+      sfnStockTop(1-p,count,done);
+    });
+  },
+  "oshi-r-ruby-clock-bottom":(p,source,done)=>stellaChoose(p,"山札の下に置くクロックのカード",players[p].clock.filter(oshiAlly),card=>{
+    if(card){stellaMove(players[p],"clock",card,"deck","bottom");autoRuleAddTurnStat(source,"power",1500)}
+    done();
+  },{optional:true}),
+  "oshi-r-ruby-bounce-self":(p,source,done)=>stellaRevealTop(p,card=>{
+    if(!card||oshiLevel(card)<1){done();return}
+    stellaConfirm(p,"ルビーを手札に戻す？",use=>{
+      const board=players[p],slot=stellaStageSlot(board,source);
+      if(use&&slot)stellaMove(board,slot,source,"hand");
+      done();
+    });
+  }),
+  "oshi-r-mem-buff":(p,source,done)=>sfnBuffOne(p,card=>card!==source&&oshiAlly(card),2000,done),
+  "oshi-r-mem-deploy":(p,source,done)=>{
+    if(oshiExperience(p)<2){done();return}
+    oshiHandCost(p,0,oshiAlly,paid=>{
+      if(!paid){done();return}
+      stellaChoose(p,"舞台に出すコスト0のキャラ",players[p].waiting.filter(card=>oshiIsCharacter(card)&&botEffectCard(card).cost===0),card=>
+        card?sfnDeployWaiting(p,card,done):done());
+    });
+  },
+  "oshi-r-schedule-search":(p,source,done)=>{
+    if(source.orientation!==0||!players[p].stock.length){done();return}
+    oshiHandCost(p,1,()=>true,paid=>{
+      if(!paid){done();return}
+      source.orientation=90;
+      frierenSearch(p,"山札から選ぶ《芸能界》",oshiAlly,done);
+    });
+  },
+  "oshi-r-choice-ready":(p,source,done)=>{
+    if(!oshiCxIcon(p,"チョイス")){done();return}
+    sfnApply(source,"oshiChoiceReady");
+    oshiBuffSelf(source,500,done);
+  },
+  "oshi-r-choice-stock":(p,source,done)=>sfnActive(source,"oshiChoiceReady")?oshiTopStock(p,card=>oshiLevel(card)>=1,done):done(),
+  "oshi-r-kana-clock-stock":(p,source,done)=>{
+    const board=players[p];
+    if(!board.clock.length){done();return}
+    oshiHandCost(p,0,()=>true,paid=>{
+      if(paid)stellaMove(board,"clock",board.clock.at(-1),"stock");
+      done();
+    });
+  },
+  "oshi-r-ruby-cx-recover":(p,source,done)=>stellaChoose(p,"控え室に置く他のキャラ",stellaStage(p).filter(card=>card!==source),cost=>{
+    if(!cost){done();return}
+    const board=players[p];
+    stellaMove(board,stellaStageSlot(board,cost),cost,"waiting");
+    stellaSalvage(p,card=>card.cx,done);
+  },{optional:true}),
+  "oshi-r-ai-attack":(p,source,done)=>oshiOtherCount(p,source)>=2?oshiBuffSelf(source,4000,done):done(),
+  "oshi-r-ai-memory-look":(p,source,done)=>oshiHandCost(p,1,()=>true,paid=>{
+    if(!paid){done();return}
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot){done();return}
+    stellaMove(board,slot,source,"memory");
+    oshiLookPrivate(p,2,()=>done());
+  }),
+  "oshi-r-twins-salvage":(p,source,done)=>oshiHasCx(p,"S121-062")||oshiHasCx(p,"S121-063")?
+    oshiOptionalSalvage(p,oshiIsCharacter,done):done(),
+  "oshi-r-lvl-down":(p,source,done)=>stellaRevealTop(p,top=>oshiAlly(top)?stellaChoose(p,"レベルを－1するキャラ",
+    stellaStage(1-p).filter(stellaCanTarget),card=>{if(card)oshiChangeLevel(card,-1);done()}):done()),
+  "oshi-r-lvl-zero-remove":(p,source,done)=>stellaRevealTop(p,top=>oshiAlly(top)?stellaChoose(p,"控え室に置く相手前列のキャラ",
+    oshiFront(1-p).filter(card=>oshiLevel(card)<=0&&stellaCanTarget(card)),card=>{
+      const rival=players[1-p];
+      if(card)stellaMove(rival,stellaStageSlot(rival,card),card,"waiting");
+      done();
+    },{optional:true}):done()),
+  "oshi-r-aqua-look":(p,source,done)=>oshiLookPrivate(p,stellaStage(p).filter(oshiAlly).length,()=>done()),
+  "oshi-r-aqua-burn":(p,source,done)=>{
+    if(players[p].stock.length<2){done();return}
+    oshiPayTwo(p,paid=>{
+      if(!paid){done();return}
+      autoRulePay(p,2);
+      botAbilityDamage(1-p,2,done,source);
+    });
+  },
+  "oshi-r-ruby-buff-top":(p,source,done)=>stellaRevealTop(p,top=>oshiAlly(top)?oshiBuffAny(p,1000,done):done()),
+  "oshi-r-ruby-clock-cost":(p,source,done)=>{
+    const board=players[p];
+    if(!board.stock.length){done();return}
+    stellaChoose(p,"クロックの下に置くキャラ",board.waiting.filter(oshiAlly),card=>{
+      if(!card){done();return}
+      autoRulePay(p,1);
+      stellaMove(board,"waiting",card,"clock","bottom");
+      resolveBoardRules(p,()=>stellaSalvage(p,oshiAlly,done));
+    },{optional:true});
+  },
+  "oshi-r-legend-search":(p,source,done)=>oshiSearchAfterCost(p,oshiAlly,card=>oshiIs(card,"S133-028")||oshiIs(card,"S133-030"),done),
+  "oshi-r-legend-buff":(p,source,done)=>{
+    if(source.orientation!==0){done();return}
+    source.orientation=90;
+    oshiBuffAny(p,1500,done);
+  },
+  "oshi-r-draw-ready":(p,source,done)=>{
+    if(!oshiCxIcon(p,"ドロー")){done();return}
+    sfnApply(source,"oshiDrawReady");
+    oshiBuffSelf(source,1000,done);
+  },
+  "oshi-r-draw-double":(p,source,done,context)=>{
+    if(!sfnActive(source,"oshiDrawReady")){done();return}
+    autoRuleTriggerCount(p,1,count=>{if(count===2)context.setTriggerChecks?.(count);done()});
+  },
+  "oshi-r-audition-search":(p,source,done)=>oshiSearchAfterCost(p,oshiAlly,oshiAuditionCard,done),
+  "oshi-r-audition-resonance":(p,source,done)=>oshiResonance(p,paid=>paid?oshiBuffSelf(source,2000,done):done()),
+  "oshi-r-performer-resonance":(p,source,done)=>oshiResonance(p,paid=>
+    paid?oshiSearchAfterCost(p,oshiAlly,oshiAlly,done):done()),
+  "oshi-r-aqua-draw-sort":(p,source,done)=>oshiCxIcon(p,"ドロー")?sfnSortTop(p,p,2,done):done(),
+  "oshi-r-frill-stock":(p,source,done)=>{
+    if(!oshiCxIcon(p,"ドロー")){done();return}
+    const board=players[p];
+    sfnApply(source,"oshiFrillPower",1);
+    sfnNumber(p,"ストックに置く枚数",1,count=>sfnStockTop(p,count,done),done);
+  },
+  "oshi-r-ai-backup":(p,source,done)=>{
+    if(players[p].memory.length<3){done();return}
+    sfnChooseMany(p,"レベルを下げるキャラ",stellaStage(p),2,cards=>{
+      for(const card of cards)oshiChangeLevel(card,-1);
+      done();
+    });
+  },
+  "oshi-r-ruby-deploy":(p,source,done)=>{
+    const board=players[p];
+    if(board.memory.length<2||!board.stock.length){done();return}
+    stellaChoose(p,"舞台に出すコスト0のキャラ",board.waiting.filter(card=>oshiIsCharacter(card)&&botEffectCard(card).cost===0),card=>{
+      if(!card){done();return}
+      autoRulePay(p,1);
+      sfnDeployWaiting(p,card,done);
+    },{optional:true});
+  },
+  "oshi-r-aqua-clock":(p,source,done)=>{
+    if(oshiOtherCount(p,source)<2||!players[p].clock.length){done();return}
+    oshiHandCost(p,0,()=>true,paid=>{
+      if(!paid){done();return}
+      const board=players[p];
+      stellaChoose(p,"クロックから手札に戻すカード",board.clock,card=>{
+        if(card)stellaMove(board,"clock",card,"hand");
+        done();
+      });
+    });
+  }
+});
+
+function oshiReplaceWithLower(p,done){
+  const rival=players[1-p];
+  stellaChoose(p,"入れ替える相手キャラ",stellaStage(1-p).filter(card=>oshiLevel(card)>=1&&stellaCanTarget(card)),card=>{
+    const slot=card&&stellaStageSlot(rival,card);
+    if(!slot){done();return}
+    stellaChoose(1-p,"相手の控え室から入れ替えるキャラ",rival.waiting.filter(entry=>oshiIsCharacter(entry)&&oshiLevel(entry)<oshiLevel(card)),entry=>{
+      if(!entry){done();return}
+      stellaMove(rival,slot,card,"waiting");
+      stellaMove(rival,"waiting",entry,slot);
+      botStageEntry(1-p,entry,"waiting",done);
+    });
+  },{optional:true});
+}
+function oshiLevelBonus(card){
+  if(!oshiIs(card,"S121-004"))return 0;
+  const owner=players.findIndex(board=>botSlots.some(slot=>board[slot].includes(card)));
+  return owner<0?0:players[owner].level.filter(oshiAlly).length;
+}
+
+Object.assign(oshiTournamentActions,{
+  "oshi-r-kana-lock":(p,source,done)=>stellaChoose(p,"移動を禁止する相手のキャラ",stellaStage(1-p).filter(stellaCanTarget),card=>{
+    if(card)card.oshiLockedUntil=match.turn.number+1;
+    done();
+  }),
+  "oshi-r-kana-stock-reverse":(p,source,done,context)=>{
+    const rival=players[1-p],target=stellaStage(1-p).find(card=>card.uid===context.opposingUid);
+    if(!target||oshiLevel(target)>0){done();return}
+    stellaConfirm(p,"相手のキャラをストックへ置き、下のストックを控え室へ？",use=>{
+      if(use){
+        stellaMove(rival,stellaStageSlot(rival,target),target,"stock");
+        botMove(rival,"stock",0,"waiting");
+      }
+      done();
+    });
+  },
+  "oshi-r-mem-bottom-reverse":(p,source,done,context)=>{
+    const rival=players[1-p],target=stellaStage(1-p).find(card=>card.uid===context.opposingUid);
+    if(!target||oshiLevel(target)>0){done();return}
+    stellaConfirm(p,"相手のキャラを山札の下へ？",use=>{
+      if(use)stellaMove(rival,stellaStageSlot(rival,target),target,"deck","bottom");
+      done();
+    });
+  },
+  "oshi-r-mem-level-cost":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot||!board.stock.length){done();return}
+    stellaChoose(p,"入れ替えるレベル置場のキャラ",board.level.filter(oshiAlly),card=>{
+      if(!card){done();return}
+      autoRulePay(p,1);
+      stellaMove(board,"level",card,"waiting");
+      stellaMove(board,slot,source,"level");
+      stellaLookAndTake(p,4,entry=>oshiLevel(entry)>=1,false,()=>done());
+    },{optional:true});
+  },
+  "oshi-r-exchange-level":(p,source,done)=>{
+    const board=players[p];
+    if(!board.level.length||!board.waiting.length){done();return}
+    stellaChoose(p,"レストする他の《芸能界》",oshiOther(p,source).filter(card=>card.orientation===0),support=>{
+      if(!support){done();return}
+      stellaChoose(p,"入れ替えるレベル置場のカード",board.level,level=>{
+        if(!level){done();return}
+        stellaChoose(p,"入れ替える控え室のカード",board.waiting,waiting=>{
+          if(waiting){
+            support.orientation=90;
+            stellaMove(board,"level",level,"waiting");
+            stellaMove(board,"waiting",waiting,"level");
+          }
+          done();
+        });
+      });
+    },{optional:true});
+  },
+  "oshi-r-mem-vs-level":(p,source,done,context)=>{
+    const enemy=stellaStage(1-p).find(card=>card.uid===context.opposingUid);
+    if(enemy&&oshiLevel(enemy)===2&&oshiExperience(p)>=2)autoRuleAddTurnStat(source,"power",6000);
+    done();
+  },
+  "oshi-r-observe-entry":(p,source,done)=>oshiMemoryAi(p)?oshiHandCost(p,0,()=>true,paid=>
+    paid?oshiReplaceWithLower(p,done):done()):done(),
+  "oshi-r-observe-attack":(p,source,done)=>stellaChoose(p,"パワーを下げる相手前列のキャラ",oshiFront(1-p).filter(stellaCanTarget),card=>{
+    if(card)autoRuleAddTurnStat(card,"power",-500*oshiOtherCount(p,source));
+    done();
+  }),
+  "oshi-r-akane-plot-search":(p,source,done)=>oshiHandCost(p,0,()=>true,paid=>{
+    if(!paid){done();return}
+    const board=players[p];
+    sfnChooseMany(p,"山札から選ぶ《芸能界》",autoRuleBotOrderOpening(p,board.deck.filter(oshiAlly)),2,chosen=>{
+      for(const card of chosen)stellaMove(board,"deck",card,"hand");
+      shuffle(board.deck);
+      stellaShow(p,"山札から選んだカードを公開",chosen,()=>resolveBoardRules(p,done));
+    });
+  }),
+  "oshi-r-frill-buff":(p,source,done)=>oshiCxIcon(p,"ドロー")?oshiBuffAny(p,1500,done):done(),
+  "oshi-r-frill-encore":(p,source,done)=>{
+    const board=players[p],cx=board.cx.find(card=>oshiIs(card,"S133-098"));
+    if(p!==match.turn.player||!cx||!oshiOtherCount(p,source)){done();return}
+    oshiResonance(p,paid=>{
+      if(!paid){done();return}
+      stellaMove(board,"cx",cx,"waiting");
+      sfnChooseMany(p,"控え室から選ぶ《芸能界》",autoRuleBotOrderOpening(p,board.waiting.filter(oshiAlly)),2,cards=>{
+        const [hand,stock]=cards;
+        if(hand)stellaMove(board,"waiting",hand,"hand");
+        if(stock)stellaMove(board,"waiting",stock,"stock","bottom");
+        done();
+      });
+    });
+  },
+  "oshi-r-visit-akane-buff":(p,source,done)=>sfnBuffOne(p,oshiAlly,1500,done),
+  "oshi-r-visit-akane-grant":(p,source,done)=>{
+    if(!oshiHasCx(p,"S121-098")||!oshiOtherCount(p,source)){done();return}
+    stellaChoose(p,"リバース時のサーチ能力を与えるキャラ",stellaStage(p).filter(card=>card!==source),card=>{
+      if(card)sfnApply(card,"oshiVisitSearch");
+      done();
+    });
+  },
+  "oshi-r-ai-idol-attack":(p,source,done)=>oshiBuffSelf(source,1000*oshiOtherCount(p,source),done),
+  "oshi-r-ai-idol-cx":(p,source,done)=>{
+    if(!oshiHasCx(p,"S107-T12")||!oshiFront(p).includes(source)||oshiOtherCount(p,source)<4){done();return}
+    oshiOptionalSalvage(p,oshiAlly,()=>stellaChoose(p,"次の相手ターンまでパワーを上げるキャラ",stellaStage(p),card=>{
+      if(card)sfnApply(card,"oshiIdolPower",1);
+      done();
+    }));
+  },
+  "oshi-r-stage-akane":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot){done();return}
+    oshiHandCost(p,0,()=>true,paid=>{
+      if(!paid){done();return}
+      stellaMove(board,slot,source,"waiting");
+      stellaChoose(p,"同じ枠に出す《芸能界》",board.hand.filter(card=>oshiAlly(card)&&oshiLevel(card)<=board.level.length),card=>{
+        if(!card){done();return}
+        stellaMove(board,"hand",card,slot);
+        botStageEntry(p,card,"hand",done);
+      },{optional:true});
+    });
+  },
+  "oshi-r-hot-kana":(p,source,done)=>{
+    if(oshiExperience(p)<6){done();return}
+    const board=players[p];
+    sfnChooseMany(p,"ストックに置く《芸能界》",board.waiting.filter(oshiAlly),2,cards=>{
+      for(const card of cards)stellaMove(board,"waiting",card,"stock");
+      oshiReplaceWithLower(p,done);
+    });
+  }
+});
+
+function oshiGrantReverse(p,source,power,done){
+  const board=players[p];
+  if(source.orientation!==0||!board.stock.length){done();return}
+  stellaChoose(p,"能力を与える《芸能界》",stellaStage(p).filter(oshiAlly),card=>{
+    if(card){
+      autoRulePay(p,1);
+      source.orientation=90;
+      sfnApply(card,power);
+    }
+    done();
+  });
+}
+function oshiReplaceSelf(p,source,targetNumber,destination,stock,done,onEntry){
+  const board=players[p],slot=stellaStageSlot(board,source);
+  if(!slot||board.stock.length<stock){done();return}
+  stellaChoose(p,"同じ枠に出すキャラ",board.waiting.filter(card=>oshiIs(card,targetNumber)),card=>{
+    if(!card){done();return}
+    autoRulePay(p,stock);
+    stellaMove(board,slot,source,destination);
+    stellaMove(board,"waiting",card,slot);
+    onEntry?.(card);
+    botStageEntry(p,card,"waiting",done);
+  },{optional:true});
+}
+function oshiRareAttackActions(p,attacker){
+  const actions=[];
+  for(const source of stellaStage(p).filter(card=>card!==attacker&&oshiIs(card,"S107-040")&&oshiNameHas(attacker,"ルビー","有馬かな","MEMちょ"))){
+    actions.push({label:stellaName(source)+"・攻撃時強化",run:done=>oshiBuffAny(p,1000,done)});
+    if(players[p].front1.includes(attacker)&&oshiNameHas(attacker,"“B小町”有馬かな"))
+      actions.push({label:"山札の上か下に置く",run:done=>oshiTopToEither(p,1-p,done)});
+  }
+  return actions;
+}
+function oshiTopToEither(p,owner,done){
+  const board=players[owner],card=board.deck.at(-1);
+  if(!card){done();return}
+  if(p===1){
+    if(owner!==p&&!card.cx)stellaMove(board,"deck",card,"deck","bottom");
+    done();return;
+  }
+  const body=showResolution("山札の上を確認",[card]);
+  deckButton(body,"山札の上に戻す",()=>{closeResolution();done()});
+  deckButton(body,"山札の下に置く",()=>{closeResolution();stellaMove(board,"deck",card,"deck","bottom");done()});
+}
+function oshiRareTriggerActions(p,attacker){
+  const board=players[p],actions=stellaStage(p).filter(card=>oshiIs(card,"S107-071")&&(card.markers?.length??0)<=2).map(source=>({
+    label:"お仕事デート 黒川あかね・マーカー",
+    run:next=>stellaConfirm(p,"山札の上を確認して裏向きマーカーにする？",use=>{
+      const card=board.deck.at(-1);
+      if(!use||!card){next();return}
+      function place(){
+        board.deck.pop();
+        card.faceUp=false;
+        (source.markers??=[]).push({card,faceUp:false});
+        resolveBoardRules(p,next);
+      }
+      if(p===1){place();return}
+      const body=showResolution("マーカーに置く山札のカード",[card]);
+      deckButton(body,"裏向きに置く",()=>{closeResolution();place()});
+    })
+  }));
+  for(let i=0;i<(sfnActive(attacker,"oshiAkaneTrigger")?attacker.oshiAkaneTriggerCount:0);i++)
+    actions.push({label:"CXを捨てて《芸能界》を回収",run:next=>oshiSalvageAfterCost(p,0,card=>card.cx,oshiAlly,next)});
+  return actions;
+}
+function oshiRareMainReady(p,card,id){
+  const board=players[p];
+  if(id==="oshi-date-aqua-deploy")return oshiDateAquaReady(p,card);
+  if(id==="oshi-r-aqua-visit-salvage")return card.orientation===0&&board.hand.some(oshiVisitCx);
+  if(id==="oshi-r-stage-akane")return board.hand.length>0;
+  if(id==="oshi-r-mem-level-cost")return board.stock.length>0&&board.level.some(oshiAlly);
+  if(["oshi-r-legend-buff","oshi-r-ai-loot"].includes(id))return card.orientation===0;
+  if(["oshi-r-pepper-main","oshi-r-needed-main"].includes(id))return board.stock.length>0;
+  if(id==="oshi-r-date-akane")return card.orientation===0&&board.stock.length>0&&board.hand.some(oshiTraceAkane);
+  if(["oshi-r-pieyon-grant","oshi-r-schedule-search","oshi-r-new-year-brainstorm","oshi-r-lead-brainstorm"].includes(id))
+    return card.orientation===0&&board.stock.length>0;
+  return true;
+}
+const oshiVisitCx=card=>oshiIs(card,"S121-061")||oshiIs(card,"S121-097");
+const oshiTraceAkane=card=>oshiNameHas(card,"完璧なトレース 黒川あかね");
+
+Object.assign(oshiTournamentActions,{
+  "oshi-r-pieyon-change":(p,source,done)=>players[p].level.length>=2?
+    oshiReplaceSelf(p,source,"S107-040","memory",1,done):done(),
+  "oshi-r-pieyon-grant":(p,source,done)=>oshiGrantReverse(p,source,"oshiPieyonSalvage",done),
+  "oshi-r-ai-loot":(p,source,done)=>{
+    if(source.orientation!==0){done();return}
+    stellaChoose(p,"レストする他のキャラ",stellaStage(p).filter(card=>card!==source&&card.orientation===0),card=>{
+      if(!card){done();return}
+      card.orientation=source.orientation=90;
+      stellaRevealTop(p,top=>{
+        if(!top||!oshiAlly(top)&&botDefinition(top)?.type!=="event"){done();return}
+        stellaMove(players[p],"deck",top,"hand");
+        stellaDiscard(p,()=>resolveBoardRules(p,done));
+      });
+    },{optional:true});
+  },
+  "oshi-r-pepper-main":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot||!board.stock.length){done();return}
+    autoRulePay(p,1);
+    stellaMove(board,slot,source,"memory");
+    stellaLookAndTake(p,3,oshiAlly,false,()=>done());
+  },
+  "oshi-r-pepper-memory":(p,source,done)=>{
+    if(source.faceUp===false||players[p].stock.length<2){done();return}
+    stellaConfirm(p,"2ストックと思い出を裏向きにして山札から補充する？",use=>{
+      if(!use){done();return}
+      autoRulePay(p,2);
+      source.faceUp=false;
+      oshiLookPrivate(p,2,()=>done());
+    });
+  },
+  "oshi-r-date-akane":(p,source,done)=>{
+    if(source.orientation!==0||!players[p].stock.length){done();return}
+    stellaChoose(p,"公開する完璧なトレース 黒川あかね",players[p].hand.filter(oshiTraceAkane),card=>{
+      if(!card){done();return}
+      autoRulePay(p,1);
+      source.orientation=90;
+      stellaShow(p,"共鳴で公開",[card],()=>stellaLookAndTake(p,3,
+        target=>oshiAlly(target)||oshiIs(target,"S107-096"),false,()=>done()));
+    },{optional:true});
+  },
+  "oshi-r-genius-buff":(p,source,done)=>sfnBuffOne(p,oshiAlly,1500,done),
+  "oshi-r-genius-grant":(p,source,done)=>{
+    for(const card of stellaStage(p)){
+      card.oshiAkaneTriggerCount=sfnActive(card,"oshiAkaneTrigger")?card.oshiAkaneTriggerCount+1:1;
+      sfnApply(card,"oshiAkaneTrigger");
+    }
+    done();
+  },
+  "oshi-r-new-year-brainstorm":(p,source,done)=>{
+    if(source.orientation!==0||!players[p].stock.length){done();return}
+    autoRulePay(p,1);
+    source.orientation=90;
+    frierenMill(p,5,false,milled=>sfnChooseMany(p,"集中・回収するキャラ",autoRuleBotOrderOpening(p,players[p].waiting.filter(oshiIsCharacter)),
+      milled.filter(oshiVisitCx).length,cards=>{
+        for(const card of cards)stellaMove(players[p],"waiting",card,"hand");
+        done();
+      }));
+  },
+  "oshi-r-revenge-draw":(p,source,done)=>oshiHandCost(p,0,oshiAlly,paid=>paid?stellaDraw(p,1,done):done()),
+  "oshi-r-revenge-grant":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot||!oshiHasCx(p,"S121-062")&&!oshiHasCx(p,"S121-063")){done();return}
+    stellaConfirm(p,"ルビーを手札に戻して味方を強化する？",use=>{
+      if(!use){done();return}
+      stellaMove(board,slot,source,"hand");
+      stellaChoose(p,"パワーと手札アンコールを付与するキャラ",stellaStage(p),card=>{
+        if(card)sfnApply(card,"oshiRevengeEncore",1);
+        done();
+      });
+    });
+  },
+  "oshi-r-aqua-visit-move":(p,source,done)=>{
+    const board=players[p];
+    if(board.front1.length){done();return}
+    stellaChoose(p,"中央に移動する《芸能界》",stellaStage(p).filter(card=>oshiAlly(card)&&oshiCanMove(card)),card=>{
+      if(card)stellaMove(board,stellaStageSlot(board,card),card,"front1");
+      done();
+    },{optional:true});
+  },
+  "oshi-r-aqua-visit-salvage":(p,source,done)=>{
+    if(source.orientation!==0){done();return}
+    oshiHandCost(p,0,oshiVisitCx,paid=>{
+      if(!paid){done();return}
+      source.orientation=90;
+      stellaSalvage(p,oshiAlly,done);
+    });
+  },
+  "oshi-r-sheathe-entry":(p,source,done)=>sfnNumber(p,"引く枚数",1,count=>
+    stellaDraw(p,count,()=>sfnBuffOne(p,card=>card!==source&&oshiAlly(card),2000,done)),done),
+  "oshi-r-sheathe-change":(p,source,done)=>oshiHasCx(p,"S121-097")&&oshiOtherCount(p,source)>=2?
+    oshiReplaceSelf(p,source,"S121-067","waiting",0,done,card=>{
+      autoRuleAddTurnStat(card,"power",1500);
+      sfnApply(card,"oshiEventsLocked");
+    }):done(),
+  "oshi-r-burn-mem-heal":(p,source,done)=>oshiRrHeal(p,source,()=>oshiBuffSelf(source,3000,done)),
+  "oshi-r-burn-mem-cx":(p,source,done)=>{
+    if(!oshiHasCx(p,"S133-024")||oshiExperience(p)<6){done();return}
+    oshiHandCost(p,0,()=>true,paid=>{
+      if(!paid){done();return}
+      sfnApply(source,"oshiBurnMemShield",1);
+      botAbilityDamage(1-p,2,done,source);
+    });
+  },
+  "oshi-r-needed-main":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot||!board.stock.length){done();return}
+    autoRulePay(p,1);
+    stellaMove(board,slot,source,"memory");
+    stellaChoose(p,"控え室に置く相手前列のキャラ",oshiFront(1-p).filter(card=>oshiLevel(card)<=1&&stellaCanTarget(card)),target=>{
+      const rival=players[1-p];
+      if(target)stellaMove(rival,stellaStageSlot(rival,target),target,"waiting");
+      done();
+    });
+  },
+  "oshi-r-needed-memory":(p,source,done)=>{
+    if(!source.faceUp||players[p].level.length<3||!oshiHasCx(p,"S133-058")){done();return}
+    oshiHandCost(p,1,()=>true,paid=>{
+      if(!paid){done();return}
+      source.faceUp=false;
+      resolveKoukei(p,()=>{
+        for(const card of stellaStage(p))autoRuleAddTurnStat(card,"power",1000);
+        done();
+      });
+    });
+  },
+  "oshi-r-lead-draw-cx":(p,source,done)=>oshiCxIcon(p,"ドロー")?oshiTopToEither(p,p,()=>oshiBuffAny(p,1000,done)):done(),
+  "oshi-r-lead-brainstorm":(p,source,done)=>{
+    if(source.orientation!==0||!players[p].stock.length){done();return}
+    autoRulePay(p,1);
+    source.orientation=90;
+    frierenMill(p,4,false,milled=>{
+      let count=milled.filter(card=>oshiCxCardIcon(card,"ドロー")).length;
+      function recover(){
+        if(count--<=0){done();return}
+        sfnSortTop(p,p,2,()=>oshiOptionalSalvage(p,oshiAlly,recover),{mill:false});
+      }
+      recover();
+    });
+  },
+  "oshi-r-lie-recover":(p,source,done)=>{
+    const board=players[p];
+    if(!board.hand.some(card=>card.cx)||!stellaStage(p).some(card=>card!==source)){done();return}
+    stellaChoose(p,"控え室に置く他のキャラ",stellaStage(p).filter(card=>card!==source),cost=>{
+      if(!cost){done();return}
+      oshiHandCost(p,0,card=>card.cx,paid=>{
+        if(!paid){done();return}
+        stellaMove(board,stellaStageSlot(board,cost),cost,"waiting");
+        stellaSalvage(p,card=>card.cx,done);
+      });
+    },{optional:true});
+  },
+  "oshi-r-lie-resonance":(p,source,done)=>{
+    if(!oshiFront(p).includes(source)){done();return}
+    oshiResonance(p,paid=>{
+      if(!paid){done();return}
+      autoRuleAddTurnStat(source,"power",3000);
+      sfnBuffOne(p,card=>card!==source,3000,done);
+    });
+  }
+});
+
+Object.assign(oshiTournamentActions,{
+  "oshi-r-profile-change":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(!slot){done();return}
+    stellaChoose(p,"マーカーとして置く完璧なトレース 黒川あかね",board.hand.filter(oshiTraceAkane),card=>{
+      if(!card){done();return}
+      board.hand.splice(board.hand.indexOf(card),1);
+      card.faceUp=true;
+      card.orientation=0;
+      card.markers=[{card:source,faceUp:true}];
+      card.oshiProfileReturn=source.uid;
+      board[slot][board[slot].indexOf(source)]=card;
+      botStageEntry(p,card,"marker",done);
+    },{optional:true});
+  }
+});
+
+function oshiRestoreProfile(p){
+  const board=players[p];
+  for(const slot of botSlots){
+    const card=board[slot].at(-1);
+    if(!card?.oshiProfileReturn)continue;
+    const source=card.markers?.find(marker=>marker.card.uid===card.oshiProfileReturn)?.card;
+    delete card.oshiProfileReturn;
+    if(!source)continue;
+    for(const marker of card.markers)if(marker.card!==source){
+      marker.card.faceUp=true;
+      board.waiting.push(marker.card);
+    }
+    delete card.markers;
+    source.orientation=card.orientation;
+    board[slot][board[slot].length-1]=source;
+    card.orientation=0;
+    board.hand.push(card);
+  }
+}
+
+const oshiDateAquaCost=4;
+const oshiProfilingAkane=card=>oshiIs(card,"S107-074");
+const oshiDateAkaneMarkers=p=>stellaStage(p).filter(card=>oshiIs(card,"S107-071"))
+  .flatMap(host=>(host.markers??[]).map((marker,index)=>({host,marker,index})));
+
+function oshiDateAquaReady(p,source){
+  return source.faceUp&&source.orientation===0&&stellaStage(p).includes(source)&&
+    players[p].stock.length+oshiDateAkaneMarkers(p).length>=oshiDateAquaCost;
+}
+
+function oshiDateAquaDeploy(p,source,done){
+  if(!oshiDateAquaReady(p,source)){done();return}
+  const board=players[p],markers=oshiDateAkaneMarkers(p),spent=[];
+  function pay(){
+    const stock=oshiDateAquaCost-spent.length;
+    autoRulePay(p,stock);
+    for(const {host,marker} of spent){
+      host.markers.splice(host.markers.indexOf(marker),1);
+      marker.card.faceUp=true;
+      board.waiting.push(marker.card);
+    }
+    source.orientation=90;
+    recordBotBattleAction("お仕事デート アクアの起動・ストック−"+stock+"／マーカー−"+spent.length,p,
+      spent.map(({marker})=>marker.card));
+    stellaChoose(p,"舞台に出すプロファイリング 黒川あかね",board.hand.filter(oshiProfilingAkane),card=>{
+      if(!card){done();return}
+      frierenChooseSlot(p,card,"黒川あかねを置く枠を選ぶ",slot=>{
+        if(board[slot].length)botMove(board,slot,0,"waiting");
+        stellaMove(board,"hand",card,slot);
+        botStageEntry(p,card,"hand",done);
+      },done);
+    },{optional:true});
+  }
+  function choosePayment(){
+    const remaining=oshiDateAquaCost-spent.length;
+    if(!remaining||!markers.length){pay();return}
+    const body=showResolution("お仕事デート アクア・残り"+remaining+"ストック分",[]);
+    for(const entry of markers){
+      if(spent.includes(entry))continue;
+      const label=stellaName(entry.host)+"（"+labels[stellaStageSlot(board,entry.host)]+"）のマーカー "+(entry.index+1);
+      deckButton(body,label,()=>{closeResolution();spent.push(entry);choosePayment()});
+    }
+    if(board.stock.length>=remaining)
+      deckButton(body,remaining+"ストックを払う",()=>{closeResolution();pay()});
+    deckButton(body,"キャンセル",()=>{closeResolution();done()});
+  }
+  if(p===1){
+    spent.push(...markers.slice(0,oshiDateAquaCost));
+    pay();
+  }else choosePayment();
+}
+
+oshiTournamentActions["oshi-date-aqua-deploy"]=oshiDateAquaDeploy;

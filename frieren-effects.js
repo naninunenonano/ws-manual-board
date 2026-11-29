@@ -359,7 +359,8 @@ function frierenChoiceTrigger(p,done){
   const heiter=stellaStage(p).some(card=>frierenIs(card,"S136-005"));
   const eligible=board.waiting.filter(card=>
     botDefinition(card)?.type==="character"&&botDefinition(card).triggers?.includes("ソウル")||
-    heiter&&frierenIs(card,"S128-021"));
+    heiter&&frierenIs(card,"S128-021")||
+    stellaStage(p).some(source=>oshiIs(source,"S107-010"))&&oshiFirstStage(card));
   if(p===1)eligible.sort((a,b)=>autoRuleBotRecoveryPriority(p,b)-autoRuleBotRecoveryPriority(p,a));
   stellaChoose(p,"チョイス・控え室から選ぶ",eligible,card=>{
     if(!card){done();return}

@@ -5261,3 +5261,88 @@ test("推しの子Vol.3の青CXは配置時に引き、選んだ最大2体のソ
   assert.equal(page.run('first.turnSoulBonus'),1);
   assert.equal(page.run('second.turnSoulBonus'),1);
 });
+
+test("推しの子のRとイベントをデッキに採用でき、光り物でも処理が共有される",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const osk=(n,uid,cx=false)=>({...card("",uid,cx),id:"OSK/S"+n});
+    const oskCards=botCatalog.cards.filter(c=>c.cardNumber.startsWith("OSK/"));
+    opponent.back0.push(osk("121-006","support"));
+    opponent.front0.push(osk("121-004","ruby"));
+    opponent.level.push(osk("121-005","experience"));
+  `);
+  assert.equal(page.run('oskCards.filter(c=>c.catalogOnly&&(c.rarity==="R"||c.type==="event")).length'),0);
+  assert.equal(page.run('botDefinition(osk("107-029S","event")).oshiEvent'),"first-stage");
+  assert.equal(page.run('oshiLevel(opponent.front0[0])'),1);
+  assert.equal(page.run('oshiRarePower(1,opponent.front0[0])'),4000);
+});
+
+test("スキャンダルの使用には芸能界が必要で、注目のきっかけはイベントを手札に加えて思い出へ",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const osk=(n,uid,cx=false)=>({...card("",uid,cx),id:"OSK/S"+n});
+    const attention=osk("121-022","attention");
+    const scandal=osk("133-096","scandal");
+    const runAttention=()=>{
+      opponent.hand.push(attention);
+      opponent.deck.push(osk("121-005","reserve"),scandal);
+      const def=botDefinition(attention);
+      autoRuleResolveEvent(1,0,def,autoRuleEventEffect(def),()=>{});
+    };
+  `);
+  assert.match(page.run('oshiEventError(1,botDefinition(scandal))'),/芸能界/);
+  page.run('opponent.front0.push(osk("121-005","actor"));runAttention()');
+  assert.equal(page.run('oshiEventError(1,botDefinition(scandal))'),"");
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"scandal");
+  assert.equal(page.run('opponent.memory.at(-1)?.uid'),"attention");
+});
+
+test("お仕事デート アクアは応援し、あかねの裏向きマーカーで起動コストを代替できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const osk=(n,uid,faceUp=true)=>({...card("",uid),id:"OSK/S"+n,faceUp});
+    const aqua=osk("107-081S","aqua"), akane=osk("107-071S","akane");
+    const marked=[osk("121-007","marker-1",false),osk("121-008","marker-2",false)];
+    akane.markers=marked.map(card=>({card,faceUp:false}));
+    own.back0.push(aqua);
+    own.back1.push(akane);
+    own.front0.push(osk("107-068","left"));
+    own.front2.push(osk("107-068","right"));
+    own.stock.push(osk("121-005","stock-1",false));
+    own.hand.push(osk("107-074S","profiling"));
+    own.deck.push(osk("121-006","reserve",false));
+    match.turn.player=0;match.turn.phase="main";
+  `);
+  assert.equal(page.run('autoRuleBuff(0,own.front0[0]).power'),1500);
+  assert.equal(page.run('autoRuleBuff(0,own.front2[0]).power'),0);
+  assert.equal(page.run('oshiDateAquaReady(0,aqua)'),false);
+  page.run('own.stock.push(osk("121-006","stock-2",false));selected={p:0,z:"back0",index:0};openBotAbility()');
+  ruleButton(page,"プロファイリング 黒川あかねを出す");
+  ruleButton(page,"お仕事デート 黒川あかね（後列②）のマーカー 2");
+  ruleButton(page,"キャンセル");
+  assert.equal(page.run('own.stock.length+":"+akane.markers.length+":"+aqua.orientation'),"2:2:0");
+  page.run('selected={p:0,z:"back0",index:0};openBotAbility()');
+  ruleButton(page,"プロファイリング 黒川あかねを出す");
+  ruleButton(page,"お仕事デート 黒川あかね（後列②）のマーカー 2");
+  ruleButton(page,"お仕事デート 黒川あかね（後列②）のマーカー 1");
+  ruleButton(page,"2ストックを払う");
+  ruleButton(page,"1．プロファイリング 黒川あかね");
+  ruleButton(page,"前列②");
+  assert.equal(page.run('own.front1[0]?.uid'),"profiling");
+  assert.equal(page.run('own.stock.length+":"+akane.markers.length+":"+aqua.orientation'),"0:0:90");
+  assert.equal(page.run('own.waiting.filter(c=>c.uid.startsWith("marker-")&&c.faceUp).length'),2);
+});
+
+test("お仕事デート アクアはマーカーなしでも4ストックで起動し、登場を見送れる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const osk=(n,uid)=>({...card("",uid),id:"OSK/S"+n});
+    const aqua=osk("107-081","aqua");
+    own.back0.push(aqua);
+    own.stock.push(...Array.from({length:4},(_,i)=>osk("121-005","stock-"+i)));
+    own.hand.push(osk("107-074","profiling"));
+    oshiDateAquaDeploy(0,aqua,()=>{});
+  `);
+  ruleButton(page,"選ばない");
+  assert.equal(page.run('own.stock.length+":"+aqua.orientation+":"+own.hand[0]?.uid'),"0:90:profiling");
+});

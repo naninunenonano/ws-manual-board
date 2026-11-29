@@ -610,6 +610,8 @@ const frierenExpansionActions={
 function frierenExpansionLevelUp(p,done){
   if(isAutoRules()){
     autoRuleCollectWaiting();
+    for(const card of players[p].memory.filter(c=>c.faceUp&&oshiIs(c,"S107-070")))
+      waitingAbilities.push({p,card,run:next=>oshiTournamentActions["oshi-r-pepper-memory"](p,card,next)});
     for(const card of players[p].memory.filter(c=>botDefinition(c)?.frierenEvent==="birthday")){
       waitingAbilities.push({p,card,run:next=>{
         const board=players[p];
