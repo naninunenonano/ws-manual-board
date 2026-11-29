@@ -5210,3 +5210,54 @@ test("デッキ編集では全タイトルのBot未対応カードを増やせ�
   assert.equal(count.textContent,"0");
   assert.equal(JSON.parse(storage.get(key))[0][pending.cardNumber],undefined);
 });
+
+test("推しの子の未対応RRとCXは通常版・パラレル版で同じ能力を使う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const oskCards=botCatalog.cards.filter(c=>c.cardNumber.startsWith("OSK/"));
+    const osk=(n,uid,cx=false)=>({...card("",uid,cx),id:"OSK/S"+n});
+    const mem=osk("133-002SSP","mem");
+    const choice=osk("133-023R","cx",true);
+    const options=botDefinition(mem).effects.find(e=>e.brainstorm).brainstorm;
+  `);
+  assert.equal(page.run('oskCards.filter(c=>c.catalogOnly&&(c.rarity==="RR"||c.type==="climax")).length'),0);
+  assert.equal(page.run("options.requiredTrigger"),"チョイス");
+  assert.equal(page.run("botDefinition(choice).catalogOnly??false"),false);
+});
+
+test("水族館デートかなは巨星の演技の別版で連動し、舞台の人数が足りなければ山札を触らない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const osk=(n,uid,cx=false)=>({...card("",uid,cx),id:"OSK/S"+n});
+    const kana=osk("121-028SSP","kana");
+    opponent.front0.push(kana);
+    opponent.front1.push(osk("121-001","ally1"));
+    opponent.back0.push(osk("121-002","ally2"));
+    opponent.cx.push(osk("121-061EX","combo",true));
+    opponent.deck.push(osk("121-001","reserve"),osk("121-001","next"),
+      osk("121-002","next2"),osk("121-066","next3"),osk("121-028","recover"));
+    const runCombo=()=>botDispatch(kana,"on_attack",()=>{},1);
+    runCombo();
+  `);
+  assert.equal(page.run("opponent.hand.length"),0);
+  page.run('opponent.back1.push(osk("121-003","ally3"));runCombo()');
+  assert.equal(page.run("opponent.hand.length"),1);
+});
+
+test("推しの子Vol.3の青CXは配置時に引き、選んだ最大2体のソウルを上げる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const osk=(n,uid,cx=false)=>({...card("",uid,cx),id:"OSK/S"+n});
+    const blue=osk("133-097R","cx",true);
+    const first=osk("133-001","first");
+    const second=osk("133-002","second");
+    opponent.front0.push(first);
+    opponent.front1.push(second);
+    opponent.deck.push(osk("133-001","reserve"),osk("133-002","drawn"));
+    opponent.cx.push(blue);
+    botDispatch(blue,"on_cx_play",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.hand[0]?.uid"),"drawn");
+  assert.equal(page.run('first.turnSoulBonus'),1);
+  assert.equal(page.run('second.turnSoulBonus'),1);
+});
