@@ -137,10 +137,11 @@ const connectDeckBuilder=(()=>{
   function refreshCounts(){
     const summaries=counts.map(summarize);
     const pending=counts.map(catalogOnlyCount);
-    totals.textContent=newDeck()?describe(summarize(newDraft)):
+    const currentPending=newDeck()?catalogOnlyCount(newDraft):pending[editing];
+    totals.textContent=newDeck()?describe(summarize(newDraft))+(currentPending?"（Bot未対応 "+currentPending+"枚）":""):
       summaries.map((summary,p)=>(p===0?"自分":"Bot")+" "+describe(summary)+
         (pending[p]?"（Bot未対応 "+pending[p]+"枚）":"")).join(" ／ ");
-    save.disabled=!deckName.value.trim()||!complete(summarize(currentDeck()));
+    save.disabled=!deckName.value.trim()||!complete(summarize(currentDeck()))||currentPending>0;
     start.disabled=!summaries.every(complete)||pending.some(Boolean);
     start.hidden=newDeck();
     tabs.forEach((tab,p)=>tab.setAttribute("aria-pressed",String(p===editing)));
@@ -207,7 +208,7 @@ const connectDeckBuilder=(()=>{
       plus.textContent="＋";
       function change(delta){
         const deck=currentDeck(),num=(deck[selectedId]??0)+delta;
-        if(num<0||(delta>0&&totalCopies(deck,allIds)>=4))return;
+        if(num<0||(delta>0&&(card.catalogOnly||totalCopies(deck,allIds)>=4)))return;
         if(num)deck[selectedId]=num;
         else delete deck[selectedId];
         if(!newDeck())saveCounts();
@@ -229,7 +230,7 @@ const connectDeckBuilder=(()=>{
         minus.setAttribute("aria-label",card.name+edition+"を1枚減らす");
         plus.setAttribute("aria-label",card.name+edition+"を1枚増やす");
         minus.disabled=num===0;
-        plus.disabled=totalCopies(deck,allIds)>=4;
+        plus.disabled=Boolean(card.catalogOnly)||totalCopies(deck,allIds)>=4;
         for(const [index,id] of ids.entries()){
           if(ids.length>1)editions.children[index].textContent=editionNames[index]+" · "+(deck[id]??0)+"枚";
         }
@@ -325,7 +326,13 @@ const connectDeckBuilder=(()=>{
   apply.onclick=()=>{
     const preset=presets[presetSelect.value];
     if(!counts||!preset)return;
-    setCurrentDeck(fromPreset(preset.deck));
+    const deck=fromPreset(preset.deck);
+    if(catalogOnlyCount(deck)){
+      notice.textContent="Bot未対応カードを含むプリセットは適用できません。";
+      return;
+    }
+    notice.textContent="";
+    setCurrentDeck(deck);
     showDeckTitle(currentDeck());
     renderRows();
     refreshCounts();
@@ -345,7 +352,7 @@ const connectDeckBuilder=(()=>{
       if(!botDeckEditorOpen||!counts||save.disabled)return;
       try{
         const title=deckName.value.trim();
-        if(!title||!complete(summarize(currentDeck())))return;
+        if(!title||!complete(summarize(currentDeck()))||catalogOnlyCount(currentDeck()))return;
         storeDeck(buildDeck(currentDeck(),title));
         refreshSavedDecks();
         notice.textContent="「"+title+"」を共通のデッキ一覧に保存しました。";

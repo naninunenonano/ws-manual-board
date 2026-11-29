@@ -5179,3 +5179,34 @@ test("討伐依頼フリーレンのイベント誘発はレベルとパワー�
   assert.equal(page.run("botEffectCard(hunter).power-before.power"),1000);
   assert.equal(page.run("botEffectCard(hunter).soul"),page.run("before.soul"));
 });
+
+test("デッキ編集では全タイトルのBot未対応カードを増やせず、保存済みのカードは減らせる",async()=>{
+  const key="ws-stella-bot-decks-v1";
+  const catalog=require("../card-data/catalog.json").cards;
+  const pending=catalog.find(card=>card.catalogOnly&&card.cardNumber.startsWith("SFN/"));
+  const storage=new Map([[key,JSON.stringify([{[pending.cardNumber]:1},{}])]]);
+  const page=launch("",storage,null,100,null,true);
+  await page.click("openBotDeckEditor");
+  for(const title of ["STS","SFN","OSK","AOH","PRS"]){
+    const filter=page.get("builderTitleFilter");
+    filter.value=title;
+    filter.onchange();
+    for(const row of page.get("botDeckCardRows").children){
+      if(row.children[0].children.some(child=>child.textContent.includes("Bot未対応")))
+        assert.equal(row.children[1].children[2].disabled,true);
+    }
+  }
+  const filter=page.get("builderTitleFilter");
+  filter.value="SFN";
+  filter.onchange();
+  const row=page.get("botDeckCardRows").children.find(row=>
+    row.children[0].children[0].textContent.startsWith(pending.cardNumber+" ／"));
+  const [minus,count,plus]=row.children[1].children;
+  assert.equal(count.textContent,"1");
+  plus.onclick();
+  assert.equal(count.textContent,"1");
+  assert.equal(minus.disabled,false);
+  minus.onclick();
+  assert.equal(count.textContent,"0");
+  assert.equal(JSON.parse(storage.get(key))[0][pending.cardNumber],undefined);
+});
