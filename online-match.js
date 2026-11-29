@@ -404,6 +404,7 @@ function initializeOnlineMatch({authenticate,getDecks}) {
   const controller={
     active:()=>!!roomId,
     interactive:()=>!!roomId && online && !sending,
+    publicReveals:()=>snapshot?.state.reveals??[],
     commit,
     commitEncore(step,options){
       const board=onlineBoardWire(players[side],zones);

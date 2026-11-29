@@ -216,11 +216,12 @@ function renderMulligan(){
   match.players[p].hand.forEach((card,i)=>{
     const button=document.createElement("button");
     button.type="button";
+    button.className="mulligan-choice";
     button.style.cssText="width:90px;min-height:140px"+(mulliganSelection.has(i)?";box-shadow:inset 0 0 0 2px #f4cf73":"");
     button.setAttribute("aria-pressed",String(mulliganSelection.has(i)));
     const details=card.id.startsWith("BOT/")?botCardDetails(card):null;
     if(details){
-      button.className="practice-mulligan-card";
+      button.className="mulligan-choice practice-mulligan-card";
       button.style.cssText="";
       root.classList.add("practice-mulligan");
       const name=document.createElement("strong");
@@ -241,7 +242,11 @@ function renderMulligan(){
     button.append(label);
     button.disabled=match.online===true && matchElement("confirmMulligan").disabled;
     button.onclick=()=>{if(mulliganSelection.has(i))mulliganSelection.delete(i);else mulliganSelection.add(i);renderMulligan();};
-    root.append(button);
+    const entry=document.createElement("div");
+    entry.className="mulligan-card-entry";
+    entry.append(button);
+    addInspectionZoom(entry,card);
+    root.append(entry);
   });
 }
 function mulliganBoard(old,selection){

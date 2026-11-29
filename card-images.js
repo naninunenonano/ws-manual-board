@@ -359,21 +359,30 @@ const alternateImageUrls=Object.freeze({
   "SFN/S128-074S":"https://makeshop-multi-images.akamaized.net/toreque02/itemimages/0000000050602_bi1Na1y.jpg",
   "SFN/S128-108OFR":"https://makeshop-multi-images.akamaized.net/toreque02/itemimages/0000000051302_cCRyx6K.jpg",
 });
+const isPersonaImage=id=>/^(?:PRS|P[345]|PQ)\//i.test(String(id).trim());
+function retailImageUrl(id){
+  return cardLaboImageUrl(id)??alternateImageUrls[String(id).trim().toUpperCase()];
+}
+
 function cardImageUrl(id){
-  return cardLaboImageUrl(id)??alternateImageUrls[String(id).trim().toUpperCase()]??officialImageUrl(id);
+  if(isPersonaImage(id))return officialImageUrl(id);
+  return retailImageUrl(id)??officialImageUrl(id);
 }
 const effectChoiceImageUrl=cardImageUrl;
+const zoomCardImageUrl=cardImageUrl;
 
-// Higher-resolution scans of these exact printings for the zoom dialog.
-const personaZoomFiles=Object.freeze({
-  "PRS/S138-059":"000000012224_sBS5vLC.jpg",
-  "PRS/S138-060":"000000012225_Xy8UgJ9.jpg",
-  "PRS/S138-061":"000000012226_DchzoKn.jpg",
-  "PRS/S138-127S":"000000012144_6bqeUfX.jpg"
-});
-function zoomCardImageUrl(id){
-  const file=personaZoomFiles[String(id).trim().toUpperCase()];
-  return file?"https://makeshop-multi-images.akamaized.net/toreque02/itemimages/"+file:cardImageUrl(id);
+// Same-print digital images checked against the retailer's inventory.
+const personaDigitalPrints=new Set([
+  "059","059SA","059SB","059SSP","060","060S","061","061SA","061SB",
+  "061SSP","062","062S","063","063S","063SP","064","064S","064SP",
+  "069","069S","072","072S","073","073S","075","075S","083",
+  "083S","084","084S","087","087S","092","092S","094","094R",
+  "096","096A","096RA","096RB","127S"
+]);
+function personaDigitalImageUrl(id){
+  const match=String(id).trim().toUpperCase().match(/^PRS\/S138-(\w+)$/);
+  if(!match||!personaDigitalPrints.has(match[1]))return null;
+  return "https://www.tcg-dayya.com/html/upload/save_image/category/ws/prs_s138/prs_s138_"+match[1].toLowerCase()+".png";
 }
 
 function isKnownClimaxImage(id){
@@ -383,8 +392,8 @@ function isKnownClimaxImage(id){
 function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){
   const source=imageUrl(id);
   if(!source)return false;
-  const fallback=imageUrl===zoomCardImageUrl?cardImageUrl(id):null;
-  const sources=[...new Set([source,fallback,officialImageUrl(id)].filter(Boolean))];
+  const fallback=isPersonaImage(id)?[personaDigitalImageUrl(id),retailImageUrl(id)]:[];
+  const sources=[...new Set([source,...fallback,officialImageUrl(id)].filter(Boolean))];
   const loadNext=()=>{
     const url=sources.shift();
     if(url)img.src=url;

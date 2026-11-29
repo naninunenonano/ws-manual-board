@@ -551,6 +551,10 @@ async function checkPracticeCards(browser,url){
   await tapZone("back1");
   await button("集中（1ストック・自身レスト）").tap();
   assert.match(await page.locator("#dialogTitle").innerText(),/最大2枚/);
+  await page.locator("#resolutionInspectBoard").tap();
+  assert.equal(await page.locator("#inspectionBody .inspection-board").count(),2);
+  await page.locator("#inspectionBack").tap();
+  assert.ok(await page.locator("#dialog[open]").isVisible());
   await button("2枚引く").tap();
   assert.equal(await zone("back1").getAttribute("data-orientation"),"90");
   await page.locator("#nextPhase").tap();
@@ -620,6 +624,14 @@ async function checkPracticeMulligan(browser,url){
   await first.tap();
   assert.equal(await first.getAttribute("aria-pressed"),"true");
   assert.match(await page.locator("#mulliganProgress").innerText(),/交換 1枚/);
+  await page.locator("#mulliganCards .inspect-zoom").first().tap();
+  await page.locator("#inspectionDialog[open]").waitFor();
+  assert.ok(await page.locator("#inspectionBody .practice-card-effect").first().isVisible());
+  await page.locator("#inspectionBack").tap();
+  await page.locator("#mulliganInspect").tap();
+  assert.equal(await page.locator("#inspectionBody .inspection-board").count(),2);
+  await page.locator("#inspectionBack").tap();
+  assert.equal(await first.getAttribute("aria-pressed"),"true");
   await first.tap();
   assert.equal(await first.getAttribute("aria-pressed"),"false");
   await page.locator("#confirmMulligan").tap();

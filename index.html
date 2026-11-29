@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>WS Manual Board v0.132</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>WS Manual Board v0.133</title>
 <link rel="stylesheet" href="board-layout.css?v=0.99">
 <style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#edf1f8;background:#101827}*{box-sizing:border-box}body{margin:0}header{padding:12px 14px;background:#1a2840;display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:17px;margin:0}button,select{background:#263e61;color:white;border:1px solid #6581a5;border-radius:8px;padding:9px;font:inherit}button:disabled{opacity:.4}.shell{max-width:680px;margin:auto;padding:10px}.player{border:1px solid #49617e;border-radius:14px;margin:8px 0;padding:9px;background:#18243a}.player.active{border-color:#83b8ff}.player h2{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between}.modalcards .modal-card{display:flex;flex-direction:column;align-items:center;gap:4px;width:90px;min-height:128px;padding:5px;font-size:10px;overflow-wrap:anywhere}.modal-card img{height:100px;max-width:74px;object-fit:contain}.modal-card .card-back{height:100px;width:70px;background:repeating-linear-gradient(45deg,#385b8e,#385b8e 6px,#223d65 6px,#223d65 12px)}.zone.selected{outline:3px solid #f4cf73}.zone.empty{visibility:hidden}.stage{background:#30435e}.hand{display:flex;overflow-x:auto;gap:5px;padding:8px 0;min-height:80px}.card{flex:0 0 46px;height:66px;border:1px solid #9db3cc;border-radius:5px;background:#e4eaf1;color:#19273d;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:grab;user-select:none}.card.back{background:repeating-linear-gradient(45deg,#385b8e,#385b8e 6px,#223d65 6px,#223d65 12px);color:#fff}.card.selected{outline:3px solid #f4cf73}.card img{width:100%;height:100%;object-fit:contain;border-radius:4px;-webkit-touch-callout:none;-webkit-user-select:none}.card .cardlabel{font-size:9px;overflow-wrap:anywhere;padding:2px}.carddetail{display:grid;grid-template-columns:1fr;gap:7px;font-size:13px}.carddetail img{display:block;width:100%;max-width:100%;max-height:none;object-fit:contain;height:auto;-webkit-touch-callout:none;-webkit-user-select:none}.carddetail{max-width:100%}.carddetail .zoom-actions{display:flex;gap:8px;flex-wrap:wrap}.modalcards .modal-card img{object-fit:contain}#dialog{max-height:94dvh;overflow:auto}#dialog.zoom-mode{width:min(96vw,720px)}#dialog.zoom-mode .carddetail img{max-height:none}#dialog.zoom-mode{padding:8px}#dialog.zoom-mode #dialogTitle{font-size:14px;margin:2px 0 8px}.zone-zoom{border:0;background:#35557b;padding:2px 4px;font-size:10px;line-height:1.2;border-radius:4px;margin-top:2px}.card-zoom{position:absolute;right:0;bottom:0;background:#183453e8;border:0;border-radius:4px;padding:1px 3px;font-size:12px;line-height:1.4;color:white}.card{position:relative}.carddetail strong{color:#e7f0ff}.controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.controls button{font-size:12px}.notice{font-size:12px;color:#d3dfed;min-height:35px}.toolbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.toolbar label{font-size:12px}dialog{background:#1a2840;color:white;border:1px solid #7191ba;border-radius:12px;max-width:95vw;width:420px}dialog::backdrop{background:#0009}.modalcards{display:flex;flex-wrap:wrap;gap:5px;max-height:50vh;overflow:auto}.muted{opacity:.7;font-size:11px}.count{font-size:11px;color:#bbd2f4}
@@ -25,9 +25,27 @@ body:has(#battleScreen:not([hidden])) #dialog:not(.zoom-mode){margin:auto auto m
 #botRecovery img { max-width:52px; }
 #botRecovery .modalcards { flex-wrap:nowrap; overflow-x:auto; margin:3px 0; font-size:11px; }
 #botRecovery .modalcards li { flex:0 0 72px; justify-items:center; text-align:center; }
+#resolutionInspectTools { margin:0 0 8px; }
+#resolutionInspectTools button,#inspectionDialog button,.mulligan-card-entry .inspect-zoom { font-size:12px; }
+#inspectionDialog { width:min(92vw,560px);max-height:92dvh;padding:10px;overflow:auto; }
+#inspectionDialog::backdrop { background:#000b; }
+.inspection-header { display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;background:#1a2840;z-index:1;padding:3px 0 8px; }
+.inspection-header h3 { margin:0;font-size:15px; }
+.inspection-header button { flex-shrink:0; }
+.inspection-board { border:1px solid #49617e;border-radius:8px;padding:8px;margin-bottom:8px; }
+.inspection-board h4 { margin:0; }
+.inspection-board p { margin:5px 0;font-size:12px; }
+.inspection-stage { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px; }
+.inspection-slot { grid-column:span 2;min-width:0;border:1px solid #49617e;border-radius:6px;text-align:center;padding:4px;font-size:11px; }
+.inspection-slot.centered { grid-column:2 / span 2; }
+.inspection-slot button { margin:2px 0!important;padding:3px;width:100%;overflow-wrap:anywhere; }
+.inspection-slot img { display:block;width:100%;height:min(75px,22vw);object-fit:contain; }
+.mulligan-card-entry { display:flex;flex-direction:column;gap:4px;min-width:0; }
+.mulligan-card-entry .practice-mulligan-card { flex:1;width:100%; }
+.mulligan-card-entry .inspect-zoom { margin:0!important; }
 #battleLogText { width:100%; min-height:min(52dvh,420px); resize:vertical; font:inherit; }
 </style><style>.bot-power{position:absolute;z-index:4;top:2px;left:2px;padding:2px 4px;border-radius:4px;background:#091426;color:white;font-size:.68rem;pointer-events:none}</style>
-</head><body><header><h1>WS 手動盤面 <small>Ver.0.132</small></h1></header>
+</head><body><header><h1>WS 手動盤面 <small>Ver.0.133</small></h1></header>
 <main class="shell"><p id="storageWarning" role="status" hidden></p><section id="setupScreen">
 <div class="screen-actions"><button id="openBotDeckEditor" type="button">デッキ作成・管理・Bot戦</button></div>
 <details id="botSetup"><summary>Bot戦・確認パターン</summary>
@@ -127,7 +145,7 @@ body:has(#battleScreen:not([hidden])) #dialog:not(.zoom-mode){margin:auto auto m
   </div>
   <ul id="botDeckCardRows"></ul>
 </section>
-<section id="mulliganScreen" hidden><h2>マリガン</h2><div id="onlineMulligan" hidden><p id="onlineMulliganStatus" role="status"></p><button id="onlineMulliganReconnect" type="button">再接続</button></div><p id="mulliganProgress" role="status"></p><p class="muted">交換するカードを0〜5枚選択。選択カードを控え室へ置き、同じ枚数を引いた後、山札をシャッフルします。</p><div id="mulliganCards" class="modalcards"></div><div class="screen-actions"><button id="confirmMulligan">マリガン確定</button></div></section><section id="battleScreen" hidden><span id="firstPlayerResult" class="turn-result" role="status"></span><div id="boards"></div><div id="playerActions" style="margin:8px 0"><p class="notice" id="notice" role="status">カードをタップして移動先を選択。ドラッグでも移動できます。</p><section id="onlineBattle" hidden>
+<section id="mulliganScreen" hidden><h2>マリガン</h2><div id="onlineMulligan" hidden><p id="onlineMulliganStatus" role="status"></p><button id="onlineMulliganReconnect" type="button">再接続</button></div><p id="mulliganProgress" role="status"></p><p class="muted">交換するカードを0〜5枚選択。選択カードを控え室へ置き、同じ枚数を引いた後、山札をシャッフルします。</p><div id="mulliganCards" class="modalcards"></div><div class="screen-actions"><button id="mulliganInspect" type="button">盤面・公開カード</button><button id="confirmMulligan">マリガン確定</button></div></section><section id="battleScreen" hidden><span id="firstPlayerResult" class="turn-result" role="status"></span><div id="boards"></div><div id="playerActions" style="margin:8px 0"><p class="notice" id="notice" role="status">カードをタップして移動先を選択。ドラッグでも移動できます。</p><section id="onlineBattle" hidden>
 <p id="onlineBattleStatus" role="status"></p>
 <div class="toolbar"><button id="onlineBattleReconnect" type="button">再接続</button><button id="onlineRevealDeckTop" type="button">山札の上を1枚公開</button><button id="onlineReveal" type="button">カードを一時公開</button><button id="onlineEndReveal" type="button" hidden>公開を終了</button><button id="onlineOpponentReveal" type="button" hidden>相手の公開カードを見る</button><button id="onlineDeckRequest" type="button">相手の山札操作を依頼</button></div>
 <div id="onlinePublicReveals" aria-live="polite" hidden></div>
@@ -142,8 +160,9 @@ body:has(#battleScreen:not([hidden])) #dialog:not(.zoom-mode){margin:auto auto m
   <div id="botRecovery" hidden></div>
   <button id="botBattleLog" type="button">全ログを見る</button>
 </details></div><p id="manualBattleHint" class="muted">カード画像は縦横比を維持して表示します。手札の🔍、盤面や一覧の「拡大」で公式画像を大きく確認できます。カード能力は手動で処理します。レベルアップはクロック下から7枚を対象とします。</p></section><section id="resultScreen" hidden><h2>対戦終了</h2><p id="battleResult" role="status"></p><button id="resultBattleLog" type="button" hidden>対戦ログ</button><button id="nextBattle">次の対戦へ</button></section></main>
-<dialog id="dialog"><h3 id="dialogTitle"></h3><div id="dialogBody"></div><div class="controls"><button id="close">閉じる</button></div></dialog>
-<script src="card-images.js?v=0.132"></script>
+<dialog id="dialog"><h3 id="dialogTitle"></h3><div id="resolutionInspectTools" class="toolbar" hidden><button id="resolutionInspectBoard" type="button">盤面・公開カード</button><button id="resolutionInspectCards" type="button" hidden>候補カードを拡大</button></div><div id="dialogBody"></div><div class="controls"><button id="close">閉じる</button></div></dialog>
+<dialog id="inspectionDialog" aria-labelledby="inspectionTitle"><div class="inspection-header"><h3 id="inspectionTitle"></h3><button id="inspectionBack" type="button">選択に戻る</button></div><div id="inspectionBody"></div></dialog>
+<script src="card-images.js?v=0.133"></script>
 <script>
 "use strict";
 const cardCatalog = Object.freeze({
@@ -169,15 +188,19 @@ function addCardImage(parent,card,alt,imageUrl=cardImageUrl,onMissing,loading="l
 function cardInfo(card){return match?.bot?botCardInfo(card):cardCatalog[card.id]||null}
 function cardLabel(card){const m=cardInfo(card);return m?m.name+" / Lv"+(m.level??"不明"):card.id+" / Lv不明"}
 function showCardDetail(card,name){
-  const d=document.getElementById("dialog"),body=document.getElementById("dialogBody");
-  const details=botCardDetails(card);
-  document.getElementById("dialogTitle").textContent=name??details?.name??"カード情報";
+  const dialog=document.getElementById("dialog"),body=document.getElementById("dialogBody");
+  document.getElementById("resolutionInspectTools").hidden=true;
+  document.getElementById("dialogTitle").textContent=name??botCardDetails(card)?.name??"カード情報";
   body.replaceChildren();
-  d.classList.add("zoom-mode");
+  dialog.classList.add("zoom-mode");
+  renderCardDetail(body,card,name);
+  dialog.showModal();
+}
+function renderCardDetail(body,card,name){
+  const details=botCardDetails(card);
   if(card.id.startsWith("BOT/")&&details){
     appendPracticeCardFace(body,card);
     appendBotCardDetails(body,details);
-    d.showModal();
     return;
   }
   const wrap=document.createElement("div");wrap.className="carddetail";
@@ -187,7 +210,7 @@ function showCardDetail(card,name){
   };
   if(!addCardImage(holder,card,name??cardInfo(card)?.name??card.id,zoomCardImageUrl,fallback,"eager"))fallback();
   wrap.append(holder);
-  body.append(wrap);d.showModal();
+  body.append(wrap);
 }
 const zones=["deck","hand","waiting","stock","clock","level","memory","cx","front0","front1","front2","back0","back1"];
 const labels={deck:"山札",hand:"手札",waiting:"控え室",stock:"ストック",clock:"クロック",level:"レベル",memory:"思い出",cx:"CX",front0:"前列①",front1:"前列②",front2:"前列③",back0:"後列①",back1:"後列②"};
@@ -858,18 +881,139 @@ function openDeckTemporary(p,mode,count,fromBottom=false,serverRevealed=false){
  }
  renderTemp();d.showModal();
 }
+const resolutionCards=new Map();
+let inspectionTrail=[];
+function showInspection(title,render){
+ const dialog=document.getElementById("inspectionDialog");
+ const opening=!dialog.open;
+ if(opening)inspectionTrail=[];
+ inspectionTrail.push({title,render});
+ renderInspection();
+ if(opening)dialog.showModal();
+}
+function renderInspection(){
+ const {title,render}=inspectionTrail.at(-1);
+ const dialog=document.getElementById("inspectionDialog"),body=document.getElementById("inspectionBody");
+ document.getElementById("inspectionTitle").textContent=title;
+ document.getElementById("inspectionBack").textContent=inspectionTrail.length===1?"選択に戻る":"戻る";
+ body.replaceChildren();
+ render(body);
+ dialog.scrollTop=0;
+}
+function goBackFromInspection(){
+ inspectionTrail.pop();
+ if(inspectionTrail.length)renderInspection();
+ else document.getElementById("inspectionDialog").close();
+}
+document.getElementById("inspectionBack").onclick=goBackFromInspection;
+document.getElementById("inspectionDialog").addEventListener("cancel",event=>{
+ event.preventDefault();
+ goBackFromInspection();
+});
+function inspectCard(card){
+ showInspection(botCardDetails(card)?.name??card.id,body=>renderCardDetail(body,card));
+}
+function addInspectionZoom(parent,card){
+ const button=deckButton(parent,"拡大",()=>inspectCard(card));
+ button.className="inspect-zoom";
+ button.setAttribute("aria-label",(cardInfo(card)?.name??card.id)+"を拡大");
+}
+function showInspectionCards(title,cards,hiddenCount=0){
+ showInspection(title,body=>{
+   appendResolutionCards(body,cards,cardImageUrl,{zoom:true});
+   if(hiddenCount||!cards.length){
+     const note=document.createElement("p");
+     note.textContent=hiddenCount?"裏向き "+hiddenCount+"枚":"公開カードなし";
+     body.append(note);
+   }
+ });
+}
+function showDecisionBoard(){
+ const viewer=match?.phase==="mulligan"?match.mulliganPlayer:side;
+ showInspection("盤面・公開カード",body=>{
+   for(const p of [1-viewer,viewer]){
+     const board=players[p];
+     if(!board)continue;
+     const name=p===viewer?"自分":match?.bot?"Bot":"相手";
+     const section=document.createElement("section");
+     section.className="inspection-board";
+     const heading=document.createElement("h4");
+     heading.textContent=name;
+     const counts=document.createElement("p");
+     counts.textContent="山札 "+board.deck.length+" ／ 手札 "+board.hand.length+" ／ ストック "+board.stock.length;
+     const stage=document.createElement("div");
+     stage.className="inspection-stage";
+     const own=p===viewer;
+     const stageZones=own?["front0","front1","front2","back0","back1"]:["back1","back0","front2","front1","front0"];
+     for(const zone of stageZones){
+       const slot=document.createElement("div");
+       slot.className="inspection-slot"+(zone===(own?"back0":"back1")?" centered":"");
+       slot.append(document.createTextNode(labels[zone]));
+       const card=board[zone].at(-1);
+       if(!card||!card.faceUp){
+         slot.append(document.createTextNode(card?" 裏向き":" 空き"));
+       }else{
+         const state=card.orientation===180?"リバース":card.orientation===90?"レスト":"スタンド";
+         const power=match?.bot&&isMatchActive()?botStats(p,card).power:null;
+         const status=power==null?state:state+" "+power;
+         const button=deckButton(slot,status,()=>inspectCard(card));
+         button.setAttribute("aria-label",labels[zone]+" "+(cardInfo(card)?.name??card.id)+"を拡大");
+         if(!addCardImage(button,card,card.id))button.textContent=cardLabel(card)+" "+status;
+         const markers=card.markers??[];
+         if(markers.length)deckButton(slot,"マーカー "+markers.length,()=>{
+           const visible=markers.filter(marker=>marker.faceUp).map(marker=>marker.card);
+           showInspectionCards(name+"の"+labels[zone]+"のマーカー",visible,markers.length-visible.length);
+         });
+       }
+       stage.append(slot);
+     }
+     const publicZones=document.createElement("div");
+     publicZones.className="toolbar";
+     for(const zone of ["waiting","clock","level","memory","cx"]){
+       const cards=board[zone];
+       deckButton(publicZones,labels[zone]+" "+cards.length+"枚",()=>{
+         const visible=cards.filter(card=>card.faceUp);
+         showInspectionCards(name+"の"+labels[zone],visible,cards.length-visible.length);
+       });
+     }
+     section.append(heading,counts,stage,publicZones);
+     body.append(section);
+   }
+   if(match?.online)for(const [p,cards] of (onlineMatch?.publicReveals?.()??[]).entries()){
+     if(cards.length)deckButton(body,(p===viewer?"自分":"相手")+"が一時公開したカード",()=>
+       showInspectionCards("一時公開カード",cards));
+   }
+   const history=(match?.bot?.battleLog??[]).filter(entry=>entry.cards?.length&&
+     /^(集中・\d+枚公開・CX |トリガーチェック|CXでダメージをキャンセル$|ダメージ \d+枚$)/.test(entry.text));
+   if(history.length)deckButton(body,"集中・トリガー・ダメージの公開履歴",()=>{
+     showInspection("公開履歴",panel=>{
+       for(const entry of [...history].reverse()){
+         const title="T"+entry.turn+" "+(entry.p===viewer?"自分":"Bot")+"・"+entry.text;
+         deckButton(panel,title,()=>showInspectionCards(title,entry.cards.map(id=>({id}))));
+       }
+     });
+   });
+ });
+}
+document.getElementById("mulliganInspect").onclick=showDecisionBoard;
+document.getElementById("resolutionInspectBoard").onclick=showDecisionBoard;
+document.getElementById("resolutionInspectCards").onclick=()=>showInspectionCards("候補カード",[...resolutionCards.values()]);
+
 function showResolution(title,cards,imageUrl=cardImageUrl){
  const dialog=document.getElementById("dialog"),body=document.getElementById("dialogBody");
  dialog.classList.remove("zoom-mode");
  document.getElementById("dialogTitle").textContent=title;
  body.replaceChildren();
- appendResolutionCards(body,cards,imageUrl);
+ resolutionCards.clear();
+ document.getElementById("resolutionInspectTools").hidden=!isMatchActive();
+ document.getElementById("resolutionInspectCards").hidden=true;
+ appendResolutionCards(body,cards,imageUrl,{zoom:true});
  setRuleModal(true);
  if(!dialog.open)dialog.showModal();
  return body;
 }
 
-function appendResolutionCards(body,cards,imageUrl){
+function appendResolutionCards(body,cards,imageUrl,{zoom=false}={}){
  if(!cards.length)return;
  const list=document.createElement("ol");
  list.className="modalcards";
@@ -883,6 +1027,7 @@ function appendResolutionCards(body,cards,imageUrl){
    const label=document.createElement("span");
    label.textContent=(index+1)+"．"+(match?.bot?botCardInfo(card)?.name??card.id:card.id);
    item.append(label);
+   if(zoom)addInspectionZoom(item,card);
    list.append(item);
  }
  body.append(list);
@@ -894,6 +1039,10 @@ function effectCardButton(body,card,label,action){
  button.setAttribute("aria-label",label);
  button.style.margin="";
  if(!addCardImage(button,card,label,effectChoiceImageUrl))appendPracticeCardFace(button,card);
+ if(body===document.getElementById("dialogBody")&&!document.getElementById("resolutionInspectTools").hidden){
+   resolutionCards.set(card.uid??card.id,card);
+   document.getElementById("resolutionInspectCards").hidden=false;
+ }
  return button;
 }
 
@@ -1341,6 +1490,7 @@ document.getElementById("dialog").addEventListener("cancel",e=>{
  if(ruleModal)e.preventDefault();
 });
 document.getElementById("dialog").addEventListener("close",()=>{
+ if(!document.getElementById("dialog").open)document.getElementById("resolutionInspectTools").hidden=true;
  checkMandatoryLevel();
  if(!autoRuleStartWaiting()&&isMatchActive()&&!ruleBusy)showPendingMarkerChoices();
  scheduleBotTurn();
@@ -1782,8 +1932,8 @@ document.getElementById("clockSkip").onclick=()=>{if(match?.turn?.phase==="clock
 <script src="card-catalog.js?v=5"></script>
 <script src="effects/engine.js?v=stepwise-look-1"></script>
 <script src="card-data/load.js?v=2"></script>
-<script src="match-state.js?v=0.93"></script>
-<script src="auto-rules.js?v=0.131"></script>
+<script src="match-state.js?v=0.133"></script>
+<script src="auto-rules.js?v=0.133"></script>
 <script src="stella-effects.js?v=0.130"></script>
 <script src="persona-effects.js?v=0.121"></script>
 <script src="frieren-effects.js?v=0.130"></script>
@@ -1792,6 +1942,6 @@ document.getElementById("clockSkip").onclick=()=>{if(match?.turn?.phase==="clock
 <script src="bot-match.js?v=0.130"></script>
 <script src="bot-deck-editor.js?v=0.127"></script>
 <script src="cloud-decks.js?v=0.52"></script>
-<script src="online-match.js?v=0.78"></script>
+<script src="online-match.js?v=0.133"></script>
 <script src="decklog-import.js?v=0.98"></script>
 </body></html>
