@@ -301,7 +301,7 @@ async function checkBotDeckEditor(browser,url){
     await page.getByRole("heading",{name:"デッキ作成・管理"}).waitFor();
     const start=page.locator("#startEditedBotBattle");
     await page.locator("#editNewDeck").tap();
-    for(const [preset,title,count] of [["sakurarium","OSK",34],["r6d3n","OSK",34],["vhl0","OSK",34],["aogiri","AOH",18]]){
+    for(const [preset,title,count] of [["sakurarium","OSK",34],["r6d3n","OSK",34],["vhl0","OSK",34]]){
       await page.locator("#botDeckPreset").selectOption(preset);
       await page.locator("#applyBotDeckPreset").tap();
       assert.equal(await page.locator("#builderTitleFilter").inputValue(),title);
@@ -331,8 +331,9 @@ async function checkBotDeckEditor(browser,url){
     assert.equal(await page.locator("#botDeckTotals").textContent(),"50/50枚（CX 8/8枚）");
     await page.locator("#botDeckPreset").selectOption("aogiri");
     await page.locator("#applyBotDeckPreset").tap();
-    await page.locator("#builtOnlineDeckName").fill("あおぎり高校 テスト用");
-    await page.locator("#saveBuiltOnlineDeck").tap();
+    assert.match(await page.locator("#botDeckEditorNotice").textContent(),/Bot未対応/);
+    assert.equal(await page.locator("#builderTitleFilter").inputValue(),"OSK");
+    assert.equal(await page.locator("#botDeckTotals").textContent(),"50/50枚（CX 8/8枚）");
     await page.locator("#editOwnBotDeck").tap();
     await page.getByRole("button",{name:"巡遊者 グレイを1枚減らす",exact:true}).tap();
     assert.equal(await start.isDisabled(),true);
