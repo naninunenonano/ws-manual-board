@@ -80,6 +80,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("stella-effects.js"),context);
   vm.runInContext(read("persona-effects.js"),context);
   vm.runInContext(read("frieren-effects.js"),context);
+  vm.runInContext(read("frieren-expansion.js"),context);
   vm.runInContext(read("oshi-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
@@ -5110,4 +5111,36 @@ test("Botは展開札がないときや、リフ前に払うストックのCXで
     if(expected)assert.equal(page.run("opponent.front0[0].orientation"),90,mode);
     if(mode==="refresh")assert.ok(page.run('opponent.waiting.some(card=>card.uid==="pay1"&&card.cx)'));
   }
+});
+
+test("初弾・新装版どちらの対応CXでもアウラの連動を解決する",async()=>{
+  for(const cx of ["S108-044","S128-044"]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const sfn=(number,uid,cx=false)=>({...card("",uid,cx),id:"SFN/"+number});
+      const aura=sfn("S108-026","aura");
+      opponent.front0.push(aura);
+      opponent.cx.push(sfn("${cx}","combo",true));
+      for(const slot of ["front1","front2","back0","back1"])opponent[slot].push(sfn("S108-001",slot));
+      own.front2.push(sfn("S108-001","rival"));
+      frierenExpansionActions["sfn-aura-scale"](1,aura,()=>{});
+    `);
+    assert.equal(page.run("own.front2.length"),0);
+    assert.equal(page.run("own.clock.at(-1)?.uid"),"rival");
+    assert.equal(page.run("opponent.front0.at(-1)?.uid"),"aura");
+  }
+});
+
+test("飛行魔法の使用には舞台に《冒険者》か《魔法》が必要",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const sfn=(number,uid)=>({...card("",uid),id:"SFN/"+number});
+    const flight=sfn("S108-104","flight");
+    own.level.push(sfn("S108-071","level"));
+    own.front0.push(card("001","unrelated"));
+    const flightError=()=>frierenExpansionEventError(0,botDefinition(flight));
+  `);
+  assert.match(page.run("flightError()"),/《冒険者》か《魔法》/);
+  page.run('own.back0.push(sfn("S108-025","serie"))');
+  assert.equal(page.run("flightError()"),"");
 });

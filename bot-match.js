@@ -22,7 +22,8 @@ function botDefinition(card){
   return null;
 }
 const findBotCard=number=>botCatalog?WSFormalCards.find(botCatalog,number):undefined;
-const sameBotCardNumber=(left,right)=>CardCatalog.sameCardNumber(left,right,findBotCard);
+const botRulesNumber=id=>typeof id==="string"?id.replace(/^SFN\/S108-(?=\d)/i,"SFN/S128-"):id;
+const sameBotCardNumber=(left,right)=>CardCatalog.sameCardNumber(botRulesNumber(left),botRulesNumber(right),findBotCard);
 function botCardInfo(card){
   const def=botDefinition(card);
   if(!def)return cardCatalog[card.id]||null;
@@ -275,6 +276,10 @@ function botStats(p,card){
     }
   }
   if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card);
+  if(isAutoRules()){
+    if(power!=null)power+=frierenExpansionPower(p,card);
+    if(soul!=null)soul+=frierenExpansionSoul(p,card);
+  }
   return {power,soul};
 }
 
@@ -391,6 +396,7 @@ function botTriggeredActions(p,card,timing,context={}){
     if(Object.hasOwn(personaActions,effect.id))personaActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(stellaActions,effect.id))stellaActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(frierenActions,effect.id))frierenActions[effect.id](p,card,resume);
+    else if(Object.hasOwn(frierenExpansionActions,effect.id))frierenExpansionActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(oshiActions,effect.id))oshiActions[effect.id](p,card,resume);
     else if(Object.hasOwn(oshiAdditionalActions,effect.id))oshiAdditionalActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(oshiTournamentActions,effect.id))oshiTournamentActions[effect.id](p,card,resume);
@@ -415,7 +421,7 @@ function botDispatch(card,timing,done,p=0,context={}){
   botResolveTriggered(p,actions,done);
 }
 function botTriggerIcons(p,card){
-  const definition=botDefinition(card),icons=definition?.triggers??[];
+  const definition=botDefinition(card),icons=frierenExpansionChoiceIcons(p,card,definition?.triggers??[]);
   if(definition?.type!=="climax"||!icons.includes("トレジャー"))return icons;
   const sources=botSlots.flatMap(slot=>players[p][slot]).filter(entry=>entry.faceUp&&
     sameBotCardNumber(entry.id,"STS/W140-019"));
@@ -452,7 +458,16 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
   botResolveTriggerIcons(p,trigger,()=>{
     const source=attacker();
     const frieren=frierenTriggerActions(p,trigger,attacker);
-    if(trigger.cx!==true){botResolveTriggered(p,frieren,done);return}
+    if(trigger.cx!==true){
+      if(frierenIs(trigger,"S136-073")&&players[p].stock.length)frieren.push({
+        label:"穏やかな時間・ストックの上を手札へ",
+        run:next=>stellaConfirm(p,"ストックの上のカードを手札に戻す？",use=>{
+          if(use)botMove(players[p],"stock",players[p].stock.length-1,"hand");
+          next();
+        })
+      });
+      botResolveTriggered(p,frieren,done);return;
+    }
     const actions=source?botTriggeredActions(p,source,"on_own_climax_trigger",{triggerClimax:true}):[];
     botResolveTriggered(p,[...actions,...stellaMemoryActions(p),...frieren],done);
   });
@@ -904,7 +919,7 @@ function botAbilityDamage(target,amount,done,source){
   }
   botDamage(target,amount,result=>{
     autoRuleCollectDirectDamage(target,source,result);
-    done(result);
+    frierenExpansionDamageCancel(target,source,result,()=>done(result));
   });
 }
 function botDamage(target,amount,done){
@@ -949,11 +964,14 @@ function botBattle(p,zone,attackUid,defenceUid,opposite=zone){
     return;
   }
   const reversals=[];
-  if(defence<=attack&&defender.orientation!==180)reversals.push({owner:p,source:attacker,target:defender,slot:opposite,sourceSlot:zone});
-  if(attack<=defence&&attacker.orientation!==180)reversals.push({owner:1-p,source:defender,target:attacker,slot:zone,sourceSlot:opposite});
-  if(attack<=defence)attacker.orientation=180;
-  if(defence<=attack)defender.orientation=180;
-  if(isAutoRules())autoRuleLog("バトル "+attack+" 対 "+defence+(attack===defence?"（両方リバース）":attack<defence?"（攻撃側リバース）":"（防御側リバース）"));
+  const attackerLoses=attack<=defence&&!sfnActive(attacker,"noReverse");
+  const defenderLoses=defence<=attack&&!sfnActive(defender,"noReverse");
+  if(defenderLoses&&defender.orientation!==180)reversals.push({owner:p,source:attacker,target:defender,slot:opposite,sourceSlot:zone});
+  if(attackerLoses&&attacker.orientation!==180)reversals.push({owner:1-p,source:defender,target:attacker,slot:zone,sourceSlot:opposite});
+  if(attackerLoses)attacker.orientation=180;
+  if(defenderLoses)defender.orientation=180;
+  if(isAutoRules())autoRuleLog("バトル "+attack+" 対 "+defence+(attackerLoses&&defenderLoses?"（両方リバース）":
+    attackerLoses?"（攻撃側リバース）":defenderLoses?"（防御側リバース）":""));
   return reversals;
 }
 
@@ -1000,6 +1018,8 @@ function botHumanAttack(p,zone,index){
 
 function botTriggerEffect(p,trigger,done){
   const board=players[p];
+  function stock(){trigger.faceUp=false;board.stock.push(trigger);done()}
+  if(frierenExpansionTrigger(p,trigger,stock))return;
   const effect=botDefinition(trigger)?.effects?.find(item=>item.type==="trigger"&&item.timing==="on_trigger");
   if(effect?.steps){
     const includesTrigger=effect.steps.some(step=>step.handler==="treasureTrigger");
@@ -1014,9 +1034,8 @@ function botTriggerEffect(p,trigger,done){
     },p);
     return;
   }
-  function stock(){trigger.faceUp=false;board.stock.push(trigger);done()}
   if(botTriggerIcons(p,trigger).includes("スタンバイ")){oshiStandby(p,stock);return}
-  if(frierenChoice(trigger)){frierenChoiceTrigger(p,stock);return}
+  if(botTriggerIcons(p,trigger).includes("チョイス")){frierenChoiceTrigger(p,stock);return}
   if(isAutoRules()){stock();return}
   const body=showResolution("トリガーチェック",[trigger]);
   deckButton(body,"ストックに置く",()=>{closeResolution();stock()});
@@ -1163,6 +1182,7 @@ function openBotAbility(){
     if(Object.hasOwn(personaActions,ability.id)){runRuleOperation(done=>personaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(stellaActions,ability.id)){runRuleOperation(done=>stellaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(frierenActions,ability.id)){runRuleOperation(done=>frierenActions[ability.id](0,card,done));return}
+    if(Object.hasOwn(frierenExpansionActions,ability.id)){runRuleOperation(done=>frierenExpansionActions[ability.id](0,card,done));return}
     if(Object.hasOwn(oshiActions,ability.id)){runRuleOperation(done=>oshiActions[ability.id](0,card,done));return}
     if(Object.hasOwn(oshiTournamentActions,ability.id)){runRuleOperation(done=>oshiTournamentActions[ability.id](0,card,done));return}
     runRuleOperation(done=>botGuide(card,ability,done));

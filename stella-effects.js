@@ -599,7 +599,7 @@ const stellaMemoryTotal=p=>players[p].memory.length+
 const stellaRecallCard=card=>Boolean(botMarkerAbility(card,"own_character_enter_stage"));
 const stellaLevel=card=>botEffectCard(card).level??0;
 const stellaCanTarget=card=>botDefinition(card)?.type==="character"&&
-  !botDefinition(card).keywords?.includes("相手の効果に選ばれない");
+  !botDefinition(card).keywords?.includes("相手の効果に選ばれない")&&!sfnActive(card,"masterPower");
 
 function stellaPlace(p,from,card,done,{placed,optional=false}={}){
   const board=players[p];

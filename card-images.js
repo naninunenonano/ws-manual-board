@@ -140,7 +140,7 @@ function zoomCardImageUrl(id){
 }
 
 function isKnownClimaxImage(id){
-  return /^(?:PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T09|S128-022)|OSK\/S133-0(?:59|60)|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
+  return /^(?:PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T(?:09|10|20)|S(?:108|128)-(?:02[2-4]|04[45]|06[7-9]|070|10[89]|11[01])|S136-(?:02[2-5]|049|050|07[45]|09[7-9]|100))|OSK\/S133-0(?:59|60)|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
 }
 
 function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){
