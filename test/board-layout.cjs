@@ -433,6 +433,8 @@ async function checkBot(browser,url){
   await button("ストックに置く").tap();
   await button("ダメージを与える").tap();
   await button("控え室へ").tap();
+  const battleLog=page.locator("#battleLogPanel");
+  if(!await battleLog.evaluate(el=>el.open))await battleLog.locator("summary").tap();
   assert.match(await page.locator("#botStatus").innerText(),/キャンセル/);
   assert.deepEqual(await state(()=>[players[0].front0[0].orientation,players[0].stock.length,players[1].clock.length]),[180,1,0]);
   await checkTotals();
