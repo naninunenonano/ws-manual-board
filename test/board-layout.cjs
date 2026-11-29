@@ -366,6 +366,12 @@ async function checkBotDeckEditor(browser,url){
   }
 }
 
+async function readBotStatus(page){
+  const battleLog=page.locator("#battleLogPanel");
+  if(!await battleLog.evaluate(el=>el.open))await battleLog.locator("summary").tap();
+  return page.locator("#botStatus").innerText();
+}
+
 async function checkBot(browser,url){
   const page=await browser.newPage({...devices["iPhone 13"],deviceScaleFactor:1});
   const errors=[];
@@ -433,9 +439,7 @@ async function checkBot(browser,url){
   await button("ストックに置く").tap();
   await button("ダメージを与える").tap();
   await button("控え室へ").tap();
-  const battleLog=page.locator("#battleLogPanel");
-  if(!await battleLog.evaluate(el=>el.open))await battleLog.locator("summary").tap();
-  assert.match(await page.locator("#botStatus").innerText(),/キャンセル/);
+  assert.match(await readBotStatus(page),/キャンセル/);
   assert.deepEqual(await state(()=>[players[0].front0[0].orientation,players[0].stock.length,players[1].clock.length]),[180,1,0]);
   await checkTotals();
   await page.reload();
@@ -512,7 +516,7 @@ async function checkAutoRules(browser,url){
   await center.tap({position:{x:14,y:10}});
   await page.locator("#autoAttack").tap();
   await button("フロントアタック").tap();
-  assert.match(await page.locator("#botStatus").innerText(),/CXコンボ.*トリガー.*仮カウンター.*ソウル 4.*バトル/);
+  assert.match(await readBotStatus(page),/CXコンボ.*トリガー.*仮カウンター.*ソウル 4.*バトル/);
   assert.equal(await center.getAttribute("data-orientation"),"180");
   await page.locator("#nextPhase").tap();
   await center.tap({position:{x:14,y:10}});
@@ -589,7 +593,7 @@ async function checkLevelOnePractice(browser,url){
   await button("1枚見る").tap();
   for(let n=1;n<4;n++)await button("次の1枚を見る").tap();
   await page.getByRole("button",{name:/^1．.*を手札へ$/}).tap();
-  assert.match(await page.locator("#botStatus").innerText(),/CXコンボで4枚確認/);
+  assert.match(await readBotStatus(page),/CXコンボで4枚確認/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   assert.deepEqual(errors,[]);
   await page.close();
