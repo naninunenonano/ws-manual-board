@@ -2,6 +2,16 @@
 
 // Original image filenames matched to their printing in the Card Labo listings.
 const cardLaboFiles={
+  "PRS/S138": ["wsprss138_", {
+    "059":"173","059PS":"297","059SA":"100","059SB":"101","059SSP":"006","060":"174",
+    "060PS":"298","060S":"102","061":"175","061PS":"299","061SA":"103","061SB":"104",
+    "062":"192","062S":"105","063":"193","063S":"106","063SP":"014","064":"194",
+    "064S":"107","064SP":"015","069":"235","069S":"112","072":"238","072S":"115",
+    "073":"239","073S":"116","075":"241","075S":"118","083":"275","083S":"126",
+    "084":"276","084S":"127","087":"279","087S":"130","092":"198","092S":"135",
+    "094":"212","094P":"321","094PS":"309","094R":"035","096":"214","096P":"323",
+    "096PS":"311","096RA":"037","096RB":"038","127S":"166"
+  }],
   "STS/W140": ["wsstsw140_", {
     "001":"119","001S":"031","001SP":"006","002":"120","002S":"032","002SP":"007","002PS":"220",
     "003":"121","003S":"033","003SP":"008","004":"122","004S":"034","004SP":"009","004PS":"222",
@@ -100,8 +110,12 @@ function cardLaboImageUrl(id){
   return "https://www.c-labo-online.jp/data/c-labo/product/"+set[0]+set[1][number]+".jpg";
 }
 
-// Exact scans for printings without a matching Card Labo or official image.
+// Exact scans for printings with special filenames or alternate sources.
 const alternateImageUrls=Object.freeze({
+  "P5/S45-001":"https://www.c-labo-online.jp/data/c-labo/product/2rs45_0001.jpg",
+  "P5/S45-001SP":"https://www.c-labo-online.jp/data/c-labo/product/sps45_0001.jpg",
+  "PRS/S138-061SSP":"https://www.tcg-dayya.com/html/upload/save_image/category/ws/prs_s138/prs_s138_061ssp.png",
+  "PRS/S138-096A":"https://img.colekana.com/kaiv9s2jqf.jpg",
   "STS/W140-T01SP":"https://www.c-labo-online.jp/data/c-labo/product/wsstsw140-t01sp.jpg",
   "STS/W140-067A":"https://img.colekana.com/k4x7gmqrf7.jpg?v=1794410909",
   "OSK/S133-P01":"https://tcgrepublic.com/media/binary/000/822/222/822222.png",
@@ -114,7 +128,7 @@ function cardImageUrl(id){
 const effectChoiceImageUrl=cardImageUrl;
 
 function isKnownClimaxImage(id){
-  return /^(?:STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T09|S128-022)|OSK\/S133-0(?:59|60)|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
+  return /^(?:PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T09|S128-022)|OSK\/S133-0(?:59|60)|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
 }
 
 function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){
