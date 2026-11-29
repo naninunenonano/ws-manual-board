@@ -1125,7 +1125,8 @@ function autoRuleBotOrderOpening(p,cards){
   const needed=plan?[plan.character,plan.cx].filter(number=>!visible.some(card=>sameBotCardNumber(card.id,number))):[];
   const frierenCards=cards.every(card=>card.id.startsWith("SFN/"));
   const priority=card=>Number(needed.some(number=>sameBotCardNumber(card.id,number)))*10+
-    (frierenCards?autoRuleBotRecoveryPriority(p,card):0);
+    (frierenCards?autoRuleBotRecoveryPriority(p,card):0)+
+    (card.id.startsWith("PRS/")?personaRecoveryPriority(p,card):0);
   return [...cards].sort((a,b)=>priority(b)-priority(a));
 }
 function autoRuleBotMulligan(p){
@@ -1136,6 +1137,10 @@ function autoRuleBotMulligan(p){
     const index=hand.findIndex(card=>sameBotCardNumber(card.id,number));
     if(index>=0)keep.add(index);
   }
+  if(hand.some(card=>personaIs(card,"096"))||personaCopies(hand,"073")>=2){
+    hand.map((card,index)=>({card,index})).filter(({card})=>personaIs(card,"073")).slice(0,2)
+      .forEach(({index})=>keep.add(index));
+  }
   const attackers=hand.filter(autoRuleReadyAttacker).filter(card=>botDefinition(card).stats.level===0).length;
   return hand.flatMap((card,index)=>{
     const def=botDefinition(card);
@@ -1145,7 +1150,8 @@ function autoRuleBotMulligan(p){
 }
 function autoRuleBotKeepsCombo(p,card){
   const hand=players[p].hand,plan=autoRuleBotEarlyPlan(p);
-  return sameBotCardNumber(card.id,plan?.character)||sameBotCardNumber(card.id,plan?.cx)||
+  return card.id.startsWith("PRS/")&&personaBotKeep(p,card)||
+    sameBotCardNumber(card.id,plan?.character)||sameBotCardNumber(card.id,plan?.cx)||
     autoRuleBotHasCombo(card,hand)||
     stellaStage(p).concat(hand).some(source=>sameBotCardNumber(autoRuleBotComboCx(source),card.id));
 }
@@ -1214,6 +1220,41 @@ function autoRuleFrierenOpeningAttacker(p,card,slot){
     default:return 0;
   }
 }
+function autoRuleBotCanDevelop(p,hand=players[p].hand){
+  const board=players[p];
+  const playable=card=>!botDefinition(card)?.cannotAttack&&
+    !autoRuleLegalPlay(p,card,"main","character",{planning:true});
+  if(hand.some(card=>!botDefinition(card)?.effects?.some(effect=>effect.brainstorm)&&playable(card)))return true;
+  return board.stock.length>0&&hand.some(card=>frierenIs(card,"S128-017")&&
+    !autoRuleLegalPlay(p,card,"main","event",{planning:true}))&&board.waiting.some(card=>
+    frierenIs(card,"S108-T04")&&playable(card)&&autoRulePlayCost(p,botDefinition(card))+1<=board.stock.length);
+}
+
+function autoRuleBotHasResourceCombo(p,climax){
+  const board=players[p];
+  if(board.cx.length)return false;
+  const stage=stellaStage(p);
+  const canSalvage=filter=>board.waiting.some(card=>botDefinition(card)?.type==="character"&&filter(card));
+  return stage.some(source=>{
+    const number=autoRuleBotComboCx(source);
+    if(!number||!(climax?[climax]:board.hand).some(card=>sameBotCardNumber(card.id,number)&&
+      !autoRuleLegalPlay(p,card,"climax","climax",{planning:true})))return false;
+    if(stellaIs(source,"005"))return true;
+    const slot=stellaStageSlot(board,source);
+    if(!autoRuleAttackAllowed(p,slot,source))return false;
+    if(frierenIs(source,"S108-T04"))return board.deck.length>0&&frierenOther(p,source).length>0;
+    if(oshiIs(source,"S133-037"))return oshiOther(p,source).length>=2&&canSalvage(oshiAlly);
+    if(oshiIs(source,"S133-043"))return board.deck.length>0&&oshiOther(p,source).length>0&&canSalvage(oshiAlly);
+    if(stellaIs(source,"002"))return canSalvage(stellaAlly);
+    if(!board.deck.length)return false;
+    if(stellaIs(source,"036")||stellaIs(source,"059"))return true;
+    if(stellaIs(source,"095"))return Boolean(autoRuleBotAttackPlan(p,slot)?.wins);
+    if(stage.filter(card=>card!==source&&stellaAlly(card)).length<2)return false;
+    return stellaIs(source,"T06")||stellaIs(source,"069")&&canSalvage(stellaAlly)||
+      stellaIs(source,"084")&&stellaHasMarker(source);
+  });
+}
+
 function autoRuleBotMain(p,done){
   const board=players[p];
   const slots=[...botSlots];
@@ -1234,19 +1275,10 @@ function autoRuleBotMain(p,done){
     !autoRuleLegalPlay(p,card,"main","character");
   const canDeploy=card=>!botDefinition(card)?.cannotAttack&&
     !autoRuleLegalPlay(p,card,"main","character",{planning:true});
-  // Use known cards and resources. The next draw and surviving stage are uncertain.
-  function hasNextTurnPlay(){
-    if(board.hand.some(card=>!frierenBrainstorm(card)&&canDeploy(card)))return true;
-    const hasStatue=board.hand.some(card=>frierenIs(card,"S128-017")&&
-      !autoRuleLegalPlay(p,card,"main","character",{planning:true}));
-    return hasStatue&&board.stock.length>0&&
-      board.waiting.some(card=>frierenIs(card,"S108-T04")&&canDeploy(card)&&
-        autoRulePlayCost(p,botDefinition(card))+1<=board.stock.length);
-  }
   const reserveBrainstorm=()=>{
     if(openingGoingSecond&&!board.stock.length&&
        board.hand.filter(canDeploy).length<=attackLimit-readyFront())return null;
-    if((board.hand.length>2+attackLimit-readyFront()&&hasNextTurnPlay())||
+    if((board.hand.length>2+attackLimit-readyFront()&&autoRuleBotCanDevelop(p))||
        stellaStage(p).some(frierenBrainstorm)||!["back0","back1"].some(slot=>!board[slot].length))return null;
     return board.hand.find(card=>frierenBrainstorm(card)&&!autoRuleLegalPlay(p,card,"main","character"));
   };
@@ -1256,7 +1288,8 @@ function autoRuleBotMain(p,done){
     if(slot){
       const back=slot.startsWith("back"),occupant=board[slot].at(-1);
       const playable=board.hand.map((card,index)=>({card,index,definition:botDefinition(card)}))
-        .filter(({card})=>!autoRuleLegalPlay(p,card,"main","character"));
+        .filter(({card})=>!autoRuleLegalPlay(p,card,"main","character")&&
+          personaBotMayDeploy(p,card));
       const reserved=reserveBrainstorm();
       const isSupport=({definition:def})=>!!(def?.assist||def?.namedStageBuff||def?.cannotAttack||["SFN/S136-005","OSK/S133-079","PRS/S138-087"].includes(def?.cardNumber)||def?.effects?.some(effect=>effect.brainstorm));
       const combo=entry=>(entry.definition.stats.level===1||
@@ -1358,16 +1391,18 @@ function autoRuleBotMain(p,done){
     const handAttacker=board.hand.some(card=>!botDefinition(card)?.cannotAttack&&
       !autoRuleLegalPlay(p,card,"main","character"));
     const needsAttacker=available<attackLimit&&!handAttacker;
-    const needsFrierenHand=board.hand.length<=1||!hasNextTurnPlay();
+    const hasFollowUp=autoRuleBotHasResourceCombo(p)||personaBotHasFollowUp(p);
     const candidates=[...rear,...botSlots.slice(0,3).map(slot=>board[slot].at(-1))];
     if(brainstorms<2){
       for(const source of candidates){
         if(source?.orientation!==0)continue;
-        const compressionFollowup=pursueCompression&&frierenBrainstorm(source);
-        if(brainstorms>0&&!compressionFollowup&&!needsAttacker&&
-          !(needsFrierenHand&&frierenBrainstorm(source)))continue;
+        const personaBrainstorm=personaIs(source,"062");
         const brainstorm=botDefinition(source)?.effects?.find(effect=>effect.brainstorm&&effect.brainstorm.stock<=board.stock.length)?.brainstorm;
         if(!brainstorm)continue;
+        const startsCompression=brainstorms===0&&canCompressWithTwoBrainstorms(source,brainstorm,candidates);
+        const compressionFollowup=pursueCompression&&frierenBrainstorm(source);
+        if(hasFollowUp&&!startsCompression&&!compressionFollowup)continue;
+        if(personaBrainstorm&&board.stock.length-brainstorm.stock<personaWonderStockReserve(p))continue;
         if(brainstorms>0&&!compressionFollowup&&frierenBrainstorm(source)){
           const payment=board.stock.slice(-brainstorm.stock);
           const nearRefresh=board.deck.length<=brainstorm.reveal;
@@ -1376,7 +1411,7 @@ function autoRuleBotMain(p,done){
           const dilutesRefresh=spentCx*board.waiting.length<returningCx*payment.length;
           if(nearRefresh&&dilutesRefresh&&!needsAttacker&&board.hand.length)continue;
         }
-        if(brainstorms===0&&canCompressWithTwoBrainstorms(source,brainstorm,candidates)){
+        if(startsCompression){
           pursueCompression=true;
           autoRuleLog("BotはCXの多い残り山札を集中2回で残り1枚にする");
         }
@@ -1392,6 +1427,11 @@ function autoRuleBotMain(p,done){
     sideEffects();
   }
   function sideEffects(){
+    if(personaNeedsGoBeyond(p)&&board.hand.some(card=>card.cx)&&board.stock.length>personaWonderStockReserve(p)){
+      const morgana=board.hand.findIndex(card=>personaIs(card,"072")&&!autoRuleLegalPlay(p,card,"main","character"));
+      const slot=["back0","back1",...frontSlots].find(slot=>!board[slot].length);
+      if(morgana>=0&&slot){autoRuleResolvePlay(p,morgana,slot,sideEffects);return}
+    }
     const gotanda=stellaStage(p).find(card=>oshiIs(card,"S133-079")&&
       stellaStageSlot(board,card).startsWith("back")&&oshiTournamentAbilityReady(p,card,"oshi-gotanda-mill"));
     const enemy=players[1-p];
@@ -1442,7 +1482,8 @@ function autoRuleBotMain(p,done){
     const movable=oshiCanMove(board[target].at(-1));
     if(rear&&movable){promote(rear);return}
     const playable=board.hand.map((card,index)=>({card,index})).filter(({card})=>
-      !botDefinition(card)?.cannotAttack&&!autoRuleLegalPlay(p,card,"main","character"));
+      !botDefinition(card)?.cannotAttack&&!autoRuleLegalPlay(p,card,"main","character")&&
+      personaBotMayDeploy(p,card));
     const next=playable.find(({card})=>autoRuleBotHasCombo(card,board.hand))??playable[0];
     if(next){autoRuleResolvePlay(p,next.index,target,ensureAttacker);return}
     const emergency=rearSlots.find(slot=>!frierenBrainstorm(board[slot].at(-1)))??rearSlots[0];
@@ -1456,9 +1497,7 @@ function autoRuleBotMain(p,done){
     const index=board.hand.findIndex(card=>{
       if(!autoRuleEventEffect(botDefinition(card))||autoRuleLegalPlay(p,card,"main","event"))return false;
       if(oshiAuditionCard(card))return stellaStage(p).every(oshiAlly)&&board.hand.length<6;
-      if(personaIs(card,"092"))return board.hand.length<=4||board.level.length>=2&&
-        (stellaStage(1-p).some(target=>stellaCanTarget(target)&&personaFront.includes(stellaStageSlot(players[1-p],target)))||
-          !personaMemory(1-p).length&&board.hand.some(entry=>personaIs(entry,"094")));
+      if(personaIs(card,"092"))return personaBotPlaysFlame(p);
       if(frierenIs(card,"S136-048"))return true;
       if(frierenIs(card,"S128-021"))return board.waiting.some(entry=>frierenIs(entry,"S128-017"))||!board.hand.some(entry=>entry.cx);
       return stellaIs(card,"030")?(hasRear||frontCount>1):players[1-p].stock.length>=2;
@@ -1469,6 +1508,33 @@ function autoRuleBotMain(p,done){
   }
   playNext();
 }
+function autoRuleBotEncore(p,candidates){
+  const board=players[p],alreadyKept=stellaStage(p).some(card=>match.encorePrivate[p].done.includes(card.uid));
+  if(board.stock.length<3||alreadyKept)return null;
+  const eligible=candidates.filter(({card})=>!personaEncoreLocked(card));
+  const front=eligible.filter(({zone,card})=>zone.startsWith("front")&&!botDefinition(card)?.cannotAttack);
+  const choice=cards=>[...cards].sort((a,b)=>botStats(p,b.card).power-botStats(p,a.card).power)[0];
+  if(board.deck.length>0&&board.deck.length<=3){
+    const attackTurn=match.turn.number-Number(match.turn.player!==p);
+    const actions=match.bot.battleLog?.filter(entry=>entry.turn===attackTurn&&entry.p===p&&entry.phase==="attack")??[];
+    const attacks=actions.filter(entry=>/^前列[①②③]から.*アタック$/.test(entry.text)).length;
+    const cxTriggers=actions.filter(entry=>entry.text.startsWith("トリガーチェック")&&
+      entry.cards.some(id=>botDefinition({id})?.type==="climax")).length;
+    const paidCx=board.stock.slice(-3).filter(card=>card.cx).length;
+    const returning=board.waiting.concat(match.turn.player===p?board.cx:[]);
+    if(attacks>=3&&cxTriggers>=2&&paidCx>0&&
+      (!returning.length||paidCx*returning.length>3*returning.filter(card=>card.cx).length)){
+      const target=choice(front.length?front:eligible);
+      if(target)return {target,reason:"リフレッシュ前にストックのCXを控え室へ戻す"};
+    }
+  }
+  const hasFront=botSlots.slice(0,3).some(slot=>board[slot].some(card=>
+    card.faceUp&&card.orientation!==180&&!botDefinition(card)?.cannotAttack));
+  if(hasFront||autoRuleBotCanDevelop(p)||board.stock.length-3<personaWonderStockReserve(p))return null;
+  const target=choice(front.filter(({card})=>!oshiEncoreHand(p,card).some(cost=>!autoRuleBotKeepsCombo(p,cost))));
+  return target?{target,reason:"次のターンの攻撃役を残す"}:null;
+}
+
 function autoRuleBotStep(){
   const p=1,board=players[p],turn=match.turn;
   switch(turn.phase){
@@ -1476,8 +1542,10 @@ function autoRuleBotStep(){
     case "draw": setTurnPhase("clock");break;
     case "clock":{
       let index=board.hand.findIndex(card=>!card.cx);
+      const personaLevelUp=isDeckMirror(match.bot.scenario)?personaBotLevelClock(p):-1;
       const yellowForArsene=personaArseneClockIndex(p);
-      if(yellowForArsene>=0)index=yellowForArsene;
+      if(personaLevelUp>=0)index=personaLevelUp;
+      else if(yellowForArsene>=0)index=yellowForArsene;
       else if(isStellaDeck(match.bot.scenario)||isDeckMirror(match.bot.scenario)&&board.level.length<=1){
         const playable=card=>!autoRuleLegalPlay(p,card,"main","character",{planning:true});
         const available=board.hand.filter(playable).length;
@@ -1490,7 +1558,7 @@ function autoRuleBotStep(){
         const plan=autoRuleBotEarlyPlan(p);
         const colors=new Set([...board.level,...board.clock].map(card=>botDefinition(card)?.color));
         const needsColors=[...combos.map(card=>botDefinition(card).color),...(plan?.colors??[])].filter(color=>!colors.has(color));
-        const keep=card=>sameBotCardNumber(card.id,plan?.character)||sameBotCardNumber(card.id,plan?.cx)||
+        const keep=card=>card.id.startsWith("PRS/")&&personaBotKeep(p,card)||sameBotCardNumber(card.id,plan?.character)||sameBotCardNumber(card.id,plan?.cx)||
           combos.includes(card)||combos.some(source=>sameBotCardNumber(card.id,autoRuleBotComboCx(source)));
         const comboColor=board.level.length||board.clock.length>=3?
           board.hand.findIndex(card=>!keep(card)&&needsColors.includes(botDefinition(card)?.color)&&
@@ -1532,6 +1600,7 @@ function autoRuleBotStep(){
         setTurnPhase("main");break;
       }
       runRuleOperation(done=>{
+        if(personaLevelUp>=0)recordBotBattleAction("Lv"+(board.level.length+1)+"のペルソナ連動を狙ってクロック",p);
         botMove(board,"hand",index,"clock");
         recordBotBattleAction("クロックで2枚ドロー",p);
         autoRuleDrawAfterCost(p,2,()=>{setTurnPhase("main");done()});
@@ -1572,11 +1641,13 @@ function autoRuleBotStep(){
         const standby=botTriggerIcons(p,card).includes("スタンバイ")&&
           botSlots.some(slot=>!board[slot].length)&&board.waiting.some(entry=>
             botDefinition(entry)?.type==="character"&&oshiLevel(entry)<=board.level.length+1);
-        return combo+Number(standby);
+        return combo+Number(standby)+Number(autoRuleBotHasResourceCombo(p,card))*5+
+          (personaIs(card,"094")&&combo>0?20:0);
       };
       choices.sort((a,b)=>score(b.card)-score(a.card));
       const plan=autoRuleBotEarlyPlan(p);
       const choice=choices.find(({card})=>score(card)>0||isStellaDeck(match.bot.scenario)&&attackers.length&&
+        !(card.id.startsWith("PRS/")&&personaBotKeep(p,card))&&
         (!sameBotCardNumber(card.id,plan?.cx)||board.hand.filter(entry=>sameBotCardNumber(entry.id,plan.cx)).length>1));
       const index=choice?.index??-1;
       if(!isDeckMirror(match.bot.scenario)||index<0||board.cx.length){setTurnPhase("attack");break}
@@ -1605,14 +1676,26 @@ function autoRuleBotStep(){
     }
     case "encore":{
       if(match.encore.step==="complete"){encoreAction("end");break}
-      const candidate=encoreCandidates(p)[0];
+      const candidates=encoreCandidates(p);
+      const stockEncore=autoRuleBotEncore(p,candidates);
+      const candidate=stockEncore?.target??candidates[0];
       if(!candidate){encoreAction("done");break}
-      const handCost=personaEncoreLocked(candidate.card)?null:oshiEncoreHand(p,candidate.card)[0];
-      if(handCost)oshiHandEncore(p,candidate.zone,candidate.card,handCost);
-      else botMove(board,candidate.zone,candidate.index,"waiting");
-      match.encorePrivate[p].done.push(candidate.card.uid);
-      autoRuleAdvanceEncore();
-      updateBoard();
+      runRuleOperation(done=>{
+        const {zone,card,index}=candidate;
+        const handCost=personaEncoreLocked(card)?null:oshiEncoreHand(p,card).find(cost=>!autoRuleBotKeepsCombo(p,cost));
+        if(stockEncore){
+          const paid=board.stock.slice(-3);
+          autoRulePay(p,3);
+          botMove(board,zone,index,"waiting");
+          autoRuleCollectWaiting();
+          stellaMove(board,"waiting",card,zone).orientation=90;
+          recordBotBattleAction("3ストックアンコール・"+stockEncore.reason,p,[card,...paid.filter(entry=>entry.cx)]);
+        }else if(handCost)oshiHandEncore(p,zone,card,handCost);
+        else botMove(board,zone,index,"waiting");
+        match.encorePrivate[p].done.push(card.uid);
+        autoRuleAdvanceEncore();
+        done();
+      });
       break;
     }
     case "end":
@@ -1712,7 +1795,12 @@ function resolveBrainstormSalvage(p,max,revealed,done,traits){
     else done();
   }
   if(p===1){
-    candidates.sort((a,b)=>autoRuleBotRecoveryPriority(p,b)-autoRuleBotRecoveryPriority(p,a));
+    const needsPlay=!autoRuleBotCanDevelop(p);
+    const scores=new Map(candidates.map(card=>[card,[
+      Number(needsPlay&&autoRuleBotCanDevelop(p,[...board.hand,card])),
+      autoRuleBotRecoveryPriority(p,card)
+    ]]));
+    candidates.sort((a,b)=>scores.get(b)[0]-scores.get(a)[0]||scores.get(b)[1]-scores.get(a)[1]);
     for(const card of candidates.slice(0,limit))picks.add(card.uid);
     finish();return;
   }

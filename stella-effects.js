@@ -58,7 +58,9 @@ function stellaMove(board,from,card,to){
 }
 function stellaDiscard(p,done,onlyCx=false){
   const board=players[p];
-  stellaChoose(p,"控え室に置く手札を選ぶ",board.hand.filter(card=>!onlyCx||card.cx),card=>{
+  const candidates=board.hand.filter(card=>!onlyCx||card.cx);
+  const choices=p===1&&candidates.some(card=>card.id.startsWith("PRS/"))?personaDiscardOrder(p,candidates):candidates;
+  stellaChoose(p,"控え室に置く手札を選ぶ",choices,card=>{
     if(card)stellaMove(board,"hand",card,"waiting");
     done(card);
   });
@@ -415,8 +417,11 @@ function stellaPayCombo(p,title,cost,filter,apply,done){
   const board=players[p];
   const candidates=board.hand.filter(filter);
   if(board.stock.length<cost||!candidates.length){done();return}
-  if(p===1)candidates.sort((a,b)=>Number(Boolean(b.cx))-Number(Boolean(a.cx))||
-    (botEffectCard(b).level??0)-(botEffectCard(a).level??0));
+  if(p===1){
+    candidates.sort((a,b)=>Number(Boolean(b.cx))-Number(Boolean(a.cx))||
+      (botEffectCard(b).level??0)-(botEffectCard(a).level??0));
+    if(candidates.some(card=>card.id.startsWith("PRS/")))candidates.splice(0,candidates.length,...personaDiscardOrder(p,candidates));
+  }
   stellaChoose(p,title+"・"+(cost?cost+"ストックと":"")+"控え室に置く手札",candidates,card=>{
     if(!card){done();return}
     autoRulePay(p,cost);
