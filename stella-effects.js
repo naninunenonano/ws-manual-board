@@ -52,9 +52,9 @@ function stellaConfirm(p,title,done){
   for(const [label,value] of [["使う",true],["使わない",false]])
     deckButton(body,label,()=>{closeResolution();done(value)});
 }
-function stellaMove(board,from,card,to){
+function stellaMove(board,from,card,to,position="top"){
   const index=board[from].findIndex(entry=>entry.uid===card.uid);
-  return index<0?null:botMove(board,from,index,to);
+  return index<0?null:botMove(board,from,index,to,position);
 }
 function stellaDiscard(p,done,onlyCx=false){
   const board=players[p];
@@ -85,17 +85,19 @@ function stellaRevealTop(p,done){
     stellaShow(p,"山札の上を公開",top?[top]:[],()=>done(top));
   });
 }
-function stellaLookAndTake(p,max,filter,stockSecond,done,prefer){
+function stellaLookAndTake(p,max,filter,stockSecond,done,prefer,{reveal=true}={}){
   const board=players[p];
   botLookUpTo(p,max,viewed=>{
     const candidates=autoRuleBotOrderOpening(p,viewed.filter(filter));
     if(p===1&&prefer)candidates.sort((a,b)=>Number(prefer(b))-Number(prefer(a)));
     stellaChoose(p,"手札に加えるカード",candidates,hand=>{
       function finish(stock){
-        stellaShow(p,"選んだカードを公開",[hand,stock].filter(Boolean),()=>{
+        function move(){
           for(const card of viewed)stellaMove(board,"deck",card,card===hand?"hand":card===stock?"stock":"waiting");
           resolveBoardRules(p,()=>done(Boolean(hand)));
-        });
+        }
+        if(reveal)stellaShow(p,"選んだカードを公開",[hand,stock].filter(Boolean),move);
+        else move();
       }
       if(stockSecond&&hand)stellaChoose(p,"ストックに置くカード",candidates.filter(card=>card!==hand),finish,{optional:true,shown:viewed});
       else finish(null);
@@ -597,7 +599,7 @@ function stellaTrialKohakuCombo(p,source,done){
 const stellaMemoryTotal=p=>players[p].memory.length+
   botSlots.flatMap(slot=>players[p][slot]).reduce((count,card)=>count+(card.markers?.length??0),0);
 const stellaRecallCard=card=>Boolean(botMarkerAbility(card,"own_character_enter_stage"));
-const stellaLevel=card=>botEffectCard(card).level??0;
+const stellaLevel=card=>(botEffectCard(card).level??0)+oshiLevelBonus(card);
 const stellaCanTarget=card=>botDefinition(card)?.type==="character"&&
   !botDefinition(card).keywords?.includes("相手の効果に選ばれない")&&!sfnActive(card,"masterPower")&&!sfnActive(card,"oshiAiProtect");
 

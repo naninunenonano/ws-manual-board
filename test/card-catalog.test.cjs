@@ -16,11 +16,12 @@ test("card numbers normalize and use the existing image URL convention",()=>{
   assert.equal(officialImageUrl("TEST/S001-001A*"),null);
 });
 
-test("implemented normal cards use matching Card Labo images and unavailable variants use the same official printing",()=>{
+test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01")continue;
     if(/^(SFN|OSK)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
-      assert.equal(effectChoiceImageUrl(cardNumber),officialImageUrl(cardNumber));
+      const url=effectChoiceImageUrl(cardNumber);
+      assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://cdn.suruga-ya.jp/"),cardNumber);
       continue;
     }
     assert.ok(cardLaboImageUrl(cardNumber),cardNumber);
@@ -39,7 +40,7 @@ test("tournament recipe cards use their Card Labo prints when available",()=>{
   assert.ok(cards.length>=52);
   for(const {cardNumber,type} of cards){
     if(cardNumber==="OSK/S133-P01"){
-      assert.match(cardImageUrl(cardNumber),/tcgrepublic\.com.*822222\.png$/);
+      assert.match(cardImageUrl(cardNumber),/toreque02.*0115262_LEh2t7r\.jpg$/);
       continue;
     }
     assert.ok(cardLaboImageUrl(cardNumber),cardNumber);
@@ -65,6 +66,19 @@ test("Oshi no Ko printings use the same card definition and distinct images",()=
   assert.equal(imageUrls.size,707);
   assert.match(cardImageUrl("OSK/S133-P01S"),/822221\.png$/);
   assert.match(cardImageUrl("OSK/S133-P01EX"),/822224\.png$/);
+});
+
+test("retail scans use the matching regular, foil, trial deck and promo card numbers",()=>{
+  for(const [number,file] of [
+    ["OSK/S107-081","wsosks107_170.jpg"],["OSK/S107-081S","wsosks107_085.jpg"],
+    ["OSK/S107-016A","wsosks107_147.jpg"],["OSK/S107-016E","wsosks107_151.jpg"],
+    ["OSK/S107-T04","wsosks107t_024.jpg"],["OSK/S107-P11","gn476156.jpg.webp"]
+  ]){
+    const url=cardImageUrl(number);
+    assert.ok(url.endsWith("/"+file),number);
+    assert.equal(effectChoiceImageUrl(number),url);
+    assert.equal(zoomCardImageUrl(number),url);
+  }
 });
 
 test("image load failures first try the official printing",()=>{
@@ -225,8 +239,8 @@ test("Frieren foil printings resolve to their own edition, rules and image",()=>
 test("Oshi no Ko additions are catalog-only across boosters, TD and promos",()=>{
   const {cards}=require("../card-data/catalog.json");
   const osk=cards.filter(card=>card.cardNumber.startsWith("OSK/"));
-  assert.equal(osk.filter(card=>card.catalogOnly).length,250);
-  for(const id of ["OSK/S107-016E","OSK/S107-T04SP","OSK/S121-096","OSK/S133-P02S"]){
+  assert.equal(osk.filter(card=>card.catalogOnly).length,184);
+  for(const id of ["OSK/S107-016E","OSK/S107-T04SP","OSK/S133-P02S"]){
     const card=C.findCard(osk,id);
     assert.ok(C.cardNumbers(card).includes(id),id);
     assert.equal(card.catalogOnly,true,id);
