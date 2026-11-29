@@ -329,9 +329,9 @@ function autoRuleResolveWaiting(done){
   if(!waitingAbilities.length||!isMatchActive()){done();return}
   const batch=waitingAbilities.splice(0);
   const turn=match.turn.player;
-  const actions=p=>batch.filter(entry=>entry.p===p).map(({card,timing})=>({
-    label:stellaName(card)+"・控え室に置かれた時",
-    run:next=>resolveBoardRules(p,()=>botDispatch(card,timing,next,p))
+  const actions=p=>batch.filter(entry=>entry.p===p).map(({card,timing,run})=>({
+    label:stellaName(card)+(run?"・誘発効果":"・控え室に置かれた時"),
+    run:run??(next=>resolveBoardRules(p,()=>botDispatch(card,timing,next,p)))
   }));
   botResolveTriggered(turn,actions(turn),()=>botResolveTriggered(1-turn,actions(1-turn),
     ()=>autoRuleResolveWaiting(done)));
@@ -410,7 +410,8 @@ function autoRuleHandLevel(p,card,definition){
   const board=players[p];
   const bonus=definition.effects?.some(effect=>effect.type==="continuous"&&effect.timing==="in_hand")
     ? WSEffects.continuousStatBonus(botEffectBoard(p),botEffectCard(card),"in_hand","level",findBotCard):0;
-  const early=frierenIs(card,"S128-002")&&stellaStage(p).filter(frierenAlly).length>=4||
+  const early=(frierenIs(card,"S128-002")||definition.frierenEarlyFour)&&stellaStage(p).filter(frierenAlly).length>=4||
+    definition.frierenEarlyClock&&board.clock.some(entry=>sameBotCardNumber(entry.id,card.id))||
     personaIs(card,"060")&&stellaStage(p).filter(personaAlly).length>=4?-1:0;
   const level=bonus||early ? definition.stats.level+bonus+early : definition.stats.level;
   const reduction=definition.handLevelReduction;
@@ -423,21 +424,25 @@ function autoRuleHandLevel(p,card,definition){
     card.faceUp&&matchesPracticeTrait(card,reduction.stageTrait)).length<reduction.count)return level;
   return Math.max(0,level-reduction.amount);
 }
-function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false}={}){
+function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,ignoreStock=false}={}){
   const def=botDefinition(card),board=players[p];
   if(!def||def.type!==type)return "このカードは現在の操作ではプレイできません";
   if(!planning&&(match.turn.phase!==phase||(phase!=="attack"&&match.turn.player!==p)))return "現在のフェイズではプレイできません";
   const level=autoRuleHandLevel(p,card,def),cost=autoRulePlayCost(p,def);
-  if(!Number.isInteger(cost)||board.stock.length<cost)return "ストックが不足しています（必要 "+cost+"枚）";
+  if(!ignoreStock&&(!Number.isInteger(cost)||board.stock.length<cost))return "ストックが不足しています（必要 "+cost+"枚）";
   if(level!=null&&board.level.length<level)return "プレイヤーのレベルが不足しています（必要 Lv"+level+"）";
   if(!ignoreColor&&def.color&&(type==="climax"||level>0)&&
     !(type==="event"&&stellaStage(p).some(source=>frierenIs(source,"S136-001")))&&![...board.level,...board.clock].some(c=>botDefinition(c)?.color===def.color))
     return "レベル置場かクロックに同じ色が必要です";
+  if(def.frierenEvent){
+    if(phase==="main"&&def.counter)return "カウンターステップで使用します";
+    return frierenExpansionEventError(p,def);
+  }
   return "";
 }
 function autoRulePlayCost(p,definition){
   if(definition.type==="climax")return 0;
-  if(definition.cardNumber==="SFN/S128-003"&&!match.bot.uses["frieren-himmel-played:"+p])
+  if(frierenIs({id:definition.cardNumber},"S128-003")&&!match.bot.uses["frieren-himmel-played:"+p])
     return Math.max(0,definition.stats.cost-frierenStatues(p));
   return definition.stats.cost;
 }
@@ -477,12 +482,14 @@ function autoRuleResolvePlay(p,index,zone,done){
   autoRuleLog(botCardInfo(card).name+"をプレイ"+(cost?"（ストック−"+cost+"）":""));
   const finish=()=>resolveBoardRules(p,done);
   if(zone==="cx")botResolveTriggered(p,[...botTriggeredActions(p,card,"on_cx_play"),...frierenEisenActions(p,card),
+    ...board.waiting.filter(entry=>entry.faceUp).flatMap(entry=>botTriggeredActions(p,entry,"waiting_cx_placed")),
     ...stellaStage(p).flatMap(source=>botTriggeredActions(p,source,"own_cx_placed"))],()=>
     autoRuleDispatchBoard(1-p,"opponent_cx_placed",finish));
   else botStageEntry(p,card,"hand",finish);
 }
 const autoRuleEventEffects=Object.freeze({"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.frierenEvent)return frierenExpansionEvent;
   const name=definition?.effects?.some(effect=>effect.id==="verge-event")?"ヴェルジュ":definition?.eventEffect;
   return definition?.type==="event"&&Object.hasOwn(autoRuleEventEffects,name)?autoRuleEventEffects[name]:null;
 }
@@ -499,16 +506,19 @@ function autoRulePlayEvent(p,uid){
   runRuleOperation(done=>autoRuleResolveEvent(p,index,definition,effect,done));
   return true;
 }
-function autoRuleResolveEvent(p,index,definition,effect,done){
+function autoRuleResolveEvent(p,index,definition,effect,done,{free=false,attacker,target}={}){
   const board=players[p];
-  autoRulePay(p,definition.stats.cost);
+  const cost=free?0:definition.stats.cost;
+  autoRulePay(p,cost);
   const [card]=board.hand.splice(index,1);
-  recordBotBattleAction("イベントを使用・ストック−"+definition.stats.cost,p,[card]);
-  effect(p,(destination="waiting")=>{
-    card.faceUp=true;
-    board[destination].push(card);
-    done();
-  });
+  recordBotBattleAction("イベントを使用・ストック−"+cost,p,[card]);
+  effect(p,(destination="waiting",host)=>{
+    card.faceUp=!destination.startsWith("stock");
+    if(destination==="marker"&&host)(host.markers??=[]).push({card,faceUp:true});
+    else if(destination==="stock-bottom")board.stock.unshift(card);
+    else board[destination].push(card);
+    autoRuleDispatchBoard(p,"on_own_event",done);
+  },card,{attacker,target});
 }
 function resolveKoukei(p,done){
   const target=1-p,rival=players[target];
@@ -596,17 +606,17 @@ function autoRuleAttackLimit(p){return match.turn.number===1&&p===match.firstPla
 function autoRuleAttackAllowed(p,zone,card){
   return zone.startsWith("front")&&autoRuleReadyAttacker(card)&&!(autoRuleAttackLimit(p)===1&&match.bot.attacked);
 }
-function autoRuleAttackTypes(card,target){
+function autoRuleAttackTypes(card,target,forcedFront=false){
   if(!target)return ["direct"];
-  return botDefinition(card)?.cannotSideAttack?["front"]:["front","side"];
+  return forcedFront||botDefinition(card)?.cannotSideAttack?["front"]:["front","side"];
 }
 function autoRuleAskAttack(p,zone,index){
   const card=players[p][zone][index];
   if(!autoRuleAttackAllowed(p,zone,card))return;
-  const rival=players[1-p][autoRuleOpposite(zone)].at(-1);
+  const rival=players[1-p][frierenExpansionStandout(p,zone)].at(-1);
   const body=showResolution("アタックを宣言",[card]);
   setRuleModal(false);
-  for(const type of autoRuleAttackTypes(card,rival)){
+  for(const type of autoRuleAttackTypes(card,rival,frierenExpansionGreatPerformance(p))){
     deckButton(body,({front:"フロントアタック",side:"サイドアタック",direct:"ダイレクトアタック"})[type],()=>{
       closeResolution();autoRuleAttack(p,zone,card.uid,type);
     });
@@ -618,6 +628,8 @@ function autoRuleStageChange(card,from,to,owner){
     match.bot.stellaWaitingPlays=match.bot.stellaWaitingPlays.filter(entry=>entry.uid!==card.uid);
   }
   if(isStageZone(from)&&!isStageZone(to)){
+    if(isAutoRules()&&owner>=0)frierenExpansionLeave(owner,card,from,to);
+    delete card.frierenUntil;
     delete card.stellaEntryTurn;
     delete card.stellaTemporaryTurn;
     delete card.stellaCounterLock;
@@ -645,7 +657,7 @@ function autoRuleEntryBattleBuff(card){
 }
 function autoRuleCounter(p,attacker,target,done){
   const board=players[p];
-  if(attacker?.stellaCounterLock===match.turn.number){done();return}
+  if(attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")){done();return}
   const candidates=board.hand.filter(card=>{
     const def=botDefinition(card);
     if(def?.backup){
@@ -657,6 +669,10 @@ function autoRuleCounter(p,attacker,target,done){
   if(!target||!candidates.length){done();return}
   function play(card){
     const {backup,counter,stats}=botDefinition(card);
+    if(botDefinition(card).frierenEvent){
+      autoRuleResolveEvent(p,board.hand.indexOf(card),botDefinition(card),frierenExpansionEvent,done,{attacker,target});
+      return;
+    }
     autoRulePay(p,backup?.cost??stats.cost);
     botMove(board,"hand",board.hand.indexOf(card),backup?.destination??"waiting");
     const bonus=(backup??counter).power;
@@ -811,6 +827,7 @@ function autoRuleResolveReversals(reversals,done){
       ...oshiReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...oshiTournamentReversals(owner,source,target),
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
+      ...frierenExpansionReverse(owner,source,target),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
       ...stellaReverseMoves(owner,source,target,slot,sourceSlot),
       ...personaReverseActions(owner,source,target,slot,sourceSlot),
@@ -885,6 +902,7 @@ function autoRuleResolveReversals(reversals,done){
 }
 function autoRuleOpposingDamageBlocked(target,source){
   if(!source)return false;
+  if(sfnActive(source,"noDamage"))return true;
   const slot=botSlots.slice(0,3).find(zone=>players[1-target][zone].at(-1)?.uid===source.uid);
   if(!slot)return false;
   const defender=players[target][autoRuleOpposite(slot)].at(-1);
@@ -903,10 +921,10 @@ function autoRuleCollectDirectDamage(target,source,result){
   attack.pending.push(...autoRuleBoardActions(p,"on_persona_ally_direct_damage"));
 }
 function autoRuleAttack(p,zone,uid,type){
-  const board=players[p],rival=players[1-p],opposite=autoRuleOpposite(zone);
+  const board=players[p],rival=players[1-p],opposite=frierenExpansionStandout(p,zone);
   const attacker=board[zone].at(-1),target=rival[opposite].at(-1);
   if(ruleBusy||attacker?.uid!==uid||!autoRuleAttackAllowed(p,zone,attacker)||
-    !autoRuleAttackTypes(attacker,target).includes(type))return;
+    !autoRuleAttackTypes(attacker,target,frierenExpansionGreatPerformance(p)).includes(type))return;
   const adjustment=type==="direct"?1:type==="side"?-Math.max(0,botEffectCard(target).level??0):0;
   const targetUid=target?.uid;
   selected=null;attacker.orientation=90;match.bot.attacked=true;
@@ -951,7 +969,7 @@ function autoRuleAttack(p,zone,uid,type){
       if(!splitDamage){
         botDamage(1-p,amount,result=>{
           autoRuleCollectDirectDamage(1-p,active,result);
-          checkpoint(battle);
+          frierenExpansionDamageCancel(1-p,active,result,()=>checkpoint(battle));
         });
         return;
       }
@@ -960,7 +978,7 @@ function autoRuleAttack(p,zone,uid,type){
         if(!left){battle();return}
         botDamage(1-p,1,result=>{
           autoRuleCollectDirectDamage(1-p,active,result);
-          checkpoint(()=>repeat(left-1));
+        frierenExpansionDamageCancel(1-p,active,result,()=>checkpoint(()=>repeat(left-1)));
         });
       }
       repeat(amount);
@@ -1019,10 +1037,14 @@ function autoRuleAttack(p,zone,uid,type){
       else afterLook();
     }
     botResolveTriggered(p,attackActions,()=>{
-      if(type==="front"&&defender())oshiMeltCover(1-p,defender(),()=>oshiAquaCover(1-p,defender(),()=>{
+      const cover=()=>{
+        if(!defender()){afterAttackAbilities();return}
+        oshiMeltCover(1-p,defender(),()=>oshiAquaCover(1-p,defender(),()=>{
         if(defender())stellaLaarRetreat(1-p,defender(),afterAttackAbilities);
         else afterAttackAbilities();
-      }));
+        }));
+      };
+      if(type==="front"&&defender())frierenExpansionFront(1-p,attacker,defender(),cover);
       else afterAttackAbilities();
     },takeDamageActions);
   });
@@ -1030,7 +1052,7 @@ function autoRuleAttack(p,zone,uid,type){
 function autoRuleBotAttackPlan(p,slot,powerBonus=0){
   const attacker=players[p][slot].at(-1);
   if(!autoRuleAttackAllowed(p,slot,attacker))return null;
-  const target=players[1-p][autoRuleOpposite(slot)].at(-1);
+  const target=players[1-p][frierenExpansionStandout(p,slot)].at(-1);
   const stats=botStats(p,attacker);
   const lawine=frierenIs(attacker,"S136-033")&&frierenHasPartner(p,attacker);
   const kanne=frierenIs(attacker,"S136-034")&&frierenHasPartner(p,attacker);
@@ -1040,7 +1062,7 @@ function autoRuleBotAttackPlan(p,slot,powerBonus=0){
 
   const defence=botStats(1-p,target).power;
   const wins=stats.power!=null&&defence!=null&&power>defence;
-  if(wins||!autoRuleAttackTypes(attacker,target).includes("side")){
+  if(wins||!autoRuleAttackTypes(attacker,target,frierenExpansionGreatPerformance(p)).includes("side")){
     return {slot,attacker,target,type:"front",wins:Number(wins),survives:Number(wins),damage:Math.max(0,soul)};
   }
   return {slot,attacker,target,type:"side",wins:0,survives:1,
@@ -1499,6 +1521,7 @@ function autoRuleBotMain(p,done){
       if(oshiAuditionCard(card))return stellaStage(p).every(oshiAlly)&&board.hand.length<6;
       if(personaIs(card,"092"))return personaBotPlaysFlame(p);
       if(frierenIs(card,"S136-048"))return true;
+      if(botDefinition(card)?.frierenEvent)return frierenExpansionBotEvent(p,card);
       if(frierenIs(card,"S128-021"))return board.waiting.some(entry=>frierenIs(entry,"S128-017"))||!board.hand.some(entry=>entry.cx);
       return stellaIs(card,"030")?(hasRear||frontCount>1):players[1-p].stock.length>=2;
     });
@@ -1531,7 +1554,7 @@ function autoRuleBotEncore(p,candidates){
   const hasFront=botSlots.slice(0,3).some(slot=>board[slot].some(card=>
     card.faceUp&&card.orientation!==180&&!botDefinition(card)?.cannotAttack));
   if(hasFront||autoRuleBotCanDevelop(p)||board.stock.length-3<personaWonderStockReserve(p))return null;
-  const target=choice(front.filter(({card})=>!oshiEncoreHand(p,card).some(cost=>!autoRuleBotKeepsCombo(p,cost))));
+  const target=choice(front.filter(({card})=>!autoRuleHandEncoreCards(p,card).some(cost=>!autoRuleBotKeepsCombo(p,cost))));
   return target?{target,reason:"次のターンの攻撃役を残す"}:null;
 }
 
@@ -1641,7 +1664,7 @@ function autoRuleBotStep(){
         const standby=botTriggerIcons(p,card).includes("スタンバイ")&&
           botSlots.some(slot=>!board[slot].length)&&board.waiting.some(entry=>
             botDefinition(entry)?.type==="character"&&oshiLevel(entry)<=board.level.length+1);
-        return combo+Number(standby)+Number(autoRuleBotHasResourceCombo(p,card))*5+
+        return combo+Number(standby)+Number(autoRuleBotHasResourceCombo(p,card))*5+frierenExpansionClimaxScore(p,card)+
           (personaIs(card,"094")&&combo>0?20:0);
       };
       choices.sort((a,b)=>score(b.card)-score(a.card));
@@ -1682,7 +1705,7 @@ function autoRuleBotStep(){
       if(!candidate){encoreAction("done");break}
       runRuleOperation(done=>{
         const {zone,card,index}=candidate;
-        const handCost=personaEncoreLocked(card)?null:oshiEncoreHand(p,card).find(cost=>!autoRuleBotKeepsCombo(p,cost));
+        const handCost=personaEncoreLocked(card)?null:autoRuleHandEncoreCards(p,card).find(cost=>!autoRuleBotKeepsCombo(p,cost));
         if(stockEncore){
           const paid=board.stock.slice(-3);
           autoRulePay(p,3);
