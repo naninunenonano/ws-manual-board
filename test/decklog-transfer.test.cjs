@@ -582,7 +582,7 @@ test("auto attack rests a selected character, shows exactly one trigger, and sto
   page.click("autoAttack");
   assert.equal(state(page).front0[0].orientation,90);
   assert.equal(page.get("dialogTitle").textContent,"トリガーチェック・解決領域");
-  assert.equal(panel(page)[1].children[0].children.at(-1).textContent,"1．"+trigger.id);
+  assert.ok(panel(page)[1].children[0].children.some(el=>el.textContent==="1．"+trigger.id));
   assert.deepEqual(state(page).deck,before.deck.slice(0,-1));
   assert.deepEqual(state(page).stock,before.stock);
   action(page,"ストックに置く");
@@ -1656,11 +1656,11 @@ test("赤青同士のBotが控え室誘発のコストと対象を自動で選�
 test("赤青デッキの初手とカード詳細に、画像なしで名前・性能・効果を表示する",()=>{
   const page=launchRules("red-blue-deck");
   const flatten=node=>[node.textContent,...node.children.flatMap(flatten)].join(" ");
-  const rows=page.get("mulliganCards").children;
+  const rows=page.get("mulliganCards").children.map(row=>row.children[0]);
   assert.equal(rows.length,5);
   for(const row of rows)assert.match(flatten(row),/仮.+トリガー.+残す/);
   rows[0].onclick();
-  assert.match(flatten(page.get("mulliganCards").children[0]),/交換$/);
+  assert.match(flatten(page.get("mulliganCards").children[0].children[0]),/交換$/);
   page.click("confirmMulligan");
   page.run('showCardDetail({id:"BOT/W000-119"})');
   assert.match(page.get("dialogTitle").textContent,/早出し・助太刀封じ/);
@@ -3786,18 +3786,19 @@ test("実カードのマリガンは能力情報があっても選択前後で5�
     renderMulligan();
   `);
   const root=page.get("mulliganCards");
-  const images=()=>root.children.map(button=>button.children[0].src);
+  const choice=i=>root.children[i].children[0];
+  const images=()=>root.children.map((_,i)=>choice(i).children[0].src);
   const initial=images();
   assert.equal(initial.length,5);
   assert.ok(initial.every(url=>url.includes("c-labo-online.jp")));
   assert.match(initial[2],/wsosks107_011\.jpg$/);
-  root.children[4].onclick();
+  choice(4).onclick();
   assert.deepEqual(images(),initial);
-  assert.equal(root.children[4].children[1].textContent,"交換");
+  assert.equal(choice(4).children[1].textContent,"交換");
   assert.match(page.get("mulliganProgress").textContent,/交換 1枚$/);
-  root.children[4].onclick();
+  choice(4).onclick();
   assert.deepEqual(images(),initial);
-  assert.equal(root.children[4].children[1].textContent,"残す");
+  assert.equal(choice(4).children[1].textContent,"残す");
 });
 
 test("Bot戦でストックがなくてもアンコールを見送って次に進める",async()=>{
@@ -5345,4 +5346,56 @@ test("お仕事デート アクアはマーカーなしでも4ストックで起
   `);
   ruleButton(page,"選ばない");
   assert.equal(page.run('own.stock.length+":"+aqua.orientation+":"+own.hand[0]?.uid'),"0:90:profiling");
+});
+
+test("マリガンの拡大と盤面確認を閉じても交換の選択が残る",()=>{
+  const page=launchRules("red-blue-deck");
+  const entry=page.get("mulliganCards").children[0];
+  entry.children[0].onclick();
+  page.get("mulliganCards").children[0].children[1].onclick();
+  assert.equal(page.get("inspectionDialog").open,true);
+  assert.match(page.get("inspectionTitle").textContent,/^仮/);
+  page.click("inspectionBack");
+  page.click("mulliganInspect");
+  assert.equal(page.get("inspectionTitle").textContent,"盤面・公開カード");
+  page.click("inspectionBack");
+  assert.equal(page.get("inspectionDialog").open,false);
+  assert.equal(page.run("mulliganSelection.has(0)"),true);
+  assert.match(page.get("mulliganProgress").textContent,/交換 1枚/);
+});
+
+test("集中の候補拡大と公開領域の閲覧を挟んでも選択と解決画面が残る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const collectible=card("005","take");
+    own.waiting.push(collectible);
+    own.memory.push(card("008","hidden"),card("019","visible"));
+    own.memory[0].faceUp=false;
+    opponent.hand.push(card("077","private"));
+    resolveBrainstormSalvage(0,1,[card("001","revealed")],()=>{});
+  `);
+  const dialog=page.get("dialog"),body=page.get("dialogBody");
+  const candidate=body.children.find(node=>node.className?.includes("effect-card-choice"));
+  candidate.onclick();
+  page.click("resolutionInspectCards");
+  assert.equal(page.get("inspectionTitle").textContent,"候補カード");
+  page.get("inspectionBody").children[0].children[0].children.at(-1).onclick();
+  assert.equal(page.get("inspectionDialog").open,true);
+  page.click("inspectionBack");
+  page.click("inspectionBack");
+  assert.equal(dialog.open,true);
+  assert.ok(body.children.includes(candidate));
+  page.click("resolutionInspectBoard");
+  const ownBoard=page.get("inspectionBody").children[1];
+  const publicZones=ownBoard.children.at(-1);
+  publicZones.children.find(button=>button.textContent==="思い出 2枚").onclick();
+  const [list,hidden]=page.get("inspectionBody").children;
+  assert.equal(list.children.length,1);
+  assert.match(list.children[0].children[1].textContent,/ナツカ/);
+  assert.equal(hidden.textContent,"裏向き 1枚");
+  page.click("inspectionBack");
+  page.click("inspectionBack");
+  assert.equal(dialog.open,true);
+  ruleButton(page,"回収を確定");
+  assert.equal(page.run("own.hand[0]?.uid"),"take");
 });

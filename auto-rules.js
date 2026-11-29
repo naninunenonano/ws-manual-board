@@ -1882,7 +1882,7 @@ function resolveBrainstormSalvage(p,max,revealed,done,traits,extraRecovery){
   details.open=true;
   summary.textContent="公開カード "+revealed.length+"枚（CX "+max+"枚）";
   details.append(summary);
-  appendResolutionCards(details,revealed,effectChoiceImageUrl);
+  appendResolutionCards(details,revealed,effectChoiceImageUrl,{zoom:true});
   body.append(details);
   for(const card of candidates){
     const button=effectCardButton(body,card,botCardInfo(card)?.name??card.id,()=>{

@@ -18,7 +18,7 @@ test("card numbers normalize and use the existing image URL convention",()=>{
 
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
-    if(catalogOnly||cardNumber==="OSK/S133-P01")continue;
+    if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
     if(/^(SFN|OSK)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
       const url=effectChoiceImageUrl(cardNumber);
       assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://cdn.suruga-ya.jp/"),cardNumber);
@@ -93,28 +93,24 @@ test("image load failures first try the official printing",()=>{
   assert.equal(missing,1);
 });
 
-test("Persona zoom uses sharper scans of the same printing, with the board image as a fallback",()=>{
-  const filenames={
-    "PRS/S138-059":"000000012224_sBS5vLC.jpg",
-    "PRS/S138-060":"000000012225_Xy8UgJ9.jpg",
-    "PRS/S138-061":"000000012226_DchzoKn.jpg",
-    "PRS/S138-127S":"000000012144_6bqeUfX.jpg"
-  };
-  for(const [id,filename] of Object.entries(filenames)){
-    const img={};
-    let missing=0;
-    assert.equal(setCardImage(img,id,()=>missing++,zoomCardImageUrl),true);
-    assert.equal(new URL(img.src).pathname.split("/").at(-1),filename);
-    img.onerror();
-    assert.equal(img.src,cardLaboImageUrl(id));
-    img.onerror();
-    assert.equal(img.src,officialImageUrl(id));
-    img.onerror();
-    assert.equal(missing,1);
+test("Persona uses official images in the board, choices and zoom, with same-print fallbacks",()=>{
+  for(const id of ["PRS/S138-059","PRS/S138-061SSP","PRS/S138-127S","P5/S45-001SP"]){
+    assert.equal(cardImageUrl(id),officialImageUrl(id));
+    assert.equal(effectChoiceImageUrl(id),officialImageUrl(id));
+    assert.equal(zoomCardImageUrl(id),officialImageUrl(id));
   }
-  for(const id of ["PRS/S138-061SSP","PRS/S138-094","SFN/S128-003"]){
-    assert.equal(zoomCardImageUrl(id),cardImageUrl(id));
-  }
+  const digital={};
+  assert.equal(setCardImage(digital,"PRS/S138-061",()=>{},zoomCardImageUrl),true);
+  assert.equal(digital.src,officialImageUrl("PRS/S138-061"));
+  digital.onerror();
+  assert.match(digital.src,/tcg-dayya\.com.*prs_s138_061\.png$/);
+  digital.onerror();
+  assert.equal(digital.src,cardLaboImageUrl("PRS/S138-061"));
+
+  const promo={};
+  setCardImage(promo,"PRS/S138-061PS",()=>{});
+  promo.onerror();
+  assert.equal(promo.src,cardLaboImageUrl("PRS/S138-061PS"));
 });
 
 test("Stella Sora and Frieren regular releases are present with playable stats",()=>{
