@@ -3229,6 +3229,29 @@ test("Botはレベル1でフィレンに合う色を選び、対応CXで次の�
   assert.equal(page.get("botRecovery").hidden,false);
 });
 
+test("フィレン連動で回収できるときは、手札に展開札がなくても集中を温存する",async()=>{
+  for(const recoverable of [true,false]){
+    const page=await launchStellaAbility();
+    page.run(`
+      scheduleBotTurn=()=>{};
+      match.bot.scenario=stellaCustomScenario;
+      Object.assign(match.turn,{player:1,number:4,phase:"main"});
+      opponent.level.push(card("008","green"));
+      opponent.front0.push(card("002","firen"));
+      opponent.hand.push(card("031","song",true));
+      opponent.back0.push(card("008","brainstorm"));
+      opponent.stock.push(card("001","stock"));
+      if(${recoverable})opponent.waiting.push(card("025","recoverable"));
+      for(let i=0;i<6;i++)opponent.deck.push(card("001","deck"+i));
+      own.deck.push(card("001","rival"));
+      autoRuleBotStep();
+    `);
+    if(!recoverable)ruleButton(page,"確認して進む");
+    assert.equal(page.run("opponent.stock.length"),Number(recoverable));
+    assert.equal(page.run("match.turn.phase"),"climax");
+  }
+});
+
 
 test("Botは出せるキャラがなければ、集中で外した後にもう一度集中できる",async()=>{
   const page=await launchStellaAbility();
@@ -4873,5 +4896,218 @@ test("主人公＆アルセーヌの総攻撃は相手前列にリバースし�
     assert.equal(page.run("opponent.hand[0].uid"),"cost-hand");
     assert.equal(page.run("own.clock.length"),0);
     assert.equal(page.run("ruleBusy"),false);
+  }
+});
+
+test("ワンダー軸BotはマリガンでLv1主人公2枚と対応CXを残し、回収でも不足する2枚目を優先する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    const personaDeck={cards:[{id:"PRS/S138-073",num:4},{id:"PRS/S138-096",num:4}]};
+    match.decks[1]=personaDeck;
+    opponent.hand.push(prs("073","first"),prs("073S","second"),prs("096","cx",true),prs("064","attacker"),prs("060","queen"));
+  `);
+  assert.equal(page.run("autoRuleBotMulligan(1).join()"),"4");
+  page.run(`
+    match.bot.scenario=stellaCustomScenario;
+    opponent.waiting.push(opponent.hand.splice(1,1)[0],prs("064","other"));
+  `);
+  assert.equal(page.run("autoRuleBotOrderOpening(1,opponent.waiting.slice().reverse())[0].uid"),"second");
+});
+
+test("ワンダー軸Botは連動を準備できるクロック6枚なら、攻撃枠が足りていてもレベルを上げる",async()=>{
+  for(const [level,stock,rivalLevel,advances] of [[0,0,0,true],[2,5,3,true],[2,4,3,false],[2,5,1,false]]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+      scheduleBotTurn=()=>{};
+      match.bot.scenario=stellaCustomScenario;
+      Object.assign(match.turn,{player:1,number:6,phase:"clock"});
+      for(let i=0;i<${level};i++)opponent.level.push(prs("063","level"+i));
+      for(let i=0;i<${rivalLevel};i++)own.level.push(prs("063","rivalLevel"+i));
+      for(let i=0;i<${stock};i++)opponent.stock.push(prs("063","stock"+i));
+      for(let i=0;i<6;i++)opponent.clock.push(prs("064","clock"+i));
+      for(const slot of personaFront)opponent[slot].push(prs("064",slot));
+      const source=${level}===0?"073":"061",climax=${level}===0?"096":"094";
+      opponent.hand.push(prs(source,"first"),prs(source,"second"),prs(climax,"combo",true),prs("060","spare"));
+      opponent.deck.push(prs("064","reserve"),prs("064","draw1"),prs("064","draw2"));
+      autoRuleBotStep();
+    `);
+    assert.equal(page.run("opponent.level.length"),level+Number(advances));
+    assert.equal(page.run("opponent.hand.slice(0,3).map(card=>card.uid).join()"),"first,second,combo");
+    assert.equal(page.run('opponent.hand.some(card=>card.uid==="spare")'),!advances);
+    assert.equal(page.run("match.turn.phase"),"main");
+  }
+});
+
+test("ワンダー軸BotはLv2で反逆の炎1枚とワンダー2面用の4ストックを残す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    match.turn.player=1;match.turn.number=4;match.turn.phase="main";
+    opponent.level.push(prs("063","level1"),prs("063","level2"));
+    opponent.front0.push(prs("073","pro1"));opponent.front1.push(prs("073","pro2"));
+    opponent.back0.push(prs("062","navi"));opponent.back1.push(prs("064","cattle"));
+    opponent.hand.push(prs("060","queen"),prs("061","wonder1"),prs("061","wonder2"),prs("092","flame"),prs("094","go",true));
+    for(let i=0;i<4;i++)opponent.stock.push(prs("063","spare"+i));
+    own.front2.push(card("036","blocker"));
+    own.deck.push(card("001","own-reserve"));
+    opponent.deck.push(prs("063","enemy-reserve"),prs("063","draw"));
+    runRuleOperation(done=>autoRuleBotMain(1,done));
+  `);
+  assert.equal(page.run("opponent.stock.length"),4);
+  assert.ok(page.run('opponent.hand.some(card=>card.uid==="flame")'));
+  assert.ok(page.run('opponent.hand.some(card=>card.uid==="queen")'));
+  assert.ok(page.run('opponent.hand.some(card=>card.uid==="go")'));
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("ワンダー軸Botは連動や展開札があれば集中を温存し、次の手がなければ3面埋まっていても集中する",async()=>{
+  const cases=[
+    {secondPro:"073",hand:"096",event:true,hit:0,uses:0},
+    {secondPro:"064",hand:"096",event:true,hit:2,uses:2},
+    {secondPro:"064",hand:"075",event:false,hit:1,uses:1,recovery:"064"},
+    {secondPro:"064",hand:"084",event:false,hit:1,uses:0},
+    {secondPro:"073",hand:"096",event:false,hit:1,uses:1},
+  ];
+  for(const config of cases){
+    const page=await launchStellaAbility();
+    page.run(`
+      const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+      const scenario=${JSON.stringify(config)};
+      scheduleBotTurn=()=>{};
+      match.bot.scenario=stellaCustomScenario;
+      Object.assign(match.turn,{player:1,number:4,phase:"main"});
+      opponent.level.push(prs("063","level"));
+      opponent.front0.push(prs("073","first"));
+      opponent.front1.push(prs(scenario.secondPro,"second"));
+      opponent.front2.push(prs("063","third"));
+      opponent.back0.push(prs("062","navi1"));opponent.back1.push(prs("062","navi2"));
+      opponent.hand.push(prs(scenario.hand,"held",scenario.hand==="096"));
+      opponent.waiting.push(prs("061","late"),prs(scenario.recovery??"073","recovery"));
+      if(scenario.event)opponent.waiting.push(prs("092","flame"));
+      opponent.stock.push(prs("063","stock1"),prs("063","stock2"));
+      opponent.deck.push(prs("064","reserve"));
+      for(let i=8;i>=1;i--)opponent.deck.push(i===scenario.hit*4?prs("094","hit",true):prs("064","deck"+i));
+      own.deck.push(card("001","rivalReserve"));
+      autoRuleBotStep();
+    `);
+    for(let i=0;i<config.uses;i++)ruleButton(page,"確認して進む");
+    assert.equal(page.run("match.turn.phase"),"climax");
+    assert.equal(page.run("opponent.stock.length"),2-config.uses);
+    assert.equal(page.run('opponent.hand.some(card=>card.uid==="recovery")'),config.uses>0);
+    assert.equal(page.run('match.bot.battleLog.filter(entry=>entry.text.startsWith("集中を使用")).length'),config.uses);
+  }
+});
+
+test("ワンダー軸Botは2面を展開し、手札2枚を残してイベントでダイレクト枠を作る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    match.turn.player=1;match.turn.number=6;match.turn.phase="main";
+    for(let i=0;i<3;i++)opponent.level.push(prs("063","level"+i));
+    opponent.hand.push(prs("061","wonder1"),prs("061","wonder2"),prs("092","flame"),
+      prs("094","go",true),prs("063","extra1"),prs("064","extra2"));
+    for(let i=0;i<5;i++)opponent.stock.push(prs("063","spare"+i));
+    own.front0.push(card("036","blocking0"));own.front1.push(card("002","blocking1"));own.front2.push(card("028","blocking2"));
+    own.hand.push(card("001","hidden"));
+    own.deck.push(card("001","own-reserve"));
+    opponent.deck.push(prs("063","enemy-reserve"),prs("063","draw"));
+    runRuleOperation(done=>autoRuleBotMain(1,()=>{autoRuleArrangeBotFront(1);done()}));
+  `);
+  ruleButton(page,"1．黎明の刻 レイス");
+  ruleButton(page,"使わない");
+  assert.equal(page.run('personaCopies(personaFrontCards(1),"061")'),2);
+  assert.equal(page.run("opponent.hand.map(card=>card.uid).join()"),"go,extra1,extra2");
+  assert.equal(page.run("personaMemory(0).length"),1);
+  assert.equal(page.run('personaFront.some(slot=>personaIs(opponent[slot].at(-1),"061")&&!own[autoRuleOpposite(slot)].length)'),true);
+  assert.equal(page.run("opponent.stock.length"),1);
+  assert.equal(page.run("ruleBusy"),false);
+  page.run('match.bot.scenario=stellaCustomScenario;match.turn.phase="climax";autoRuleBotStep()');
+  assert.equal(page.run("opponent.cx[0].uid"),"go");
+  assert.equal(page.run('personaFrontCards(1).filter(card=>card.gainedAbilities?.includes("persona-wonder-direct")).length'),2);
+  assert.equal(page.run("opponent.hand.length"),2);
+});
+
+test("ワンダー軸Botは控え室からのCX交換に余ったCXを使い、温存中のGO BEYONDは捨てない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    match.turn.player=1;match.turn.number=2;match.turn.phase="main";match.bot.scenario=stellaCustomScenario;
+    opponent.front0.push(prs("072","morgana"));
+    opponent.hand.push(prs("094","finisher",true),prs("094","spare",true));
+    opponent.waiting.push(prs("096","early",true));
+    opponent.stock.push(prs("064","cost"));
+    opponent.deck.push(prs("064","reserve"));
+    runRuleOperation(done=>botDispatch(opponent.front0[0],"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run("opponent.hand.map(card=>card.uid).join()"),"finisher,early");
+  assert.equal(page.run("opponent.stock.length"),0);
+});
+
+test("ワンダー軸Botは終盤のCXを貼らず、モルガナでGO BEYONDへ交換する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prs=(n,u,cx=false)=>({...card(n,u,cx),id:"PRS/S138-"+n});
+    Object.assign(match.turn,{player:1,number:6,phase:"climax"});
+    match.bot.scenario=stellaCustomScenario;
+    scheduleBotTurn=()=>{};
+    opponent.level.push(prs("063","level1"),prs("063","level2"));
+    for(const slot of personaFront)opponent[slot].push(prs("064",slot));
+    opponent.hand.push(prs("072","morgana"),prs("096","exchange",true));
+    opponent.waiting.push(prs("094","go",true));
+    opponent.stock.push(prs("064","pay"));
+    opponent.deck.push(prs("064","reserve"));
+    own.deck.push(card("001","rivalReserve"));
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("opponent.cx.length"),0);
+  assert.ok(page.run('opponent.hand.some(card=>card.uid==="exchange")'));
+  page.run('match.turn.phase="main";autoRuleBotStep()');
+  assert.equal(page.run("opponent.back0[0].uid"),"morgana");
+  assert.equal(page.run("opponent.hand.map(card=>card.uid).join()"),"go");
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("Botは展開札がないときや、リフ前に払うストックのCXで山を強くできるときに3ストックアンコールする",async()=>{
+  const cases=[
+    {mode:"hand",expected:true},
+    {mode:"playable",expected:false},
+    {mode:"locked",expected:false},
+    {mode:"refresh",expected:true},
+    {mode:"opposingTurn",expected:true},
+    {mode:"tooFar",expected:false},
+    {mode:"buried",expected:false},
+    {mode:"dilutes",expected:false},
+  ];
+  for(const {mode,expected} of cases){
+    const page=await launchStellaAbility();
+    page.run(`
+      const mode=${JSON.stringify(mode)}, near=["refresh","opposingTurn","tooFar","buried","dilutes"].includes(mode);
+      scheduleBotTurn=()=>{};
+      match.bot.scenario=stellaCustomScenario;
+      Object.assign(match.turn,{player:1,number:4,phase:"attack"});
+      opponent.front0.push({...card("002","target"),orientation:180,...(mode==="locked"?{personaNoEncoreTurn:4}:{})});
+      opponent.hand.push(mode==="playable"?card("001","attacker"):card("031","hand-cx",true));
+      for(let i=0;i<(mode==="tooFar"||!near?6:2);i++)opponent.deck.push(card("001","deck"+i));
+      own.deck.push(card("001","rivalDeck"));
+      if(near){
+        opponent.front1.push({...card("001","survivor"),orientation:90});
+        for(const slot of botSlots.slice(0,3))recordBotBattleAction(labels[slot]+"からフロントアタック",1);
+        for(let i=0;i<2;i++)recordBotBattleAction("トリガーチェック",1,[card("031","cx-trigger"+i,true)]);
+        for(let i=0;i<4;i++)opponent.waiting.push(card(mode==="dilutes"?"031":"001","waiting"+i,mode==="dilutes"));
+      }
+      if(mode==="buried")opponent.stock.push(card("031","buriedCx",true));
+      opponent.stock.push(card(near&&mode!=="buried"?"031":"001","pay1",near&&mode!=="buried"),
+        card("001","pay2"),card("001","pay3"));
+      if(mode==="opposingTurn")Object.assign(match.turn,{player:0,number:5});
+      encoreAction("enter");
+      autoRuleBotStep();
+    `);
+    assert.equal(page.run('opponent.front0[0]?.uid==="target"'),expected,mode);
+    assert.equal(page.run("opponent.stock.length"),expected?0:mode==="buried"?4:3,mode);
+    if(expected)assert.equal(page.run("opponent.front0[0].orientation"),90,mode);
+    if(mode==="refresh")assert.ok(page.run('opponent.waiting.some(card=>card.uid==="pay1"&&card.cx)'));
   }
 });

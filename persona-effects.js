@@ -12,6 +12,111 @@ const personaFront=["front0","front1","front2"];
 const personaHasDouble=(p,source,number)=>personaFront.some(slot=>
   players[p][slot].some(card=>card.faceUp&&card.uid!==source.uid&&personaIs(card,number)));
 
+const personaCopies=(cards,number)=>cards.filter(card=>personaIs(card,number)).length;
+const personaFrontCards=p=>personaFront.map(slot=>players[p][slot].at(-1)).filter(Boolean);
+
+function personaNeedsGoBeyond(p){
+  const board=players[p];
+  return board.level.length>=2&&!personaCopies(board.hand,"094")&&personaCopies(board.waiting,"094")>0;
+}
+
+function personaBotKeep(p,card){
+  const board=players[p],level=board.level.length,hand=board.hand;
+  const first=(number,count=1)=>count>0&&hand.filter(entry=>personaIs(entry,number)).slice(0,count).includes(card);
+  if(level<=1&&first("073",2-personaCopies(personaFrontCards(p),"073")))return true;
+  if(level<=1&&first("096"))return true;
+  if(first("092")||first("094"))return true;
+  if(personaNeedsGoBeyond(p)&&
+    (card===hand.find(entry=>entry.cx)&&personaCopies(hand,"072")||first("072")&&hand.some(entry=>entry.cx)))return true;
+  const missing=Math.max(0,2-personaCopies(personaFrontCards(p),"061"));
+  return (level>=1||personaCopies(hand,"094"))&&missing>0&&first("061",missing);
+}
+
+function personaRecoveryPriority(p,card){
+  const board=players[p],front=personaFrontCards(p),hand=board.hand;
+  const missing=(number,count)=>personaCopies([...front,...hand],number)<count;
+  if(board.level.length<=1&&personaIs(card,"073")&&missing("073",2))return 40;
+  if(personaIs(card,"072")&&missing("072",1)&&board.hand.some(entry=>entry.cx)&&personaNeedsGoBeyond(p))return 45;
+  if(board.level.length>=1&&personaIs(card,"061")&&missing("061",2))return 35;
+  if(personaIs(card,"094")&&!personaCopies(hand,"094")&&board.level.length>=2)return 35;
+  if(personaIs(card,"092")&&!personaCopies(hand,"092"))return 25;
+  if(personaIs(card,"096")&&!personaCopies(hand,"096")&&board.level.length<=1)return 25;
+  return 0;
+}
+
+function personaBotLevelClock(p){
+  const board=players[p],rival=players[1-p],hand=board.hand,level=board.level.length;
+  if(board.clock.length!==6||board.deck.length<2)return -1;
+  const front=personaFrontCards(p).filter(autoRuleReadyAttacker);
+  const early=level===0&&hand.some(card=>personaIs(card,"073"));
+  const missing=Math.max(0,2-personaCopies(front,"061"));
+  const rivalNearEnd=rival.level.length>=3||rival.level.length===2&&rival.clock.length>=5;
+  const finish=level===2&&rivalNearEnd&&personaCopies(hand,"061")>=missing&&
+    personaCopies(hand,"094")>0&&board.stock.length>=missing*2+1;
+  if(!early&&!finish)return -1;
+  const spare=hand.filter(card=>!personaBotKeep(p,card));
+  const isRed=card=>botDefinition(card)?.color==="赤";
+  const hasRed=[...board.level,...board.clock].some(isRed);
+  const choices=spare.filter(card=>hasRed||isRed(card));
+  return hand.indexOf(choices.find(card=>!card.cx&&botDefinition(card)?.stats.level>level)??choices[0]);
+}
+
+function personaDiscardOrder(p,cards){
+  return [...cards].sort((a,b)=>Number(personaBotKeep(p,a))-Number(personaBotKeep(p,b)));
+}
+
+function personaWonderStockReserve(p){
+  const board=players[p],front=personaCopies(personaFrontCards(p),"061");
+  const hand=personaCopies(board.hand,"061");
+  if(board.level.length<2||!front&&!hand)return 0;
+  if(front+hand<2)return personaCopies(board.hand,"092")&&personaCopies(board.hand,"094")?hand*2:0;
+  if(front>=2&&board.level.length>=3&&personaCopies(board.hand,"094"))return 1;
+  return 2*Math.max(0,2-front);
+}
+
+function personaBotHasResourceCombo(p,hand=players[p].hand){
+  const board=players[p],front=personaFrontCards(p);
+  const canPlayCx=number=>hand.some(card=>personaIs(card,number)&&
+    !autoRuleLegalPlay(p,card,"climax","climax",{planning:true}));
+  if(personaCopies(front.filter(autoRuleReadyAttacker),"073")>=2&&canPlayCx("096")){
+    const total=match.decks[p].cards.reduce((sum,card)=>sum+(personaIs(card,"092")?card.num:0),0);
+    const outside=zones.filter(zone=>zone!=="deck").flatMap(zone=>board[zone]);
+    if(personaCopies(board.waiting,"092")||board.deck.length&&total>personaCopies(outside,"092"))return true;
+  }
+  return board.level.length>=2&&canPlayCx("094")&&personaCopies([...front,...hand],"061")>=2&&
+    board.stock.length>=personaWonderStockReserve(p);
+}
+
+function personaBotHasFollowUp(p,hand=players[p].hand){
+  return personaBotHasResourceCombo(p,hand)||autoRuleBotCanDevelop(p,hand);
+}
+
+function personaBotMayDeploy(p,card){
+  const board=players[p],level=board.level.length;
+  if(level===2&&personaIs(card,"060")){
+    const reserve=personaWonderStockReserve(p);
+    if(reserve>0&&board.stock.length-2<reserve)return false;
+  }
+  if(level<3||!personaCopies(board.hand,"094"))return true;
+  const front=personaCopies(personaFrontCards(p),"061"),missing=Math.max(0,2-front);
+  if(personaCopies(board.hand,"061")<missing||board.stock.length<missing*2)return true;
+  if(personaIs(card,"061")&&missing>0)return true;
+  const needFlame=personaCopies(board.hand,"092")>0&&
+    (!personaMemory(1-p).length||personaFront.every(slot=>players[1-p][slot].length));
+  return board.hand.length>missing+1+Number(needFlame)+2;
+}
+
+function personaBotPlaysFlame(p){
+  const board=players[p],rival=players[1-p],hand=board.hand;
+  const readyWonder=personaFrontCards(p).filter(autoRuleReadyAttacker);
+  const canChase=board.level.length>=3&&personaCopies(readyWonder,"061")>=2&&
+    personaCopies(hand,"094")>0&&hand.length>=4;
+  const open=personaFront.some(slot=>!rival[slot].length);
+  const hidden=personaMemory(1-p).length;
+  if(canChase&&(hidden||rival.hand.length)&&(hidden===0||!open&&personaFrontCards(1-p).some(stellaCanTarget)))return true;
+  return personaCopies(hand,"092")>=2&&hand.length<=5&&board.deck.length>0;
+}
+
 function personaPower(p,card){
   const board=players[p];
   const arsene=personaArsene(card);
@@ -33,7 +138,8 @@ function personaStockCost(p,title,apply,done){
 }
 
 function personaJoker(p,source,done){
-  if(p===1&&(players[p].clock.length>=5||players[p].hand.length>=6)){done();return}
+  if(p===1&&(players[p].clock.length>=5||players[p].hand.length>=6||
+      players[p].stock.length<=personaWonderStockReserve(p))){done();return}
   personaStockCost(p,"1ストックと山札上1枚をクロックへ置いてLv1以下を探す？",()=>{
     botRevealTop(p,card=>{
       card.faceUp=true;
@@ -179,9 +285,8 @@ function personaWonderCombo(p,source,done){
   }
   done();
 }
-function personaWonderBurn(p,source,done,{attackType}){
+function personaWonderBurn(p,source,done){
   if(!source.gainedAbilities?.includes("persona-wonder-burn")){done();return}
-  if(p===1&&attackType==="direct"&&personaMemory(1-p).length&&players[p].hand.length>=2){done();return}
   personaStockCost(p,"1ストックで相手に2ダメージ？",()=>botAbilityDamage(1-p,2,done,source),done);
 }
 function personaWonderDirect(p,source,done){
@@ -199,8 +304,11 @@ function personaWonderDirect(p,source,done){
 function personaNaviDirect(p,source,done){
   if(!personaMemory(1-p).length){done();return}
   const board=players[p];
-  if(p===1&&personaFront.some(slot=>board[slot].some(card=>card.orientation===0&&
-      card.gainedAbilities?.includes("persona-wonder-direct")))&&board.hand.length>=2){done();return}
+  const activeWonder=personaFront.some(slot=>!players[1-p][autoRuleOpposite(slot)].length&&
+    board[slot].some(card=>card.orientation===0&&card.gainedAbilities?.includes("persona-wonder-direct")));
+  const preparing=board.level.length>=2&&personaCopies(board.hand,"094")&&
+    personaCopies([...board.hand,...personaFrontCards(p)],"061")>0&&!personaCopies(board.hand,"092");
+  if(p===1&&personaMemory(1-p).length===1&&(preparing||activeWonder&&board.hand.length>=2)){done();return}
   const candidates=board.waiting.filter(personaAlly);
   if(p===1&&!candidates.length){done();return}
   stellaConfirm(p,"相手の裏向きの思い出1枚を控え室に置いてキャラをストックに置く？",use=>{
@@ -215,7 +323,10 @@ function personaNaviDirect(p,source,done){
 function personaNaviHits(p,left,done){
   if(!left){done();return}
   const board=players[p];
-  stellaChoose(p,"集中・控え室から手札に戻すキャラ",autoRuleBotOrderOpening(p,board.waiting.filter(personaAlly)),card=>{
+  const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(personaAlly));
+  const nextPlay=p===1&&!personaBotHasFollowUp(p)?
+    candidates.find(card=>personaBotHasFollowUp(p,[...board.hand,card])):null;
+  stellaChoose(p,"集中・控え室から手札に戻すキャラ",nextPlay?[nextPlay]:candidates,card=>{
     if(card)stellaMove(board,"waiting",card,"hand");
     const stage=stellaStage(p);
     if(p===1)stage.sort((a,b)=>Number(b.orientation===0&&personaFront.includes(stellaStageSlot(board,b)))-
@@ -246,7 +357,13 @@ function personaEvent(p,done){
       if(board.level.length<2){done();return}
       personaBounce(p,"手札へ戻す相手キャラ",()=>true,done,{optional:false,prefer:card=>Number(front(card))*10+personaLevel(card)});
     }
-    if(p===1){(canBounce&&stellaStage(target).some(card=>front(card)&&stellaCanTarget(card))?bounce:mill)();return}
+    if(p===1){
+      const open=personaFront.some(slot=>!rival[slot].length);
+      const blockedWonder=personaFront.some(slot=>personaIs(board[slot].at(-1),"061")&&
+        rival[autoRuleOpposite(slot)].some(stellaCanTarget));
+      (canBounce&&(!open||blockedWonder)&&stellaStage(target).some(card=>front(card)&&stellaCanTarget(card))?bounce:mill)();
+      return;
+    }
     const body=showResolution("闇夜を翔ける反逆の炎・効果を選ぶ",[]);
     deckButton(body,"山札を3枚削って控え室から回収",()=>{closeResolution();mill()});
     deckButton(body,"相手キャラを手札に戻す（Lv2以上）",()=>{closeResolution();bounce()});
@@ -333,6 +450,10 @@ function personaArseneClockIndex(p){
   return copies.length>=2?board.hand.indexOf(copies[0]):-1;
 }
 
+function personaPayExchange(p,title,apply,done){
+  stellaPayCombo(p,title,0,card=>p===0||!personaBotKeep(p,card),apply,done);
+}
+
 const personaActions={
   "persona-arsene-encore":personaArseneEncore,
   "persona-joker":personaJoker,"persona-queen":personaQueen,
@@ -341,15 +462,21 @@ const personaActions={
   "persona-wonder-direct":personaWonderDirect,"persona-navi-direct":personaNaviDirect,
   "persona-violet-double":(p,source,done,context)=>{context.setTriggerChecks?.(2);done()},
   "persona-violet-move":personaVioletMove,
-  "persona-cattle":(p,source,done)=>stellaPayCombo(p,"手札1枚を捨てて山札を4枚まで見る",0,()=>true,
+  "persona-cattle":(p,source,done)=>personaPayExchange(p,"手札1枚を捨てて山札を4枚まで見る",
     ()=>stellaLookAndTake(p,4,card=>personaAlly(card)||personaIs(card,"092"),false,done),done),
   "persona-ryuji":(p,source,done)=>{
     if(p===1&&!players[p].waiting.some(card=>personaIs(card,"092"))){done();return}
-    stellaPayCombo(p,"手札を捨てて指定イベントを回収",0,()=>true,()=>stellaSalvage(p,card=>personaIs(card,"092"),done),done);
+    personaPayExchange(p,"手札を捨てて指定イベントを回収",()=>stellaSalvage(p,card=>personaIs(card,"092"),done),done);
   },
   "persona-morgana-blink":stellaTonaBlink,
-  "persona-morgana-cx":(p,source,done)=>stellaPayCombo(p,"CXを捨てて控え室のCXを回収",1,card=>card.cx,
-    ()=>stellaSalvage(p,card=>card.cx,done),done),
+  "persona-morgana-cx":(p,source,done)=>{
+    const board=players[p];
+    const missing=card=>card.cx&&personaRecoveryPriority(p,card)>0;
+    if(p===1&&(board.stock.length<=personaWonderStockReserve(p)||!board.waiting.some(missing))){done();return}
+    const recoveringGoBeyond=personaNeedsGoBeyond(p);
+    stellaPayCombo(p,"CXを捨てて控え室のCXを回収",1,card=>card.cx&&(p===0||recoveringGoBeyond||!personaBotKeep(p,card)),
+      ()=>stellaSalvage(p,card=>card.cx,done),done);
+  },
   "persona-front-combo":personaFrontCombo,"persona-ann-entry":personaAnnEntry,"persona-ann-direct":personaAnnDirect,
   "persona-closer-attack":(p,source,done,{opposingUid})=>{
     const target=stellaStage(1-p).find(card=>card.uid===opposingUid);
@@ -357,7 +484,7 @@ const personaActions={
     done();
   },
   "persona-yusuke":personaYusuke,"persona-wind":personaWind,
-  "persona-wind-draw":(p,source,done)=>stellaPayCombo(p,"手札を1枚捨てて1枚引く",0,()=>true,()=>stellaDraw(p,1,done),done)
+  "persona-wind-draw":(p,source,done)=>personaPayExchange(p,"手札を1枚捨てて1枚引く",()=>stellaDraw(p,1,done),done)
 };
 
 function personaDirectPriority(p,plan,planning=false){
