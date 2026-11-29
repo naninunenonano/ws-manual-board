@@ -179,8 +179,9 @@ const connectDeckBuilder=(()=>{
       const isPromo=card.cardNumber.split("-").at(-1).startsWith("P");
       const editionNames=ids.map(id=>{
         const suffix=id===card.cardNumber?"":id.split("-").at(-1).replace(/^[A-Z]*\d+/,"");
+        if(/^SFN\/S(?:108|128)-065[AB]$/.test(id))return "通常 "+id.at(-1);
         if(isPromo)return {S:"PR（箔押し）",EX:"PR+（サイン）"}[suffix]??(suffix||"通常");
-        return {S:"SR",R:"RRR",SP:"SP"}[suffix]??(suffix||"通常");
+        return {S:"SR",R:"RRR"}[suffix]??(suffix||"通常");
       });
       if(ids.length>1){
         editions.className="bot-deck-edition";

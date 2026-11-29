@@ -190,3 +190,25 @@ test("rarity suffixes share definitions and search results while image URLs keep
   assert.equal(C.sameCardNumber(basic.cardNumber,explicit.cardNumber,find),false);
   assert.equal(C.sameCardNumber(other.cardNumber,basic.cardNumber+"SSP",find),true);
 });
+
+test("Frieren foil printings resolve to their own edition, rules and image",()=>{
+  const cards=require("../card-data/catalog.json").cards.filter(card=>card.cardNumber.startsWith("SFN/"));
+  const examples=[
+    ["SFN/S108-005S","SFN/S108-005"],
+    ["SFN/S128-008SP","SFN/S128-008"],
+    ["SFN/S136-080S","SFN/S136-080"],
+    ["SFN/S108-T20OFR","SFN/S108-T20"],
+    ["SFN/S128-065S","SFN/S128-065A"],
+    ["SFN/S128-065B","SFN/S128-065A"]
+  ];
+  for(const [foil,base] of examples){
+    const card=C.findCard(cards,base);
+    assert.ok(C.cardNumbers(card).includes(foil),foil);
+    assert.equal(C.findCard(cards,foil),card);
+    assert.ok(!card.catalogOnly,foil);
+    assert.notEqual(cardImageUrl(foil),cardImageUrl(base),foil);
+    assert.equal(isKnownClimaxImage(foil),card.type==="climax",foil);
+  }
+  const printings=cards.flatMap(C.cardNumbers);
+  assert.equal(new Set(printings).size,printings.length);
+});
