@@ -3375,7 +3375,7 @@ test("カード情報のみの収録カードを含むデッキはBot戦を開�
   await page.settle();
   page.run(`
     const newDeck={...stellaDeck,cards:stellaDeck.cards.map(card=>
-      card.id==="STS/W140-094"?{...card,id:"STS/W140-006"}:card)};
+      card.id==="STS/W140-094"?{...card,id:"STS/W140-014"}:card)};
     startBotMatch(newDeck,stellaCustomScenario,stellaDeck);
   `);
   assert.equal(page.run("isDeckSetup()"),true);
@@ -4443,6 +4443,220 @@ test("ステラソラのCXはトリガー種別に従って回収・展開し、
       expected==="treasure"?"trigger":expected==="hand"?"target":"",number);
     assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),expected==="treasure"?"top":"trigger",number);
     if(expected==="stage")assert.equal(page.run("opponent.front0[0].uid+':'+opponent.front0[0].orientation"),"target:90");
+    assert.equal(page.run("ruleBusy"),false);
+  }
+});
+
+test("ステラソラのR全22種と回想を持つ全13種をBot戦で使える",async()=>{
+  const page=await launchStellaAbility();
+  const inspect=expr=>Array.from(page.run(expr));
+  assert.equal(page.run('botCatalog.cards.filter(c=>c.cardNumber.startsWith("STS/")&&c.rarity==="R").length'),22);
+  assert.deepEqual(inspect('botCatalog.cards.filter(c=>c.cardNumber.startsWith("STS/")&&c.rarity==="R"&&c.catalogOnly).map(c=>c.cardNumber)'),[]);
+  assert.equal(page.run('botCatalog.cards.filter(c=>c.cardNumber.startsWith("STS/")&&c.effects?.some(e=>e.timing==="own_character_enter_stage")).length'),13);
+  assert.deepEqual(inspect('botCatalog.cards.filter(c=>c.cardNumber.startsWith("STS/")&&c.keywords?.includes("回想")&&c.catalogOnly).map(c=>c.cardNumber)'),[]);
+});
+
+test("回想マーカーのシーミャオはトリガー2回を選び、持ち主の退場時に思い出へ戻る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;match.turn.number=2;match.turn.phase="attack";match.bot.battleLog=[];
+    opponent.memory.push(card("081S","marker"));
+    opponent.front0.push(card("002","host"));
+    opponent.stock.push(card("001","pay"));
+    opponent.deck.push(card("001","reserve"),card("001","trigger2"),card("001","trigger1"));
+    own.deck.push(card("001","reserve"),card("031","cancel",true));
+    runRuleOperation(done=>botStageEntry(1,opponent.front0[0],"waiting",done));
+    autoRuleAttack(1,"front0","host","direct");
+  `);
+  assert.equal(page.run('opponent.front0[0].markers[0].card.uid'),"marker");
+  assert.equal(page.run('opponent.stock.map(c=>c.uid).join()'),"trigger1,trigger2");
+  page.run('botMove(opponent,"front0",0,"waiting")');
+  assert.equal(page.run("opponent.memory[0].uid"),"marker");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"pay,host");
+});
+
+test("ナノハの一時登場はターン終了時に控え室へ戻り、同名指定の回想マーカーは思い出へ戻る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;match.turn.number=2;match.turn.phase="main";
+    opponent.hand.push(card("010","source"));
+    opponent.stock.push(card("031","pay",true));
+    opponent.waiting.push(card("017","marker"),card("002","temporary"));
+    opponent.deck.push(card("001","reserve"));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"front0",done));
+  `);
+  assert.equal(page.run("opponent.front1[0].uid"),"temporary");
+  assert.equal(page.run("opponent.front0[0].markers[0].card.uid"),"marker");
+  assert.equal(page.run("botStats(1,opponent.front0[0]).power-botDefinition(opponent.front0[0]).stats.power"),3000);
+  page.run('match.turn.phase="end";autoRuleEndPhase(1);botMove(opponent,"front0",0,"waiting")');
+  assert.equal(page.run('opponent.waiting.map(c=>c.uid).join()'),"pay,temporary,source");
+  assert.equal(page.run('opponent.memory[0].uid'),"marker");
+});
+
+test("助太刀グレイは思い出へ入り、別のキャラに回想マーカーとして付けられる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=0;match.turn.number=2;match.turn.phase="attack";
+    own.front0.push(card("002","attacker"));
+    opponent.front2.push(card("036","defender"));
+    opponent.hand.push(card("082S","backup"));
+    opponent.level.push(card("036","level"));
+    opponent.stock.push(card("001","pay"));
+    opponent.deck.push(card("001","reserve"),card("031","cancel",true));
+    own.deck.push(card("001","reserve"),card("001","trigger"));
+    autoRuleAttack(0,"front0","attacker","front");
+  `);
+  assert.equal(page.run("opponent.memory[0].uid"),"backup");
+  page.run(`
+    match.turn.player=1;
+    opponent.front0.push(card("036","host"));
+    runRuleOperation(done=>botStageEntry(1,opponent.front0[0],"waiting",done));
+  `);
+  assert.equal(page.run("botStats(1,opponent.front0[0]).power"),9000);
+});
+
+test("チーシアで指定したカードをメインフェイズ中に色条件を無視して控え室からプレイできる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;match.turn.number=2;match.turn.phase="main";
+    opponent.hand.push(card("039","chisia"),card("028","discard"));
+    opponent.level.push(card("039","red"));
+    opponent.waiting.push(card("002","target"));
+    opponent.deck.push(card("031","reserve",true),card("031","mill1",true),card("031","mill2",true));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"back0",done));
+  `);
+  assert.equal(page.run("stellaWaitingPlays(1)[0].uid"),"target");
+  assert.match(page.run('autoRuleLegalPlay(1,opponent.waiting.find(c=>c.uid==="target"),"main","character")'),/同じ色/);
+  page.run('runRuleOperation(done=>stellaPlayWaiting(1,done))');
+  assert.equal(page.run("opponent.front0[0].uid"),"target");
+  assert.equal(page.run("stellaWaitingPlays(1).length"),0);
+});
+
+test("先攻1ターン目のグレイはCXフェイズの開始時に山札の上をストックへ置く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=match.firstPlayer=1;match.turn.number=1;match.turn.phase="main";
+    opponent.front0.push(card("074","gray"));
+    opponent.deck.push(card("001","reserve"),card("002","stock"));
+    setTurnPhase("climax");
+  `);
+  assert.equal(page.run("opponent.stock[0].uid"),"stock");
+  page.run('match.turn.number=3;setTurnPhase("main");setTurnPhase("climax")');
+  assert.equal(page.run("opponent.stock.length"),1);
+});
+
+test("セイナのリバース時はソウル2個のCXだけを手札に加えられる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+    const attacker=card("028","attacker");
+    const seina=card("009","seina");
+    own.front2.push(attacker);
+    opponent.front0.push(seina);
+    opponent.hand.push(card("001","discard"));
+    opponent.deck.push(card("001","reserve"),card("034R","double",true),card("097","gate",true),card("064","standby",true));
+    runRuleOperation(done=>autoRuleResolveReversals(botBattle(0,"front2","attacker","seina","front0"),done));
+  `);
+  assert.equal(page.run("opponent.front0[0].orientation"),180);
+  assert.equal(page.run("opponent.hand[0].uid"),"double");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).sort().join()"),"discard,gate,standby");
+});
+
+test("キャラメルの対赤強化とリバース後のクロック入れ替えを同じ攻撃で処理する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;match.turn.number=2;match.turn.phase="attack";
+    opponent.front0.push(card("012","caramel"));
+    opponent.back0.push(card("001","ally1"));
+    opponent.back1.push(card("036","ally2"));
+    own.front2.push(card("037","defender"));
+    own.clock.push(card("001","old"));
+    own.deck.push(card("001","reserve"),card("031","cancel",true));
+    opponent.deck.push(card("001","reserve"),card("001","trigger"));
+  `);
+  assert.equal(page.run('botStats(1,opponent.front0[0]).power-botDefinition(opponent.front0[0]).stats.power'),10000);
+  page.run('autoRuleAttack(1,"front0","caramel","front")');
+  assert.equal(page.run("own.clock.map(c=>c.uid).join()"),"defender");
+  assert.equal(page.run("own.waiting.map(c=>c.uid).sort().join()"),"cancel,old");
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("巡遊者ナズナは山札上の位置を選び、公開したカードの種類で回収先が変わる",async()=>{
+  for(const moveBottom of [true,false]){
+    const page=await launchStellaAbility();
+    page.run(`
+      own.front0.push(card("085S","nazuna"));
+      own.stock.push(card("001","stock"));
+      own.hand.push(card("030","discard"));
+      own.waiting.push(card("031","cx-to-take",true),card("036","char-to-take"));
+      own.deck.push(card("028","reserve"),card("001","level-zero"),card("034","cx-top",true));
+      runRuleOperation(done=>botDispatch(own.front0[0],"from_hand_to_stage",done,0));
+    `);
+    ruleButton(page,"1．巡遊者 ナズナ・登場時・山札の上か下に置く");
+    ruleButton(page,moveBottom?"山札の下に置く":"山札の上に戻す");
+    ruleButton(page,"1．星ノ塔スタッフ ヴェルジュ");
+    ruleButton(page,"確認して進む");
+    ruleButton(page,moveBottom?"1．黎明告げる凱旋歌":"1．風の出発点 ミネルバ");
+    assert.equal(page.run("own.deck.at(-1).uid"),moveBottom?"level-zero":"cx-top");
+    assert.equal(page.run("own.hand[0].uid"),moveBottom?"cx-to-take":"char-to-take");
+    assert.equal(page.run("own.stock.length"),0);
+    assert.equal(page.run("ruleBusy"),false);
+  }
+});
+
+test("巡遊者チトセは公開した対応特徴キャラを手札交換し、別の登場時能力で対応特徴キャラを捨てて引ける",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    own.front0.push(card("087","chitose"));
+    own.hand.push(card("031","cx",true),card("001","cost"));
+    own.deck.push(card("028","reserve"),card("036","draw"),card("075","revealed"));
+    runRuleOperation(done=>botDispatch(own.front0[0],"from_hand_to_stage",done,0));
+  `);
+  ruleButton(page,"1．巡遊者 チトセ・登場時・山札の上を公開して手札交換");
+  ruleButton(page,"確認して進む");
+  ruleButton(page,"1．黎明告げる凱旋歌");
+  ruleButton(page,"1．黎明の刻 レイス");
+  assert.equal(page.run("own.hand.map(c=>c.uid).join()"),"revealed,draw");
+  assert.equal(page.run("own.waiting.map(c=>c.uid).join()"),"cx,cost");
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("巡遊者ナノハはCX配置時に1ストックで上4枚から対応特徴キャラを加えられる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    match.turn.player=1;match.turn.number=2;match.turn.phase="climax";
+    opponent.back0.push(card("T01SP","nanoha"));
+    opponent.hand.push(card("031","cx",true));
+    opponent.stock.push(card("001","pay"));
+    opponent.deck.push(card("001","reserve"),card("030","event"),card("031","miss1",true),card("002","target"),card("034","miss2",true));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"cx",done));
+  `);
+  assert.equal(page.run("opponent.hand[0].uid"),"target");
+  assert.equal(page.run("opponent.deck[0].uid"),"reserve");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).sort().join()"),"event,miss1,miss2,pay");
+  assert.equal(page.run("ruleBusy"),false);
+});
+
+test("巡遊者ナノハは相手のアタック開始時にストックか舞台の他キャラを払って空いた後列へ動く",async()=>{
+  for(const sacrifice of [true,false]){
+    const page=await launchStellaAbility();
+    page.run(`
+      match.turn.player=1;match.turn.number=2;match.turn.phase="climax";
+      const nanoha={...card("T01","nanoha"),orientation:90,markers:[{card:card("015","recall"),faceUp:true}]};
+      own.front0.push(nanoha);
+      own.deck.push(card("001","reserve"));
+      own.back1.push(card("002","rear1"));
+      if(${sacrifice})own.back0.push(card("001","rear0"));
+      else own.stock.push(card("001","stock"));
+      setTurnPhase("attack");
+    `);
+    ruleButton(page,sacrifice?"他の舞台のキャラを控え室へ":"1ストック払う");
+    if(sacrifice)ruleButton(page,"1．黎明の刻 レイス");
+    assert.equal(page.run("own.front0.length"),0);
+    assert.equal(page.run("own.back0[0].uid"),"nanoha");
+    assert.equal(page.run("own.back0[0].orientation"),90);
+    assert.equal(page.run("own.back0[0].markers[0].card.uid"),"recall");
+    assert.equal(page.run("own.waiting[0].uid"),sacrifice?"rear0":"stock");
     assert.equal(page.run("ruleBusy"),false);
   }
 });
