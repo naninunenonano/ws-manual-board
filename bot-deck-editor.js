@@ -60,7 +60,10 @@ const connectDeckBuilder=(()=>{
   const save=get("saveBuiltOnlineDeck"), deckName=get("builtOnlineDeckName");
   const presetSelect=get("botDeckPreset"), savedSelect=get("loadBuilderDeck");
   const load=get("applyBuilderDeck"), titleFilter=get("builderTitleFilter");
-  const includedOnly=get("builderIncludedOnly");
+  const includedOnly=get("builderIncludedOnly"), remove=get("deleteBuilderDeck");
+  const colorFilter=get("builderColorFilter"), levelFilter=get("builderLevelFilter"), nameFilter=get("builderNameFilter");
+  const normalizeName=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/\s/g,"")
+    .replace(/[ぁ-ゖ]/g,char=>String.fromCharCode(char.charCodeAt(0)+96));
   let counts,cards=[],editing=0,newDraft={},readSavedDecks;
   const newDeck=()=>editing===2;
   const currentDeck=()=>newDeck()?newDraft:counts[editing];
@@ -151,11 +154,15 @@ const connectDeckBuilder=(()=>{
     list.replaceChildren();
     rowUpdates.length=0;
     const deck=currentDeck(),adopted=includedOnly.checked;
-    const visible=cards.filter(card=>adopted?totalCopies(deck,variants(card))>0:
-      card.cardNumber.startsWith((titleFilter.value||"STS")+"/"));
-    if(adopted&&!visible.length){
+    const query=normalizeName(nameFilter.value);
+    const visible=cards.filter(card=>
+      (adopted?totalCopies(deck,variants(card))>0:card.cardNumber.startsWith((titleFilter.value||"STS")+"/"))&&
+      (!colorFilter.value||card.color===colorFilter.value)&&
+      (!levelFilter.value||String(card.stats.level)===levelFilter.value)&&
+      (!query||[card.name,card.reading].some(name=>normalizeName(name).includes(query))));
+    if(!visible.length){
       const empty=document.createElement("li");
-      empty.textContent="採用カードがありません";
+      empty.textContent=adopted&&!Object.keys(deck).length?"採用カードがありません":"条件に一致するカードがありません";
       list.append(empty);
     }
     for(const card of visible){
@@ -242,21 +249,26 @@ const connectDeckBuilder=(()=>{
     }
   }
 
-  function supportedDecks(){
+  function supportedDecks(options=readSavedDecks()){
     const cardNumbers=new Set(cards.flatMap(variants));
-    return readSavedDecks().filter(({deck})=>{
+    return options.filter(({deck})=>{
       if(!deck.cards.every(({id})=>cardNumbers.has(id)))return false;
       const deckCounts=fromPreset(deck);
       return complete(summarize(deckCounts))&&cards.every(card=>totalCopies(deckCounts,variants(card))<=4);
     });
   }
+  function refreshSavedActions(){
+    const id=savedSelect.value,options=readSavedDecks();
+    remove.disabled=!options.some(deck=>deck.id===id);
+    load.disabled=!id||!supportedDecks(options.filter(deck=>deck.id===id)).length;
+  }
   function refreshSavedDecks(){
     const selected=savedSelect.value;
-    const options=supportedDecks();
+    const options=readSavedDecks();
     savedSelect.replaceChildren();
     const empty=document.createElement("option");
     empty.value="";
-    empty.textContent=options.length?"デッキを選択":"対応する保存済みデッキなし";
+    empty.textContent=options.length?"デッキを選択":"保存済みデッキなし";
     savedSelect.append(empty);
     for(const {id,deck} of options){
       const option=document.createElement("option");
@@ -265,7 +277,7 @@ const connectDeckBuilder=(()=>{
       savedSelect.append(option);
     }
     savedSelect.value=options.some(({id})=>id===selected)?selected:"";
-    load.disabled=!savedSelect.value;
+    refreshSavedActions();
   }
   function selectTab(index){
     editing=index;
@@ -310,7 +322,7 @@ const connectDeckBuilder=(()=>{
   get("closeBotDeckEditor").onclick=closeEditor;
   deckName.oninput=()=>{if(counts)refreshCounts()};
   tabs.forEach((tab,p)=>{tab.onclick=()=>selectTab(p)});
-  savedSelect.onchange=()=>{load.disabled=!savedSelect.value};
+  savedSelect.onchange=refreshSavedActions;
   load.onclick=()=>{
     const saved=supportedDecks().find(({id})=>id===savedSelect.value);
     if(!saved){refreshSavedDecks();return}
@@ -320,7 +332,12 @@ const connectDeckBuilder=(()=>{
     renderRows();
     refreshCounts();
   };
-  titleFilter.onchange=()=>{renderRows();refreshCounts()};
+  function refreshRows(){
+    if(!counts)return;
+    renderRows();
+    refreshCounts();
+  }
+  titleFilter.onchange=colorFilter.onchange=levelFilter.onchange=nameFilter.oninput=refreshRows;
   includedOnly.onchange=()=>{titleFilter.disabled=includedOnly.checked;renderRows();refreshCounts()};
   presetSelect.onchange=refreshPresetSource;
   apply.onclick=()=>{
@@ -346,8 +363,16 @@ const connectDeckBuilder=(()=>{
     startBotMatch(buildDeck(counts[0],gameTitle(counts[0])),stellaCustomScenario,buildDeck(counts[1],gameTitle(counts[1])));
     if(isDeckSetup())notice.textContent="対戦を開始できません。端末の保存設定を確認してください。";
   };
-  return (getDecks,storeDeck)=>{
+  return (getDecks,storeDeck,deleteDeck)=>{
     readSavedDecks=getDecks;
+    remove.onclick=()=>{
+      if(!botDeckEditorOpen||remove.disabled)return;
+      const saved=readSavedDecks().find(deck=>deck.id===savedSelect.value);
+      if(!saved){refreshSavedDecks();return}
+      try{
+        if(deleteDeck(saved.id))notice.textContent="「"+saved.title+"」を削除しました。";
+      }catch(error){notice.textContent=error.message}
+    };
     save.onclick=()=>{
       if(!botDeckEditorOpen||!counts||save.disabled)return;
       try{
@@ -360,5 +385,6 @@ const connectDeckBuilder=(()=>{
         notice.textContent=error.message;
       }
     };
+    return ()=>{if(botDeckEditorOpen&&counts)refreshSavedDecks()};
   };
 })();
