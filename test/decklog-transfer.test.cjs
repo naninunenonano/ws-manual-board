@@ -1855,13 +1855,7 @@ test("カナーチェは思い出に移って回収し、登場したキャラ�
     openBotAbility();
   `);
   ruleButton(page,"起動・思い出にしてキャラを回収");
-  ruleButton(page,"能力を使う");
-  ruleButton(page,"コストを支払う");
   assert.equal(page.run("kaBoard.memory[0].uid"),"ka");
-  const eligible=page.get("dialogBody").children.find(el=>el.textContent.includes("レイス")&&el.onclick);
-  assert.ok(eligible);
-  eligible.onclick();
-  ruleButton(page,"選択を確定");
   assert.equal(page.run("kaBoard.hand[0].uid"),"salvage");
   page.run(`
     kaBoard.waiting.push(kaCard("host"));
@@ -5398,4 +5392,40 @@ test("集中の候補拡大と公開領域の閲覧を挟んでも選択と解�
   assert.equal(dialog.open,true);
   ruleButton(page,"回収を確定");
   assert.equal(page.run("own.hand[0]?.uid"),"take");
+});
+
+test("デッキ作成の色・レベル・名前を組み合わせて絞り込める",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  const rows=()=>page.get("botDeckCardRows").children;
+  const color=page.get("builderColorFilter"),level=page.get("builderLevelFilter"),name=page.get("builderNameFilter");
+  color.value="緑";color.onchange();
+  level.value="2";level.onchange();
+  name.value=" かなーちぇ ";name.oninput();
+  assert.equal(rows().length,1);
+  assert.equal(rows()[0].children[0].textContent,"カリスマ教師の気苦労 カナーチェ");
+  color.value="赤";color.onchange();
+  assert.equal(rows()[0].textContent,"条件に一致するカードがありません");
+  assert.match(page.get("botDeckTotals").textContent,/50\/50枚/);
+});
+
+test("デッキ作成から削除すると共通の保存一覧と両プレイヤーの選択を更新する",async()=>{
+  const storage=new Map([
+    [libraryKey,JSON.stringify([{id:"remove",deck:frieren},{id:"keep",deck:{...frieren,title:"残すデッキ"}}])],
+    ["ws-manual-deck-selected-v1-p0","remove"],["ws-manual-deck-selected-v1-p1","remove"]
+  ]);
+  const page=launch("",storage,null,100,null,true);
+  await page.click("openBotDeckEditor");
+  const saved=page.get("loadBuilderDeck"),remove=page.get("deleteBuilderDeck");
+  saved.value="remove";saved.onchange();
+  assert.equal(remove.disabled,false);
+  page.confirm(false);remove.onclick();
+  assert.equal(JSON.parse(storage.get(libraryKey)).length,2);
+  page.confirm(true);remove.onclick();
+  assert.deepEqual(JSON.parse(storage.get(libraryKey)).map(entry=>entry.id),["keep"]);
+  assert.equal(storage.has("ws-manual-deck-selected-v1-p0"),false);
+  assert.equal(storage.has("ws-manual-deck-selected-v1-p1"),false);
+  assert.equal(saved.value,"");
+  assert.equal(remove.disabled,true);
+  assert.equal(page.get("savedDeckSelect").children.some(option=>option.value==="remove"),false);
 });

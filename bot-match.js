@@ -1204,6 +1204,7 @@ function openBotAbility(){
     closeResolution();
     if(ability.brainstorm){activateBrainstorm(0,card,ability.brainstorm);return}
     if(ability.id==="replace-with-natsuka"){runRuleOperation(done=>botReplaceWithNatsuka(0,card,done));return}
+    if(stellaIs(card,"024")&&ability.id==="salvage"){runRuleOperation(done=>stellaKanacheSalvage(0,card,done));return}
     if(Object.hasOwn(personaActions,ability.id)){runRuleOperation(done=>personaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(stellaActions,ability.id)){runRuleOperation(done=>stellaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(frierenActions,ability.id)){runRuleOperation(done=>frierenActions[ability.id](0,card,done));return}

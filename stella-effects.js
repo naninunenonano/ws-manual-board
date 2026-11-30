@@ -857,8 +857,45 @@ function stellaRecallBoost(p,source,done){
     done();
   },{optional:true});
 }
+function stellaKanacheSalvage(p,source,done){
+  const board=players[p],slot=stellaStageSlot(board,source);
+  if(!slot||!source.faceUp||source.orientation!==0){done();return}
+  stellaMove(board,slot,source,"memory");
+  const candidates=board.waiting.filter(card=>sfnCharacter(card)&&stellaAlly(card));
+  if(candidates.length===1){
+    stellaMove(board,"waiting",candidates[0],"hand");
+    done();return;
+  }
+  stellaSalvage(p,card=>sfnCharacter(card)&&stellaAlly(card),done);
+}
+function stellaKanacheOrder(p,done){
+  const deck=players[p].deck;
+  const top=deck.at(-1);
+  if(p===1||!top){done();return}
+  function finish(seen=0,swap=false){
+    closeResolution();
+    if(swap){
+      const i=deck.length-1;
+      [deck[i],deck[i-1]]=[deck[i-1],deck[i]];
+    }
+    if(seen)autoRuleLog("山札上"+seen+"枚を確認"+(swap?"して入れ替え":""));
+    done();
+  }
+  const start=showResolution("山札の上から2枚まで見る",[]);
+  deckButton(start,"見ない",()=>finish());
+  deckButton(start,"1枚見る",()=>{
+    const first=showResolution("山札の一番上",[top],effectChoiceImageUrl);
+    deckButton(first,"この順番にする",()=>finish(1));
+    if(deck.length<2)return;
+    deckButton(first,"次の1枚を見る",()=>{
+      const order=showResolution("山札の上2枚（1番が一番上）",[top,deck.at(-2)],effectChoiceImageUrl);
+      deckButton(order,"この順番にする",()=>finish(2));
+      deckButton(order,"上下を入れ替える",()=>finish(2,true));
+    });
+  });
+}
 function stellaMarkerAttack(p,host,marker,done,context){
-  if(stellaIs(marker,"024")){autoRuleReorderTop(p,done,true);return}
+  if(stellaIs(marker,"024")){stellaKanacheOrder(p,done);return}
   if(stellaIs(marker,"046")){
     stellaConfirm(p,"1枚引いて手札を1枚控え室に置く？",use=>
       use?stellaDraw(p,1,()=>stellaDiscard(p,()=>done())):done());

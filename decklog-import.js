@@ -40,10 +40,10 @@
     }
     return list;
   }
-  function library(){return readLibrary().filter(item=>!item.cloud?.removed && item.cloud?.dirty!=="delete")}
+  function library(list=readLibrary()){return list.filter(item=>!item.cloud?.removed && item.cloud?.dirty!=="delete")}
   function writeLibrary(list){localStorage.setItem(libraryKey,JSON.stringify(list))}
   let editing=null;
-  let cloud;
+  let cloud,refreshBuilderDecks;
   function showCloudStatus(text){
     $("cloudDeckStatus").textContent=text;
     try{
@@ -131,6 +131,7 @@
     for(const item of list){const o=document.createElement("option");o.value=item.id;o.textContent=item.deck.title+(item.cloud?.conflict?"［競合］":item.cloud?.dirty?"［同期待ち］":item.cloud?"［同期済み］":"");select.append(o)}
     select.value=list.some(x=>x.id===id)?id:"";
     if(typeof onlineMatch!=="undefined")onlineMatch?.refreshDecks();
+    refreshBuilderDecks?.();
     const deck=savedDeck(side);
     $("savedDeckStatus").textContent="登録済み "+list.length+"件／プレイヤー"+(side+1)+"："+(deck?deck.title:"未選択");
   }
@@ -151,7 +152,7 @@
     try{return library().map(item=>({id:item.id,title:item.deck.title,deck:normalize(item.deck)}))}
     catch{return []}
   }
-  connectDeckBuilder(registeredDecks,input=>{
+  refreshBuilderDecks=connectDeckBuilder(registeredDecks,input=>{
     const deck=normalize(input);
     if(!cxReady(deck))throw Error("CXを8枚に確定してください");
     const list=readLibrary();
@@ -160,7 +161,7 @@
     updateSavedStatus();
     syncSavedDecks();
     return id;
-  });
+  },deleteRegisteredDeck);
   function apply(deck){
     if(!cxReady(deck)){message("CXを8枚に確定してください");return}
     if(!isDeckSetup())return;
@@ -214,18 +215,25 @@
     if(deck)showDeckContents(deck,side);
     else message("デッキを選択してください");
   };
-  $("clearSavedDeck").onclick=()=>{
-    if(!isDeckSetup())return;
+  function deleteRegisteredDeck(id){
+    if(!isDeckSetup())return false;
     try{
-      const list=readLibrary(),id=$("savedDeckSelect").value,item=list.find(x=>x.id===id);
-      if(!item || !confirm("「"+item.deck.title+"」を削除しますか？"))return;
+      const list=readLibrary(),item=library(list).find(entry=>entry.id===id);
+      if(!item||!confirm("「"+item.deck.title+"」を削除しますか？"))return false;
       if(item.cloud)writeLibrary(list.map(entry=>entry.id===id?{...entry,cloud:{...entry.cloud,dirty:"delete"}}:entry));
-      else writeLibrary(list.filter(x=>x.id!==id));
+      else writeLibrary(list.filter(entry=>entry.id!==id));
       for(const p of [0,1])if(localStorage.getItem(selectedKey(p))===id)localStorage.removeItem(selectedKey(p));
-    }catch(e){message("削除に失敗しました");return}
-    pending=null;setEditing();$("applyDeck").disabled=true;$("deckPreview").replaceChildren();updateSavedStatus();
-    if(cloud?.online())cloud.synchronize();
-    else if(cloud && !cloud.busy())$("cloudDeckStatus").textContent="クラウド未接続。変更は端末に保存済みです。「同期・再試行」で接続できます。";
+    }catch{throw Error("削除に失敗しました")}
+    if(editing?.id===id){
+      pending=null;setEditing();$("applyDeck").disabled=true;$("deckPreview").replaceChildren();
+    }
+    updateSavedStatus();
+    syncSavedDecks();
+    return true;
+  }
+  $("clearSavedDeck").onclick=()=>{
+    try{deleteRegisteredDeck($("savedDeckSelect").value)}
+    catch(error){message(error.message)}
   };
   $("side").addEventListener("change",updateSavedStatus);
 
