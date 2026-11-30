@@ -180,14 +180,13 @@ const connectDeckBuilder=(()=>{
       preview.onclick=()=>showCardDetail({id:selectedId,cx:card.type==="climax"},card.name);
       preview.className="bot-deck-card-preview carddetail";
       const info=document.createElement("small");
-      info.textContent=card.cardNumber+" ／ "+card.color+" ／ "+(card.type==="climax"?"CX":(card.type==="event"?"イベント ":"")+"Lv"+card.stats.level);
-      if(card.catalogOnly)info.textContent+=" ／ Bot未対応";
       label.append(info);
       const editions=document.createElement("select");
       const isPromo=card.cardNumber.split("-").at(-1).startsWith("P");
       const editionNames=ids.map(id=>{
         const suffix=id===card.cardNumber?"":id.split("-").at(-1).replace(/^[A-Z]*\d+/,"");
         if(/^SFN\/S(?:108|128)-065[AB]$/.test(id))return "通常 "+id.at(-1);
+        if(/^OSK\/S133-10[5-8]S?$/.test(id))return suffix==="S"?"PR（箔押し）":"PR";
         if(isPromo)return {S:"PR（箔押し）",EX:"PR+（サイン）"}[suffix]??(suffix||"通常");
         return {S:"SR",R:"RRR"}[suffix]??(suffix||"通常");
       });
@@ -226,6 +225,7 @@ const connectDeckBuilder=(()=>{
       plus.onclick=()=>change(1);
       function updateRow(){
         const deck=currentDeck(),num=deck[selectedId]??0;
+        info.textContent=selectedId+" ／ "+card.color+" ／ "+(card.type==="climax"?"CX":(card.type==="event"?"イベント ":"")+"Lv"+card.stats.level)+(card.catalogOnly?" ／ Bot未対応":"");
         const edition=selectedId===card.cardNumber?"":"（"+editionNames[ids.indexOf(selectedId)]+"）";
         if(previewId!==selectedId){
           previewId=selectedId;
