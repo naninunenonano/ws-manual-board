@@ -630,11 +630,12 @@ function oshiLookActors(p,max,limit,filter,done){
   });
 }
 
-function oshiPayTwo(p,done){
+function oshiPayTwo(p,done,{prefer=()=>false}={}){
   const board=players[p];
   if(board.hand.length<2){done(false);return}
   const choices=[...board.hand].sort((a,b)=>p===1?
-    Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)):0);
+    (Number(prefer(b))-Number(prefer(a))||
+      Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b))):0);
   sfnChooseMany(p,"コストで捨てる手札を2枚選ぶ",choices,2,picks=>{
     if(picks.length!==2){done(false);return}
     for(const card of picks)stellaMove(board,"hand",card,"waiting");
@@ -851,20 +852,24 @@ Object.assign(oshiTournamentActions,{
   },
   "oshi-newyear-ai-change":(p,source,done)=>{
     const board=players[p],slot=stellaStageSlot(board,source);
-    const candidates=board.waiting.filter(card=>oshiIs(card,"S133-030"));
-    if(!slot||!candidates.length){done();return}
+    const isRuby=card=>oshiIs(card,"S133-030");
+    const rubyInWaiting=board.waiting.some(isRuby);
+    if(!slot||p===1&&!rubyInWaiting&&!board.hand.some(isRuby)){done();return}
+    function revealMemory(){
+      stellaChoose(p,"表にする思い出",board.memory.filter(card=>!card.faceUp),card=>{
+        if(card)card.faceUp=true;
+        done();
+      },{optional:true});
+    }
     oshiPayTwo(p,paid=>{
       if(!paid){done();return}
       stellaMove(board,slot,source,"memory");
-      stellaChoose(p,"元の枠に出すHappy Summer ルビー",candidates,card=>{
-        if(!card){done();return}
+      stellaChoose(p,"元の枠に出すHappy Summer ルビー",board.waiting.filter(isRuby),card=>{
+        if(!card){revealMemory();return}
         const entrant=stellaMove(board,"waiting",card,slot);
-        botStageEntry(p,entrant,"waiting",()=>stellaChoose(p,"表にする思い出",board.memory.filter(entry=>!entry.faceUp),target=>{
-          if(target)target.faceUp=true;
-          done();
-        },{optional:true}));
+        botStageEntry(p,entrant,"waiting",revealMemory);
       });
-    });
+    },{prefer:card=>!rubyInWaiting&&isRuby(card)});
   },
   "oshi-newyear-ai-protect":(p,source,done)=>{
     if(source.orientation!==0){done();return}
@@ -879,6 +884,7 @@ Object.assign(oshiTournamentActions,{
     if(!oshiHasCx(p,"S133-058")||board.memory.length<4){done();return}
     for(const card of board.memory)card.faceUp=false;
     autoRuleAddTurnStat(source,"power",2000);
+    render();
     const burn=()=>botAbilityDamage(1-p,4,done,source);
     const options=[
       ["相手に4ダメージ",burn],

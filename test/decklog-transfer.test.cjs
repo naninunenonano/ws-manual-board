@@ -5504,3 +5504,67 @@ test("再共演 黒川あかねは手札5枚から強化され、ストック4�
   assert.equal(page.run('own.deck.map(c=>c.uid).join()'),"target,existing-top");
   assert.equal(page.run('opponent.stock.length'),4);
 });
+
+test("Happy New Year アイは控え室が空でもコストを払い、捨てたルビーを同じ枠に出せる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ai={...card("","ai"),id:"OSK/S133-029"};
+    const ruby={...card("","ruby"),id:"OSK/S133-030S"};
+    own.back0.push(ai);
+    own.hand.push(ruby,card("016","discard"));
+    let resolved=false;
+    botDispatch(ai,"at_climax_start",()=>{resolved=true});
+  `);
+  ruleButton(page,"1．Happy Summer ルビー");
+  ruleButton(page,"1．多忙な上司に休日を フィレン");
+  ruleButton(page,"1．Happy Summer ルビー");
+  assert.equal(page.run("resolved"),true);
+  assert.equal(page.run("own.back0[0].uid"),"ruby");
+  assert.equal(page.run("own.waiting[0].uid"),"discard");
+  assert.equal(page.run("own.memory[0].uid+':'+own.memory[0].faceUp"),"ai:true");
+});
+
+test("Happy New Year アイはルビーを出せなくても思い出を表にできる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ai={...card("","ai"),id:"OSK/S133-029"};
+    own.back0.push(ai);
+    own.hand.push(card("016","first"),card("016","second"));
+    own.memory.push({...card("016","hidden"),faceUp:false});
+    let resolved=false;
+    botDispatch(ai,"at_climax_start",()=>{resolved=true});
+  `);
+  ruleButton(page,"1．多忙な上司に休日を フィレン");
+  ruleButton(page,"1．多忙な上司に休日を フィレン");
+  ruleButton(page,"1．多忙な上司に休日を フィレン");
+  assert.equal(page.run("resolved"),true);
+  assert.equal(page.run("own.back0.length"),0);
+  assert.equal(page.run("own.waiting.length"),2);
+  assert.equal(page.run("own.memory.map(c=>c.uid+':'+c.faceUp).join()"),"hidden:true,ai:true");
+});
+
+test("Happy Summer ルビーの連動で思い出は両側の盤面で裏向きになり、相手は拡大できない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ruby={...card("","ruby"),id:"OSK/S133-030"};
+    own.front0.push(ruby);
+    own.cx.push({...card("","door",true),id:"OSK/S133-106"});
+    for(let i=0;i<4;i++)own.memory.push(card("016","memory"+i));
+    botDispatch(ruby,"on_attack",()=>{});
+  `);
+  assert.equal(page.get("dialogTitle").textContent,"Happy Summer ルビーのCXコンボ");
+  assert.equal(page.run("own.memory.filter(c=>!c.faceUp).length"),4);
+  assert.equal(page.run("botStats(0,ruby).power"),12000);
+  page.run(`
+    const memoryView=document.createElement("div");
+    appendZonePreview(memoryView,own.memory[0],"memory",side);
+    const ownChoice=makeZoneCardButton(own.memory[0],side,"memory",0,()=>{});
+    const rivalChoice=makeZoneCardButton(own.memory[0],1-side,"memory",0,()=>{});
+  `);
+  assert.equal(page.run("memoryView.children[0].children.length"),0);
+  assert.equal(page.run("ownChoice.children[0].className"),"card-back");
+  assert.equal(page.run("typeof ownChoice.onclick"),"function");
+  assert.equal(page.run("rivalChoice.disabled"),true);
+  assert.equal(page.run("typeof rivalChoice.onclick"),"undefined");
+  assert.equal(page.run("rivalChoice.children[1].textContent"),"裏向き");
+});
