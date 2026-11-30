@@ -1078,6 +1078,8 @@ function oshiRarePower(p,card){
   const own=match.turn.player===p,allies=oshiOther(p,card),memory=players[p].memory.length;
   let power=500*allies.filter(source=>oshiIs(source,"S121-006")).length;
   if(own)power+=1000*allies.filter(source=>oshiIs(source,"S107-010")).length;
+  if(own)power+=500*allies.filter(source=>oshiIs(source,"S133-047")).length;
+  if(oshiIs(card,"S107-077")&&players[p].hand.length>=5)power+=2000;
   if(oshiIs(card,"S107-007")&&own&&players[p].stock.length<=3)power+=2000;
   if(oshiIs(card,"S121-004"))power+=(allies.length?1500:0)+2000*players[p].level.filter(oshiAlly).length;
   if((oshiIs(card,"S121-007")||oshiIs(card,"S121-008"))&&own&&oshiExperience(p)>=2)power+=2000;
@@ -1336,6 +1338,14 @@ Object.assign(oshiTournamentActions,{
       done();
     });
   },
+  "oshi-akane-reunion-bottom":(p,source,done,{opposingUid})=>{
+    const rival=players[1-p],target=stellaStage(1-p).find(card=>card.uid===opposingUid);
+    if(players[p].stock.length>4||target?.orientation!==180){done();return}
+    stellaConfirm(p,"リバースしたバトル相手を山札の下に置く？",use=>{
+      if(use)stellaMove(rival,stellaStageSlot(rival,target),target,"deck","bottom");
+      done();
+    });
+  },
   "oshi-r-mem-level-cost":(p,source,done)=>{
     const board=players[p],slot=stellaStageSlot(board,source);
     if(!slot||!board.stock.length){done();return}
@@ -1483,7 +1493,7 @@ function oshiTopToEither(p,owner,done){
   deckButton(body,"山札の上に戻す",()=>{closeResolution();done()});
   deckButton(body,"山札の下に置く",()=>{closeResolution();stellaMove(board,"deck",card,"deck","bottom");done()});
 }
-function oshiRareTriggerActions(p,attacker){
+function oshiRareTriggerActions(p,attacker,trigger){
   const board=players[p],actions=stellaStage(p).filter(card=>oshiIs(card,"S107-071")&&(card.markers?.length??0)<=2).map(source=>({
     label:"お仕事デート 黒川あかね・マーカー",
     run:next=>stellaConfirm(p,"山札の上を確認して裏向きマーカーにする？",use=>{
@@ -1500,6 +1510,16 @@ function oshiRareTriggerActions(p,attacker){
       deckButton(body,"裏向きに置く",()=>{closeResolution();place()});
     })
   }));
+  if(botTriggerIcons(p,trigger).includes("カムバック")){
+    for(const source of stellaStage(p).filter(card=>oshiIs(card,"S133-047"))){
+      actions.push({
+        label:stellaName(source)+"・ストック補充と手札交換",
+        run:next=>sfnPay(p,"モデル撮影 ルビー・1ストックを払う？",1,0,()=>true,()=>
+          sfnStockTop(p,1,()=>stellaConfirm(p,"1枚引いて手札を交換する？",use=>
+            use?stellaDraw(p,1,()=>stellaDiscard(p,next)):next())),next)
+      });
+    }
+  }
   for(let i=0;i<(sfnActive(attacker,"oshiAkaneTrigger")?attacker.oshiAkaneTriggerCount:0);i++)
     actions.push({label:"CXを捨てて《芸能界》を回収",run:next=>oshiSalvageAfterCost(p,0,card=>card.cx,oshiAlly,next)});
   return actions;

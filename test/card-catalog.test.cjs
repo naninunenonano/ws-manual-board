@@ -63,7 +63,7 @@ test("Oshi no Ko printings use the same card definition and distinct images",()=
       assert.equal(isKnownClimaxImage(number),card.type==="climax",number);
     }
   }
-  assert.equal(imageUrls.size,707);
+  assert.equal(imageUrls.size,715);
   assert.match(cardImageUrl("OSK/S133-P01S"),/822221\.png$/);
   assert.match(cardImageUrl("OSK/S133-P01EX"),/822224\.png$/);
 });
@@ -72,7 +72,11 @@ test("retail scans use the matching regular, foil, trial deck and promo card num
   for(const [number,file] of [
     ["OSK/S107-081","wsosks107_170.jpg"],["OSK/S107-081S","wsosks107_085.jpg"],
     ["OSK/S107-016A","wsosks107_147.jpg"],["OSK/S107-016E","wsosks107_151.jpg"],
-    ["OSK/S107-T04","wsosks107t_024.jpg"],["OSK/S107-P11","gn476156.jpg.webp"]
+    ["OSK/S107-T04","wsosks107t_024.jpg"],["OSK/S107-P11","gn476156.jpg.webp"],
+    ["OSK/S133-105","wsosks133_236.jpg"],["OSK/S133-105S","wsosks133_224.jpg"],
+    ["OSK/S133-106","wsosks133_237.jpg"],["OSK/S133-106S","wsosks133_225.jpg"],
+    ["OSK/S133-107","wsosks133_238.jpg"],["OSK/S133-107S","wsosks133_226.jpg"],
+    ["OSK/S133-108","wsosks133_239.jpg"],["OSK/S133-108S","wsosks133_227.jpg"]
   ]){
     const url=cardImageUrl(number);
     assert.ok(url.endsWith("/"+file),number);
@@ -235,7 +239,7 @@ test("Frieren foil printings resolve to their own edition, rules and image",()=>
 test("Oshi no Ko additions are catalog-only across boosters, TD and promos",()=>{
   const {cards}=require("../card-data/catalog.json");
   const osk=cards.filter(card=>card.cardNumber.startsWith("OSK/"));
-  assert.equal(osk.filter(card=>card.catalogOnly).length,184);
+  assert.equal(osk.filter(card=>card.catalogOnly).length,182);
   for(const id of ["OSK/S107-016E","OSK/S107-T04SP","OSK/S133-P02S"]){
     const card=C.findCard(osk,id);
     assert.ok(C.cardNumbers(card).includes(id),id);

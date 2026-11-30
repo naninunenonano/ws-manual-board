@@ -5220,6 +5220,27 @@ test("推しの子の未対応RRとCXは通常版・パラレル版で同じ能�
   assert.equal(page.run("botDefinition(choice).catalogOnly??false"),false);
 });
 
+test("推しの子のPR版CXはカード番号を保ったまま通常版と同じ処理で使える",async()=>{
+  const page=await launchStellaAbility();
+  for(const [base,promo] of [["057","105"],["058","106"],["059","107"],["060","108"]]){
+    const number="OSK/S133-"+promo;
+    for(const id of [number,number+"S"]){
+      assert.equal(page.run(`sameBotCardNumber("${id}","OSK/S133-${base}")`),true);
+      assert.equal(page.run(`botDefinition({id:"${id}"}).type`),"climax");
+    }
+  }
+  page.run(`
+    const standby={...card("","promo",true),id:"OSK/S133-107"};
+    const target={...card("","ruby"),id:"OSK/S133-043"};
+    opponent.cx.push(standby);
+    opponent.waiting.push(target);
+    botDispatch(standby,"on_cx_play",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.cx[0].id"),"OSK/S133-107");
+  assert.equal(page.run("opponent.front0[0].uid"),"ruby");
+  assert.equal(page.run("opponent.front0[0].orientation"),90);
+});
+
 test("水族館デートかなは巨星の演技の別版で連動し、舞台の人数が足りなければ山札を触らない",async()=>{
   const page=await launchStellaAbility();
   page.run(`
@@ -5428,4 +5449,58 @@ test("デッキ作成から削除すると共通の保存一覧と両プレイ�
   assert.equal(saved.value,"");
   assert.equal(remove.disabled,true);
   assert.equal(page.get("savedDeckSelect").children.some(option=>option.value==="remove"),false);
+});
+
+test("モデル撮影 ルビーは自ターンの他の《芸能界》を強化し、PR版の扉でもストックを補充して手札を交換できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ruby={...card("","ruby"),id:"OSK/S133-047S"};
+    const ally={...card("","ally"),id:"OSK/S133-030"};
+    own.back0.push(ruby);
+    own.front0.push(ally);
+    own.front1.push(card("016","non-ally"));
+    match.turn.player=0;
+  `);
+  assert.equal(page.run('botDefinition(ruby).catalogOnly'),undefined);
+  assert.equal(page.run('oshiPower(0,ruby)'),0);
+  assert.equal(page.run('oshiPower(0,ally)'),500);
+  assert.equal(page.run('oshiPower(0,own.front1[0])'),0);
+  assert.equal(page.run('match.turn.player=1;oshiPower(0,ally)'),0);
+  page.run(`
+    match.turn.player=0;
+    own.deck.push(card("016","reserve"),card("016","draw"),card("016","stock"));
+    const door={...card("","door",true),id:"OSK/S133-105"};
+    const standby={...card("","standby",true),id:"OSK/S133-107"};
+  `);
+  assert.equal(page.run('oshiRareTriggerActions(0,ally,standby).length'),0);
+  page.run('let resolved=false;botResolveAttackTrigger(0,door,()=>ally,()=>{resolved=true})');
+  ruleButton(page,"使う");
+  ruleButton(page,"使う");
+  ruleButton(page,"1．多忙な上司に休日を フィレン");
+  assert.equal(page.run('resolved'),true);
+  assert.equal(page.run('own.stock.map(c=>c.uid).join()'),"stock");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"door,draw");
+});
+
+test("再共演 黒川あかねは手札5枚から強化され、ストック4枚以下ならリバースした相手を山札下へ送れる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const akane={...card("","akane"),id:"OSK/S107-077"};
+    const target={...card("","target"),id:"OSK/S133-061",orientation:180};
+    opponent.front0.push(akane);
+    own.front2.push(target);
+    own.deck.push(card("016","existing-top"));
+    for(let i=0;i<4;i++)opponent.hand.push(card("016","hand"+i));
+    for(let i=0;i<5;i++)opponent.stock.push(card("016","stock"+i));
+    const reverse=()=>autoRuleResolveReversals([{owner:1,source:akane,target,slot:"front2",sourceSlot:"front0"}],()=>{});
+  `);
+  assert.equal(page.run('botDefinition(akane).catalogOnly'),undefined);
+  assert.equal(page.run('botStats(1,akane).power'),1500);
+  assert.equal(page.run('opponent.hand.push(card("016","fifth"));botStats(1,akane).power'),3500);
+  page.run('reverse()');
+  assert.equal(page.run('own.front2[0].uid'),"target");
+  page.run('opponent.stock.pop();reverse()');
+  assert.equal(page.run('own.front2.length'),0);
+  assert.equal(page.run('own.deck.map(c=>c.uid).join()'),"target,existing-top");
+  assert.equal(page.run('opponent.stock.length'),4);
 });

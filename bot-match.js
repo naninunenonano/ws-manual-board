@@ -490,7 +490,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
         sfnStockTop(p,1,()=>stellaConfirm(p,"1枚引いて手札を交換する？",use=>
           use?stellaDraw(p,1,()=>stellaDiscard(p,next)):next())),next)
     });
-    botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source),...stellaMemoryActions(p),...frieren],done);
+    botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source,trigger),...stellaMemoryActions(p),...frieren],done);
   });
 }
 
