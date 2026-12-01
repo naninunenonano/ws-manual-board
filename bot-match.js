@@ -282,7 +282,7 @@ function botStats(p,card){
       }
     }
   }
-  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card);
+  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
     if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card);
@@ -415,6 +415,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(oshiActions,effect.id))oshiActions[effect.id](p,card,resume);
     else if(Object.hasOwn(oshiAdditionalActions,effect.id))oshiAdditionalActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(oshiTournamentActions,effect.id))oshiTournamentActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(sbyActions,effect.id))sbyActions[effect.id](p,card,resume,context);
     else if(effect.reorderTop)autoRuleReorderTop(p,resume);
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
@@ -437,6 +438,7 @@ function botDispatch(card,timing,done,p=0,context={}){
 }
 function botTriggerIcons(p,card){
   const definition=botDefinition(card),icons=frierenExpansionChoiceIcons(p,card,definition?.triggers??[]);
+  if(sbyIs(card,"W136-009")&&players[p].cx.some(cx=>sbyChoiceCx(p,cx)))return [...icons,"チョイス"];
   if(definition?.type!=="climax"||!icons.includes("トレジャー"))return icons;
   const sources=botSlots.flatMap(slot=>players[p][slot]).filter(entry=>entry.faceUp&&
     sameBotCardNumber(entry.id,"STS/W140-019"));
@@ -490,7 +492,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
         sfnStockTop(p,1,()=>stellaConfirm(p,"1枚引いて手札を交換する？",use=>
           use?stellaDraw(p,1,()=>stellaDiscard(p,next)):next())),next)
     });
-    botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source,trigger),...stellaMemoryActions(p),...frieren],done);
+    botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source,trigger),...sbyTriggerActions(p),...stellaMemoryActions(p),...frieren],done);
   });
 }
 
@@ -1211,6 +1213,7 @@ function openBotAbility(){
     if(Object.hasOwn(frierenExpansionActions,ability.id)){runRuleOperation(done=>frierenExpansionActions[ability.id](0,card,done));return}
     if(Object.hasOwn(oshiActions,ability.id)){runRuleOperation(done=>oshiActions[ability.id](0,card,done));return}
     if(Object.hasOwn(oshiTournamentActions,ability.id)){runRuleOperation(done=>oshiTournamentActions[ability.id](0,card,done));return}
+    if(Object.hasOwn(sbyActions,ability.id)){runRuleOperation(done=>sbyActions[ability.id](0,card,done));return}
     runRuleOperation(done=>botGuide(card,ability,done));
   });
 }

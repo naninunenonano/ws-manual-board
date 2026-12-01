@@ -2,6 +2,18 @@
 
 // Original image filenames matched to their printing in the Card Labo listings.
 const cardLaboFiles={
+  "SBY/W136": ["wssbyw136_", {
+    "001":"123","002":"124","003":"125","004":"133","005":"134",
+    "008":"137","009":"168","014":"173","018":"199","021":"174",
+    "022":"155","023":"156","054":"181","082":"188"
+  }],
+  "SBY/W114": ["wssbyw114_", {
+    "001":"105","002":"106","047":"109","059":"165","063":"169",
+    "064":"190"
+  }],
+  "SBY/W64": ["w64sby-", {
+    "052":"037"
+  }],
   "PRS/S138": ["wsprss138_", {
     "059":"173","059PS":"297","059SA":"100","059SB":"101","059SSP":"006","060":"174",
     "060PS":"298","060S":"102","061":"175","061PS":"299","061SA":"103","061SB":"104",
@@ -319,6 +331,8 @@ function cardLaboImageUrl(id){
 
 // Exact scans for printings with special filenames or alternate sources.
 const alternateImageUrls=Object.freeze({
+  "SBY/W136-P03S":"https://samuraitcg.shop/cdn/shop/files/2026-09-06100156_94fee9a2-a457-4776-9640-d283491cb759.png?v=1788657528",
+  "SBY/W136-P03EX":"https://samuraitcg.shop/cdn/shop/files/2026-05-14101207.png?v=1778721154",
   "P5/S45-001":"https://www.c-labo-online.jp/data/c-labo/product/2rs45_0001.jpg",
   "P5/S45-001SP":"https://www.c-labo-online.jp/data/c-labo/product/sps45_0001.jpg",
   "PRS/S138-061SSP":"https://www.tcg-dayya.com/html/upload/save_image/category/ws/prs_s138/prs_s138_061ssp.png",
@@ -387,7 +401,7 @@ function personaDigitalImageUrl(id){
 }
 
 function isKnownClimaxImage(id){
-  return /^(?:PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T(?:09|10|20)|S(?:108|128)-(?:02[2-4]|04[45]|06[7-9]|070|10[89]|11[01])|S136-(?:02[2-5]|049|050|07[45]|09[7-9]|100))|OSK\/(?:S107-(?:03[0-3]|06[2-5]|09[7-9]|100|T11|T12|T20)|S121-(?:02[3-6]|06[1-4]|09[7-9]|10[01])|S133-(?:02[3-6]|05[7-9]|060|09[7-9]|100|10[5-8]))|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
+  return /^(?:SBY\/W136-02[23]|PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T(?:09|10|20)|S(?:108|128)-(?:02[2-4]|04[45]|06[7-9]|070|10[89]|11[01])|S136-(?:02[2-5]|049|050|07[45]|09[7-9]|100))|OSK\/(?:S107-(?:03[0-3]|06[2-5]|09[7-9]|100|T11|T12|T20)|S121-(?:02[3-6]|06[1-4]|09[7-9]|10[01])|S133-(?:02[3-6]|05[7-9]|060|09[7-9]|100|10[5-8]))|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
 }
 
 function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){

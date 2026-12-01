@@ -497,6 +497,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.sbyEvent==="song")return sbySong;
   if(definition?.oshiEvent)return oshiEvents[definition.oshiEvent];
   if(definition?.frierenEvent)return frierenExpansionEvent;
   const name=definition?.effects?.some(effect=>effect.id==="verge-event")?"ヴェルジュ":definition?.eventEffect;
@@ -680,12 +681,12 @@ function autoRuleEntryBattleBuff(card){
 }
 function autoRuleCounter(p,attacker,target,done){
   const board=players[p];
-  if(attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||
+  if(attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||sfnActive(attacker,"sbyCounter")||sfnActive(target,"sbyCounter")||
      oshiIs(attacker,"S121-009")&&oshiExperience(1-p)>=6){done();return}
   const candidates=board.hand.filter(card=>{
     const def=botDefinition(card);
     if(def?.backup){
-      const blocked=autoRuleEntryBattleBuff(attacker)?.blocksBackup||autoRuleEntryBattleBuff(target)?.blocksBackup;
+      const blocked=autoRuleEntryBattleBuff(attacker)?.blocksBackup||autoRuleEntryBattleBuff(target)?.blocksBackup||sbyOwnTurnBonus(1-p,attacker);
       return !blocked&&board.level.length>=def.stats.level&&board.stock.length>=(def.backup.cost??def.stats.cost);
     }
     return !sfnActive(attacker,"oshiEventsLocked")&&def?.counter&&!autoRuleLegalPlay(p,card,"attack",def.type);
@@ -848,6 +849,16 @@ function autoRuleResolveReversals(reversals,done){
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
+      ...(sfnActive(target,"sbyStockReverse")&&stellaLevel(source)>players[owner].level.length?[{
+        owner:1-owner,label:"早出ししたバトル相手をストックへ",run:next=>{
+          const board=players[owner],zone=stellaStageSlot(board,source);
+          if(!zone){next();return}
+          stellaConfirm(1-owner,"バトル相手をストックに置く？",use=>{
+            if(use&&stellaMove(board,zone,source,"stock"))botMove(board,"stock",0,"waiting");
+            next();
+          });
+        }
+      }]:[]),
       ...stellaReverseMoves(owner,source,target,slot,sourceSlot),
       ...personaReverseActions(owner,source,target,slot,sourceSlot),
       ...(methode?[{owner,source,methode:true}]:[]),
@@ -944,7 +955,7 @@ function autoRuleAttack(p,zone,uid,type){
   const attacker=board[zone].at(-1),target=rival[opposite].at(-1);
   if(ruleBusy||attacker?.uid!==uid||!autoRuleAttackAllowed(p,zone,attacker)||
     !autoRuleAttackTypes(attacker,target,frierenExpansionGreatPerformance(p)).includes(type))return;
-  const adjustment=type==="direct"?1:type==="side"?-Math.max(0,stellaLevel(target)):0;
+  const adjustment=type==="direct"?1:type==="side"&&!sfnActive(attacker,"sbySide")?-Math.max(0,stellaLevel(target)):0;
   const targetUid=target?.uid;
   selected=null;attacker.orientation=90;match.bot.attacked=true;
   autoRuleAddTurnStat(attacker,"soul",adjustment);
@@ -1009,7 +1020,7 @@ function autoRuleAttack(p,zone,uid,type){
     let completedChecks=0;
     function trigger(remaining){
       if(!remaining){
-        if(completedChecks===2&&(oshiIs(attacker,"S107-035")||personaIs(attacker,"063")||sfnActive(attacker,"fernStarkDouble"))&&board.stock.length)botMove(board,"stock",board.stock.length-1,"waiting");
+        if(completedChecks===2&&(oshiIs(attacker,"S107-035")||personaIs(attacker,"063")||sfnActive(attacker,"fernStarkDouble")||sfnActive(attacker,"sbyDouble"))&&board.stock.length)botMove(board,"stock",board.stock.length-1,"waiting");
         checkpoint(counter);return
       }
       let revealed;
@@ -1037,8 +1048,8 @@ function autoRuleAttack(p,zone,uid,type){
     const context={opposingUid:targetUid,attackType:type,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
       splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
-    if(sfnActive(attacker,"fernStarkDouble"))attackActions.push({
-      label:"フェルン＆シュタルク・トリガーチェック2回",
+    if(sfnActive(attacker,"fernStarkDouble")||sfnActive(attacker,"sbyDouble"))attackActions.push({
+      label:sfnActive(attacker,"sbyDouble")?"卯月・トリガーチェック2回":"フェルン＆シュタルク・トリガーチェック2回",
       run:next=>{context.setTriggerChecks(2);next()}
     });
     attackActions.push(...botAttackTriggeredActions(p,attacker,context),...frierenHeiterAttackActions(p,attacker,context));
@@ -1291,6 +1302,7 @@ function autoRuleBotHasResourceCombo(p,climax){
     if(oshiIs(source,"S133-037"))return oshiOther(p,source).length>=2&&canSalvage(oshiAlly);
     if(oshiIs(source,"S133-043"))return board.deck.length>0&&oshiOther(p,source).length>0&&canSalvage(oshiAlly);
     if(stellaIs(source,"002"))return canSalvage(stellaAlly);
+    if(sbyIs(source,"W136-002"))return board.deck.length>0&&sbyAllies(p).length>=4;
     if(!board.deck.length)return false;
     if(stellaIs(source,"036")||stellaIs(source,"059"))return true;
     if(stellaIs(source,"095"))return Boolean(autoRuleBotAttackPlan(p,slot)?.wins);
@@ -1336,7 +1348,7 @@ function autoRuleBotMain(p,done){
         .filter(({card})=>!autoRuleLegalPlay(p,card,"main","character")&&
           personaBotMayDeploy(p,card));
       const reserved=reserveBrainstorm();
-      const isSupport=({definition:def})=>!!(def?.assist||def?.namedStageBuff||def?.cannotAttack||["SFN/S136-005","OSK/S133-079","PRS/S138-087"].includes(def?.cardNumber)||def?.effects?.some(effect=>effect.brainstorm));
+      const isSupport=({definition:def})=>!!(def?.assist||def?.namedStageBuff||def?.cannotAttack||["SFN/S136-005","OSK/S133-079","PRS/S138-087","SBY/W136-005"].includes(def?.cardNumber)||def?.effects?.some(effect=>effect.brainstorm));
       const combo=entry=>(entry.definition.stats.level===1||
         personaIs(entry.card,"061")&&board.stock.length>=2&&personaFront.some(front=>board[front].some(card=>personaIs(card,"061")))||
         personaIs(entry.card,"061")&&board.stock.length>=4&&board.hand.filter(card=>personaIs(card,"061")).length>=2||
@@ -1568,6 +1580,10 @@ function autoRuleBotMain(p,done){
       if(oshiAuditionCard(card))return stellaStage(p).every(oshiAlly)&&board.hand.length<6;
       if(botDefinition(card)?.oshiEvent)return board.hand.length<6&&
         !["mother-child","now","past"].includes(botDefinition(card).oshiEvent);
+      if(sbyIs(card,"W136-021")){
+        const target=board.level.length>=3?"W136-023":"W136-022";
+        return !board.hand.some(entry=>sbyIs(entry,target))&&board.deck.some(entry=>sbyIs(entry,target));
+      }
       if(personaIs(card,"092"))return personaBotPlaysFlame(p);
       if(frierenIs(card,"S136-048"))return true;
       if(botDefinition(card)?.frierenEvent)return frierenExpansionBotEvent(p,card);
