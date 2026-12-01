@@ -47,6 +47,12 @@ const connectDeckBuilder=(()=>{
       ["W127-038",2],["W127-084",4],["W127-063",4],["W127-T09",3],["W127-102",2],
       ["W127-109",1],["W127-025",4],["W127-058",4]
     ])},
+    lilyChoice:{deck:recipeDeck("ALL",[
+      ["S76-003",1],["S127-037",1],["S127-052",4],["S127-055",2],["S127-007",4],
+      ["S127-043",2],["S127-002",4],["S127-005",4],["S127-001",4],["S76-001",4],
+      ["S127-051",4],["S90-068",1],["S127-090",4],["S76-071",1],["S127-083",2],
+      ["S127-024",4],["S127-026",3],["S127-069",1]
+    ])},
     sbyUzuki:{url:"https://decklog.bushiroad.com/view/18M8K6",deck:recipeDeck("SBY",[
       ["W136-003",4],["W114-002",1],["W136-008",2],["W64-052",2],["W114-063",1],
       ["W136-018",1],["W136-005",3],["W136-014",1],["W136-002",4],["W136-P03S",1],
@@ -118,7 +124,7 @@ const connectDeckBuilder=(()=>{
   }
   const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
   const groups=deck=>new Set(Object.keys(deck).map(titleCode));
-  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ"};
+  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
   function showDeckTitle(deck){
