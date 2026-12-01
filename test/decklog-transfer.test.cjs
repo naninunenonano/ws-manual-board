@@ -83,6 +83,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("frieren-expansion.js"),context);
   vm.runInContext(read("oshi-effects.js"),context);
   vm.runInContext(read("sby-effects.js"),context);
+  vm.runInContext(read("lily-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
   vm.runInContext(importScript,context);
@@ -5663,4 +5664,91 @@ test("再びステージへ 広川 卯月は対応CXもコストにして2ダメ
   assert.equal(page.run("opponent.hand.length+':'+opponent.stock.length+':'+opponent.cx.length"),"0:0:0");
   assert.equal(page.run("opponent.waiting.at(-1).uid"),"cx");
   assert.equal(page.run("damage.flat().join()"),"0,2,uzuki,0,2,uzuki");
+});
+
+test("アサルトリリィ7枝1扉は指定の18種50枚でBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  page.click("openBotDeckEditor");
+  await page.settle();
+  page.click("editOpponentBotDeck");
+  page.get("botDeckPreset").value="lilyChoice";
+  page.click("applyBotDeckPreset");
+  assert.equal(page.get("builderTitleFilter").value,"ALL");
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("startEditedBotBattle");
+  assert.equal(page.run("match.phase"),"mulligan");
+  assert.equal(page.run("match.decks[1].cards.length"),18);
+  assert.equal(page.run("match.decks[1].cards.reduce((n,c)=>n+c.num,0)"),50);
+  const cx=page.run(`match.decks[1].cards.filter(c=>c.cx).map(c=>[botTriggerIcons(1,c)[0],c.num]).flat().join()`);
+  assert.equal(cx,"チョイス,4,チョイス,3,カムバック,1");
+});
+
+test("純白の夢結は攻撃時にソウルを9下げ、終了時に2点・3点・4点を別々に与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/S127-"+n});
+    const yuyu=lily("052","yuyu");
+    opponent.front0.push(yuyu);
+    opponent.back0.push(lily("051","ally"));
+    opponent.cx.push(lily("069","cx",true));
+    opponent.stock.push(lily("001","stock1"),lily("001","stock2"));
+    opponent.hand.push(lily("001","hand1"),lily("001","hand2"));
+    match.turn.player=1;
+    const damage=[];
+    botAbilityDamage=(target,amount,next,source)=>{damage.push([target,amount,source.uid]);next()};
+    botDispatch(yuyu,"on_attack_end",()=>{},1);
+    botDispatch(yuyu,"on_attack",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.stock.length"),2);
+  assert.equal(page.run("botStats(1,yuyu).soul"),-6);
+  page.run('botDispatch(yuyu,"on_attack_end",()=>{},1)');
+  assert.equal(page.run("opponent.stock.length+':'+opponent.hand.length"),"0:0");
+  assert.equal(page.run("damage.flat().join()"),"0,2,yuyu,0,3,yuyu,0,4,yuyu");
+});
+
+test("突き進む梨璃は前列の夢結の表向きマーカーになり、相手が残すCX2枚を選ぶ",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/S127-"+n});
+    const yuyu=lily("052","yuyu"),riri=lily("055","riri");
+    opponent.front0.push(yuyu);
+    opponent.front1.push(riri);
+    opponent.cx.push(lily("069","cx",true));
+    opponent.waiting.push(lily("001","recover-a"),lily("002","recover-b"));
+    own.waiting.push(card("032","cx-a",true),card("031","cx-b",true),
+      card("031","cx-c",true),card("016","character"));
+    own.deck.push(card("016","reserve"));
+    match.turn.player=1;
+    let resolved=false;
+    botDispatch(riri,"on_attack_end",()=>{resolved=true},1);
+  `);
+  assert.equal(page.run("yuyu.markers[0].card.uid+':'+yuyu.markers[0].faceUp"),"riri:true");
+  assert.equal(page.run("opponent.front1.length"),0);
+  assert.equal(page.run("opponent.hand.length"),2);
+  assert.equal(page.run("resolved"),false);
+  for(let i=0;i<2;i++){
+    const choice=page.get("dialogBody").children.find(el=>el.className?.includes("effect-card-choice"));
+    assert.ok(choice);
+    choice.onclick();
+  }
+  assert.equal(page.run("resolved"),true);
+  assert.equal(page.run("own.waiting.map(c=>c.uid).join()"),"cx-a,cx-b");
+  assert.equal(page.run("own.deck.map(c=>c.uid).sort().join()"),"character,cx-c,reserve");
+});
+
+test("ラプラスはメイン開始時にストック上のCXを出し、非CXを一番下に置く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/S127-"+n});
+    opponent.back0.push(lily("051","riri"));
+    opponent.stock.push(lily("001","old-stock"),lily("069","stock-cx",true));
+    opponent.waiting.push(lily("001","replace"));
+    opponent.deck.push(lily("001","reserve"));
+    match.turn.player=1;
+    match.turn.number++;
+    setTurnPhase("main");
+  `);
+  assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),"replace,old-stock");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"stock-cx");
 });

@@ -681,7 +681,7 @@ function autoRuleEntryBattleBuff(card){
 }
 function autoRuleCounter(p,attacker,target,done){
   const board=players[p];
-  if(attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||sfnActive(attacker,"sbyCounter")||sfnActive(target,"sbyCounter")||
+  if(attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||sfnActive(attacker,"sbyCounter")||sfnActive(target,"sbyCounter")||sfnActive(target,"lilyCounterLock")||
      oshiIs(attacker,"S121-009")&&oshiExperience(1-p)>=6){done();return}
   const candidates=board.hand.filter(card=>{
     const def=botDefinition(card);
@@ -846,6 +846,7 @@ function autoRuleResolveReversals(reversals,done){
       ...granted.map(()=>({owner:1-owner,target:source,slot:sourceSlot,clockSwap:true})),
       ...oshiReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...oshiTournamentReversals(owner,source,target),
+      ...botTriggeredActions(owner,source,"on_lily_opponent_reverse",{opposingUid:target.uid}).map(action=>({owner,...action})),
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
@@ -1303,6 +1304,8 @@ function autoRuleBotHasResourceCombo(p,climax){
     if(oshiIs(source,"S133-043"))return board.deck.length>0&&oshiOther(p,source).length>0&&canSalvage(oshiAlly);
     if(stellaIs(source,"002"))return canSalvage(stellaAlly);
     if(sbyIs(source,"W136-002"))return board.deck.length>0&&sbyAllies(p).length>=4;
+    if(lilyIs(source,"S127-002"))return canSalvage(lilyAlly);
+    if(lilyIs(source,"S127-007"))return lilyOthers(p,source).length>=2&&canSalvage(lilyAlly);
     if(!board.deck.length)return false;
     if(stellaIs(source,"036")||stellaIs(source,"059"))return true;
     if(stellaIs(source,"095"))return Boolean(autoRuleBotAttackPlan(p,slot)?.wins);
@@ -1348,11 +1351,12 @@ function autoRuleBotMain(p,done){
         .filter(({card})=>!autoRuleLegalPlay(p,card,"main","character")&&
           personaBotMayDeploy(p,card));
       const reserved=reserveBrainstorm();
-      const isSupport=({definition:def})=>!!(def?.assist||def?.namedStageBuff||def?.cannotAttack||["SFN/S136-005","OSK/S133-079","PRS/S138-087","SBY/W136-005"].includes(def?.cardNumber)||def?.effects?.some(effect=>effect.brainstorm));
+      const isSupport=({definition:def})=>!!(def?.assist||def?.namedStageBuff||def?.cannotAttack||["SFN/S136-005","OSK/S133-079","PRS/S138-087","SBY/W136-005","ALL/S127-005"].includes(def?.cardNumber)||def?.effects?.some(effect=>effect.brainstorm));
       const combo=entry=>(entry.definition.stats.level===1||
         personaIs(entry.card,"061")&&board.stock.length>=2&&personaFront.some(front=>board[front].some(card=>personaIs(card,"061")))||
         personaIs(entry.card,"061")&&board.stock.length>=4&&board.hand.filter(card=>personaIs(card,"061")).length>=2||
-        frierenIs(entry.card,"S128-003")&&frierenOther(p,entry.card).length>=2)&&
+        frierenIs(entry.card,"S128-003")&&frierenOther(p,entry.card).length>=2||
+        /^ALL\/S127-(?:007|052|055)$/.test(entry.definition.cardNumber))&&
         autoRuleBotHasCombo(entry.card,board.hand);
       let candidate;
       if(back&&!occupant){
@@ -1752,7 +1756,8 @@ function autoRuleBotStep(){
         stellaStageSlot(board,card).startsWith("front")&&oshiCanMove(card));
       const keepForRetreat=canRetreat&&!alreadyAttacked&&plans.some(plan=>plan.survives&&
         !plan.attacker.gainedAbilities?.includes("frieren-reverse-retreat"));
-      const score=plan=>autoRuleBotAttackScore(plan)+personaDirectPriority(p,plan)-(keepForRetreat&&plan.wins&&
+      const score=plan=>autoRuleBotAttackScore(plan)+personaDirectPriority(p,plan)+lilyBotAttackPriority(p,plan.attacker,plans)-
+        (keepForRetreat&&plan.wins&&
         plan.attacker.gainedAbilities?.includes("frieren-reverse-retreat")?11000:0);
       const [plan]=plans.sort((a,b)=>score(b)-score(a));
       if(!plan){recordBotBattleAction("アタック終了",p);encoreAction("enter");break}

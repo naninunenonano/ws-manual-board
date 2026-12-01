@@ -1,0 +1,285 @@
+"use strict";
+
+const lilyIs=(card,number)=>card?.id?.startsWith("ALL/")&&sameBotCardNumber(card.id,"ALL/"+number);
+const lilyAlly=card=>{
+  const definition=botDefinition(card);
+  return definition?.type==="character"&&definition.traits?.includes("リリィ");
+};
+const lilyOthers=(p,source)=>stellaStage(p).filter(card=>card!==source&&lilyAlly(card));
+const lilyCx=(p,number)=>players[p].cx.some(card=>lilyIs(card,number));
+
+function lilyPower(p,card){
+  if(!card?.faceUp||!lilyAlly(card)||!stellaStageSlot(players[p],card))return 0;
+  const others=lilyOthers(p,card),ownTurn=match.turn.player===p;
+  let power=ownTurn?1000*others.filter(card=>lilyIs(card,"S127-005")).length:0;
+  if(lilyIs(card,"S127-002")&&others.length>=2)power+=5000;
+  if(lilyIs(card,"S127-043")&&others.length>=4)power+=7500;
+  if(lilyIs(card,"S76-003")&&ownTurn&&others.length)power+=2500;
+  if((lilyIs(card,"S127-007")&&ownTurn||lilyIs(card,"S127-052"))&&stellaStage(p).every(lilyAlly)){
+    power+=lilyIs(card,"S127-052")?3000:6000;
+  }
+  return power;
+}
+function lilyRecover(p,max,done){
+  const board=players[p];
+  const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(lilyAlly));
+  sfnChooseMany(p,"控え室から手札に戻す《リリィ》",candidates,max,picks=>{
+    for(const card of picks)stellaMove(board,"waiting",card,"hand");
+    done();
+  });
+}
+function lilyLook(p,max,limit,done){
+  const board=players[p];
+  botLookUpTo(p,max,viewed=>{
+    const candidates=autoRuleBotOrderOpening(p,viewed.filter(lilyAlly));
+    sfnChooseMany(p,"手札に加える《リリィ》",candidates,limit,picks=>
+      stellaShow(p,"手札に加えるカードを公開",picks,()=>{
+        for(const card of viewed)stellaMove(board,"deck",card,picks.includes(card)?"hand":"waiting");
+        resolveBoardRules(p,()=>done(picks.length));
+      }));
+  });
+}
+function lilyClockCost(p,done,resolve){
+  const board=players[p];
+  sfnPay(p,"1ストックと山札上1枚をクロックへ",1,0,()=>true,()=>
+    botRevealTop(p,card=>{card.faceUp=true;board.clock.push(card)},found=>
+      found&&isMatchActive()&&board.level.length<4?resolve():done()),done);
+}
+function lilyLaplace(p,done){
+  const board=players[p],top=board.stock.at(-1);
+  if(!top){done();return}
+  function replace(){
+    stellaMove(board,"stock",top,"waiting");
+    const options=p===1?[...board.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):board.waiting;
+    stellaChoose(p,"ストックの一番下に置くカード",options,card=>{
+      if(card)stellaMove(board,"waiting",card,"stock","bottom");
+      done();
+    });
+  }
+  if(p===1){if(top.cx&&board.waiting.some(card=>!card.cx))replace();else done();return}
+  const body=showResolution("ラプラス・ストックの一番上を確認",[top]);
+  deckButton(body,"ストックに戻す",()=>{closeResolution();done()});
+  deckButton(body,"控え室に置く",()=>{closeResolution();replace()});
+}
+function lilyShift(p,source,done){
+  const board=players[p],position=board.clock.indexOf(source);
+  if(position<0){done();return}
+  stellaChoose(p,"シフトでクロックの槿と入れ替える青の手札",board.hand.filter(c=>
+    botDefinition(c)?.color==="青"),cost=>{
+    if(cost){
+      const index=board.hand.indexOf(cost);
+      board.clock[position]=cost;
+      board.hand[index]=source;
+      cost.faceUp=true;
+      recordBotBattleAction("シフトでクロックと手札を入れ替え",p,[source,cost]);
+    }
+    done();
+  },{optional:true});
+}
+function lilyStartMain(){
+  if(!isMatchActive()||!isAutoRules()||match.turn.phase!=="main")return false;
+  const p=match.turn.player,key="lily-main-start:"+match.turn.number;
+  if(match.bot.uses[key])return false;
+  match.bot.uses[key]=true;
+  const actions=[
+    ...autoRuleBoardActions(p,"lily_main_start"),
+    ...players[p].clock.filter(card=>card.faceUp).flatMap(card=>botTriggeredActions(p,card,"lily_shift"))
+  ];
+  if(!actions.length)return false;
+  runRuleOperation(done=>botResolveTriggered(p,actions,done));
+  return true;
+}
+function lilyCompress(p,done){
+  const rival=players[1-p];
+  sfnChooseMany(1-p,"控え室に残すクライマックス",rival.waiting.filter(card=>card.cx),2,keep=>{
+    for(const card of [...rival.waiting])if(!keep.includes(card))stellaMove(rival,"waiting",card,"deck");
+    shuffle(rival.deck);
+    done();
+  },{optional:false});
+}
+function lilyBotAttackPriority(p,attacker,plans){
+  if(!lilyIs(attacker,"S127-055")||!lilyCx(p,"S127-069"))return 0;
+  const yuyuReady=plans.some(plan=>lilyIs(plan.attacker,"S127-052"));
+  const waiting=players[1-p].waiting;
+  return yuyuReady&&waiting.some(card=>!card.cx)?20000:0;
+}
+function lilyPlaceMarker(p,source,host){
+  const board=players[p],slot=stellaStageSlot(board,source);
+  if(!slot)return false;
+  board[slot].splice(board[slot].indexOf(source),1);
+  for(const marker of source.markers??[]){
+    marker.card.faceUp=true;
+    board[botMarkerExitZone(marker)].push(marker.card);
+  }
+  delete source.markers;
+  autoRuleStageChange(source,slot,"marker",p);
+  source.orientation=0;
+  (host.markers??=[]).push({card:source,faceUp:true});
+  recordBotBattleAction("梨璃を夢結の表向きマーカーにする",p,[source,host]);
+  return true;
+}
+function lilyCounterLock(p,done){
+  stellaChoose(p,"手札からのカウンターを封じる相手キャラ",stellaStage(1-p).filter(stellaCanTarget),card=>{
+    if(card)sfnApply(card,"lilyCounterLock");
+    done();
+  });
+}
+function lilyCxSwap(p,done){
+  const board=players[p];
+  const plan=autoRuleBotEarlyPlan(p);
+  const desired=board.level.length>=3?"ALL/S127-069":board.level.length===2?"ALL/S127-026":plan?.cx;
+  const choices=p===1?board.deck.filter(card=>card.cx&&sameBotCardNumber(card.id,desired)):board.deck.filter(card=>card.cx);
+  if(p===1&&(!choices.length||board.hand.some(card=>sameBotCardNumber(card.id,desired)))){done();return}
+  if(!board.hand.some(card=>card.cx)){done();return}
+  sfnPay(p,"CX交換に1ストック払う？",1,0,()=>true,()=>
+    stellaChoose(p,"山札のCXを選ぶ",choices,entry=>{
+      function finish(){shuffle(board.deck);done()}
+      if(!entry){finish();return}
+      stellaChoose(p,"手札のCXを選ぶ",board.hand.filter(card=>card.cx),cost=>{
+        if(!cost){finish();return}
+        stellaShow(p,"交換するCX",[entry,cost],()=>{
+          stellaMove(board,"hand",cost,"deck");
+          stellaMove(board,"deck",entry,"hand");
+          finish();
+        });
+      },{optional:true});
+    },{optional:true}),done);
+}
+const lilyActions={
+  "lily-kanae-look":(p,card,done)=>{
+    if(card.stellaEntryTurn!==match.turn.number){done();return}
+    sfnPay(p,"手札1枚で山札を確認する",0,1,()=>true,()=>
+      lilyLook(p,4,2,count=>count===2?stellaDiscard(p,done):done()),done);
+  },
+  "lily-sachie-combo":(p,card,done,context)=>{
+    if(!lilyCx(p,"S127-024")){done();return}
+    lilyRecover(p,1,()=>{
+      if(context.hasDoubleTrigger?.()){done();return}
+      autoRuleTriggerCount(p,1,count=>{if(count===2)context.setTriggerChecks?.(2);done()});
+    });
+  },
+  "lily-raimu-bond":(p,card,done)=>{
+    const filter=entry=>lilyIs(entry,"S127-002");
+    if(p===1&&!players[p].waiting.some(filter)){done();return}
+    sfnPay(p,"絆に1ストック払う？",1,0,()=>true,()=>stellaSalvage(p,filter,done),done);
+  },
+  "lily-raimu-search":(p,card,done)=>{
+    const standing=stellaStage(p).filter(entry=>entry.orientation===0);
+    if(standing.length<2){done();return}
+    sfnPay(p,"控え室に置く来夢",0,1,entry=>lilyIs(entry,"S127-005"),()=>
+      sfnChooseMany(p,"レストするキャラを2枚選ぶ",standing,2,picks=>{
+        for(const entry of picks)entry.orientation=90;
+        frierenSearch(p,"山札の《リリィ》を選ぶ",lilyAlly,done);
+      },{optional:false}),done);
+  },
+  "lily-kanae-combo":(p,card,done)=>{
+    if(!lilyCx(p,"S127-026")||lilyOthers(p,card).length<2){done();return}
+    const rival=players[1-p];
+    lilyRecover(p,1,()=>stellaChoose(p,"相手の山札の上に置くカード",
+      p===1?rival.waiting.filter(entry=>!entry.cx):rival.waiting,target=>{
+        if(target){
+          recordBotBattleAction("相手の山札の上へ置く",p,[target]);
+          stellaMove(rival,"waiting",target,"deck");
+        }
+        done();
+      },{optional:true}));
+  },
+  "lily-tazusa-mume-entry":(p,card,done)=>{
+    const options=[
+      ["1枚まで引き、相手のカウンターを封じる",()=>stellaConfirm(p,"1枚引く？",use=>
+        use?stellaDraw(p,1,()=>lilyCounterLock(p,done)):lilyCounterLock(p,done))],
+      ["相手のストックを入れ替える",()=>sfnPay(p,"1ストック払う？",1,0,()=>true,()=>resolveKoukei(p,done),done)]
+    ];
+    if(p===1&&players[p].stock.length&&players[1-p].stock.length>=5)options.reverse();
+    sfnChoice(p,"鶴紗＆梅・登場時",options,done);
+  },
+  "lily-sesuyo-loot":(p,card,done)=>lilyOthers(p,card).length<2?done():
+    stellaConfirm(p,"2枚引いて手札を2枚捨てる？",use=>use?stellaDraw(p,2,()=>
+      stellaDiscard(p,()=>stellaDiscard(p,done))):done()),
+  "lily-sesuyo-sort":(p,card,done)=>lilyOthers(p,card).length?sfnSortTop(p,p,3,done,{mill:false}):done(),
+  "lily-riri-laplace":(p,card,done)=>lilyLaplace(p,done),
+  "lily-yuyu-declare":(p,card,done)=>{
+    if(lilyCx(p,"S127-069")&&lilyOthers(p,card).length){
+      autoRuleAddTurnStat(card,"soul",-9);
+      sfnApply(card,"lilyYuyuDamage");
+    }
+    done();
+  },
+  "lily-yuyu-finish":(p,card,done)=>sfnActive(card,"lilyYuyuDamage")?
+    sfnPay(p,"2ストックと手札2枚を払う",2,2,()=>true,()=>sfnDamage(p,[2,3,4],done,card),done):done(),
+  "lily-riri-cx":(p,card,done)=>sfnTakeWaiting(p,entry=>lilyIs(entry,"S127-069"),done),
+  "lily-riri-compress":(p,card,done)=>{
+    if(!lilyCx(p,"S127-069")||!lilyOthers(p,card).length){done();return}
+    const hosts=botSlots.slice(0,3).flatMap(slot=>players[p][slot]).filter(entry=>entry.faceUp&&lilyIs(entry,"S127-052"));
+    stellaChoose(p,"梨璃を下に置く前列の夢結",hosts,host=>{
+      if(!host||!lilyPlaceMarker(p,card,host)){done();return}
+      lilyRecover(p,2,()=>lilyCompress(p,done));
+    },{optional:true});
+  },
+  "lily-azami-swap":(p,card,done)=>lilyCxSwap(p,done),
+  "lily-azami-shift":lilyShift,
+  "lily-makina-mill":(p,card,done)=>{
+    if(!lilyOthers(p,card).length){done();return}
+    frierenMill(p,1,false,own=>frierenMill(1-p,1,false,rival=>{
+      if([...own,...rival].some(entry=>entry.cx||stellaName(entry)==="“クエレブレ”緋紅"))lilyRecover(p,1,done);
+      else done();
+    }));
+  },
+  "lily-makina-power":(p,card,done)=>{
+    if(lilyOthers(p,card).length)autoRuleAddTurnStat(card,"power",2000);
+    done();
+  },
+  "lily-shenlin-reverse":(p,card,done,{opposingUid})=>{
+    const rival=players[1-p],target=stellaStage(1-p).find(entry=>entry.uid===opposingUid);
+    if(!target||stellaLevel(target)>0||!rival.clock.length){done();return}
+    stellaConfirm(p,"相手のクロック上とバトル相手を入れ替える？",use=>{
+      if(!use){done();return}
+      stellaMove(rival,"clock",rival.clock.at(-1),"waiting");
+      stellaMove(rival,stellaStageSlot(rival,target),target,"clock");
+      resolveBoardRules(1-p,done);
+    });
+  },
+  "lily-shenlin-look":(p,card,done)=>lilyClockCost(p,done,()=>lilyLook(p,2,2,()=>done())),
+  "lily-tazusa-memory":(p,card,done,{opposingUid})=>{
+    const rival=players[1-p],target=stellaStage(1-p).find(entry=>entry.uid===opposingUid);
+    if(!target||match.turn.player!==p||!lilyOthers(p,card).length){done();return}
+    stellaConfirm(p,"リバースしたバトル相手を思い出にする？",use=>{
+      if(use)stellaMove(rival,stellaStageSlot(rival,target),target,"memory");
+      done();
+    });
+  },
+  "lily-tazusa-heal":(p,card,done)=>{
+    const board=players[p];
+    if(!board.clock.length){done();return}
+    sfnPay(p,"クロック上をストックに置く手札コスト",0,1,()=>true,()=>{
+      stellaMove(board,"clock",board.clock.at(-1),"stock");
+      done();
+    },done);
+  },
+  "lily-mume-memory":(p,card,done)=>{
+    function limit(owner,next){
+      const board=players[owner];
+      if(board.memory.length<=4){next();return}
+      sfnChooseMany(owner,"残す思い出を4枚選ぶ",board.memory,4,keep=>{
+        for(const entry of [...board.memory])if(!keep.includes(entry))stellaMove(board,"memory",entry,"waiting");
+        next();
+      },{optional:false});
+    }
+    limit(p,()=>limit(1-p,done));
+  },
+  "lily-mume-look":(p,card,done)=>sfnPay(p,"山札確認の手札コスト",0,1,()=>true,()=>
+    stellaLookAndTake(p,4,entry=>stellaLevel(entry)>=1,false,done),done),
+  "lily-riri-retreat":(p,card,done)=>{
+    const board=players[p],from=stellaStageSlot(board,card);
+    const slots=botSlots.slice(3).filter(slot=>!board[slot].length&&slot!==from);
+    if(!from||!slots.length||!oshiCanMove(card)){done();return}
+    sfnPay(p,"1ストックで後列に移動する？",1,0,()=>true,()=>{
+      sfnChoice(p,"移動先の枠",slots.map(slot=>[labels[slot],()=>{
+        stellaMove(board,from,card,slot);
+        done();
+      }]),done);
+    },done);
+  },
+  "lily-riri-recover":(p,card,done)=>sfnPay(p,"手札を捨て、梨璃を控え室に置く",0,1,()=>true,
+    ()=>stellaSalvage(p,lilyAlly,done),done,{extra:()=>oshiRemoveSource(p,card)})
+};
