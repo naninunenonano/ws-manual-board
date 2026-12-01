@@ -47,6 +47,12 @@ const connectDeckBuilder=(()=>{
       ["W127-038",2],["W127-084",4],["W127-063",4],["W127-T09",3],["W127-102",2],
       ["W127-109",1],["W127-025",4],["W127-058",4]
     ])},
+    sbyUzuki:{url:"https://decklog.bushiroad.com/view/18M8K6",deck:recipeDeck("SBY",[
+      ["W136-003",4],["W114-002",1],["W136-008",2],["W64-052",2],["W114-063",1],
+      ["W136-018",1],["W136-005",3],["W136-014",1],["W136-002",4],["W136-P03S",1],
+      ["W136-004",1],["W136-009",4],["W114-001",4],["W136-001",4],["W114-047",4],
+      ["W114-064",1],["W136-054",1],["W136-082",1],["W136-021",2],["W136-022",4],["W136-023",4]
+    ])},
     personaWonder:{url:"https://www.ws-cardlist.com/?p=28426",deck:recipeDeck("PRS",[
       ["S138-059",4],["S138-062",3],["S138-063",3],["S138-064",4],["S138-069",3],["S138-072",2],
       ["S138-073",4],["S138-083",3],["S138-084",3],["S138-075",1],["S138-087",1],
@@ -112,7 +118,7 @@ const connectDeckBuilder=(()=>{
   }
   const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
   const groups=deck=>new Set(Object.keys(deck).map(titleCode));
-  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ"};
+  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
   function showDeckTitle(deck){
@@ -187,6 +193,7 @@ const connectDeckBuilder=(()=>{
         const suffix=id===card.cardNumber?"":id.split("-").at(-1).replace(/^[A-Z]*\d+/,"");
         if(/^SFN\/S(?:108|128)-065[AB]$/.test(id))return "通常 "+id.at(-1);
         if(/^OSK\/S133-10[5-8]S?$/.test(id))return suffix==="S"?"PR（箔押し）":"PR";
+        if(/^SBY\/W136-P03(?:S|EX)$/.test(id))return suffix==="S"?"PR（箔押し）":"PR+（サイン）";
         if(isPromo)return {S:"PR（箔押し）",EX:"PR+（サイン）"}[suffix]??(suffix||"通常");
         return {S:"SR",R:"RRR"}[suffix]??(suffix||"通常");
       });

@@ -82,6 +82,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("frieren-effects.js"),context);
   vm.runInContext(read("frieren-expansion.js"),context);
   vm.runInContext(read("oshi-effects.js"),context);
+  vm.runInContext(read("sby-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
   vm.runInContext(importScript,context);
@@ -5567,4 +5568,99 @@ test("Happy Summer ルビーの連動で思い出は両側の盤面で裏向き�
   assert.equal(page.run("rivalChoice.disabled"),true);
   assert.equal(page.run("typeof rivalChoice.onclick"),"undefined");
   assert.equal(page.run("rivalChoice.children[1].textContent"),"裏向き");
+});
+
+test("青ブタ『卯‼️』は指定の21種50枚をプリセットから読み込みBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  page.click("openBotDeckEditor");
+  await page.settle();
+  page.click("editOpponentBotDeck");
+  page.get("botDeckPreset").value="sbyUzuki";
+  page.click("applyBotDeckPreset");
+  assert.equal(page.get("builderTitleFilter").value,"SBY");
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("startEditedBotBattle");
+  assert.equal(page.run("match.phase"),"mulligan");
+  assert.equal(page.run("match.decks[1].cards.length"),21);
+  assert.equal(page.run("match.decks[1].cards.reduce((n,card)=>n+card.num,0)"),50);
+  assert.equal(page.run("match.decks[1].cards.filter(card=>card.cx).reduce((n,card)=>n+card.num,0)"),8);
+  assert.equal(page.run('match.decks[1].cards.find(card=>card.id==="SBY/W136-P03S").num'),1);
+});
+
+test("青ブタの卯月はチョイス配置で味方を強化し、別の卯月はトリガーにチョイスを得る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const sby=(n,uid,cx=false)=>({...card("",uid,cx),id:"SBY/W136-"+n});
+    const support=sby("005","support");
+    const uzuki=sby("002","uzuki");
+    const trigger=sby("009","trigger");
+    opponent.front0.push(uzuki);
+    opponent.front1.push(sby("001","ally1"));
+    opponent.back0.push(support);
+    opponent.back1.push(sby("001","ally2"));
+    match.turn.player=1;
+    const before=botTriggerIcons(1,trigger).join();
+    opponent.cx.push(sby("022","cx",true));
+    botDispatch(support,"own_cx_placed",()=>{},1);
+  `);
+  assert.equal(page.run("before"),"");
+  assert.equal(page.run("botTriggerIcons(1,trigger).join()"),"チョイス");
+  assert.equal(page.run("support.orientation"),90);
+  assert.equal(page.run('sfnActive(uzuki,"sbyDouble")'),true);
+  assert.equal(page.run("botStats(1,uzuki).power"),8500);
+  assert.equal(page.run("stellaStage(1).filter(c=>sfnActive(c,'sbyDouble')).length"),2);
+  page.run(`
+    opponent.deck.push(sby("001","reserve"),sby("022","top-cx",true),sby("009","keep"),sby("021","get"));
+    let resolved=false;
+    botDispatch(uzuki,"on_attack",()=>{resolved=true},1);
+  `);
+  assert.equal(page.run("resolved"),true);
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"get");
+  assert.equal(page.run("opponent.deck.map(c=>c.uid).join()"),"reserve,top-cx,keep");
+});
+
+test("のどかのアタック終了時連動で入れ替わった卯月はスタンド状態で登場し山札上をストックにできる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const sby=(n,uid,cx=false)=>({...card("",uid,cx),id:"SBY/W136-"+n});
+    const nodoka={...sby("003","nodoka"),orientation:90};
+    const returnUzuki=sby("008","return");
+    opponent.front0.push(nodoka);
+    opponent.back0.push(sby("005","cost-stage"));
+    opponent.waiting.push(returnUzuki);
+    opponent.cx.push(sby("023","cx",true));
+    opponent.hand.push(sby("009","cost-hand"),sby("001","keep1"),sby("001","keep2"));
+    opponent.stock.push(...Array.from({length:3},(_,i)=>sby("009","stock"+i)));
+    opponent.deck.push(sby("001","reserve"),sby("009","top"));
+    match.turn.player=1;
+    let resolved=false;
+    botDispatch(nodoka,"on_attack_end",()=>{resolved=true},1);
+  `);
+  assert.equal(page.run("resolved"),true);
+  assert.equal(page.run("opponent.front0[0].uid+':'+opponent.front0[0].orientation"),"return:0");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"cost-hand,cost-stage,nodoka");
+  assert.equal(page.run("opponent.stock.at(-1).uid"),"top");
+  assert.equal(page.run('sfnActive(returnUzuki,"sbyStagePower")'),true);
+});
+
+test("再びステージへ 広川 卯月は対応CXもコストにして2ダメージを2回処理する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const sby=(n,uid,cx=false)=>({...card("",uid,cx),id:"SBY/W136-"+n});
+    const uzuki=sby("008","uzuki");
+    opponent.front0.push(uzuki);
+    opponent.cx.push(sby("023","cx",true));
+    opponent.hand.push(sby("001","cost1"),sby("001","cost2"));
+    opponent.stock.push(...Array.from({length:3},(_,i)=>sby("009","stock"+i)));
+    match.turn.player=1;
+    const damage=[];
+    botAbilityDamage=(target,amount,next,source)=>{damage.push([target,amount,source.uid]);next()};
+    let resolved=false;
+    botDispatch(uzuki,"on_attack_end",()=>{resolved=true},1);
+  `);
+  assert.equal(page.run("resolved"),true);
+  assert.equal(page.run("opponent.hand.length+':'+opponent.stock.length+':'+opponent.cx.length"),"0:0:0");
+  assert.equal(page.run("opponent.waiting.at(-1).uid"),"cx");
+  assert.equal(page.run("damage.flat().join()"),"0,2,uzuki,0,2,uzuki");
 });
