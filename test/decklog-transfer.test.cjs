@@ -5556,7 +5556,7 @@ test("Happy Summer ルビーの連動で思い出は両側の盤面で裏向き�
   `);
   assert.equal(page.get("dialogTitle").textContent,"Happy Summer ルビーのCXコンボ");
   assert.equal(page.run("own.memory.filter(c=>!c.faceUp).length"),4);
-  assert.equal(page.run("botStats(0,ruby).power"),12000);
+  assert.equal(page.run("botStats(0,ruby).power"),13000);
   page.run(`
     const memoryView=document.createElement("div");
     appendZonePreview(memoryView,own.memory[0],"memory",side);
@@ -5751,4 +5751,78 @@ test("ラプラスはメイン開始時にストック上のCXを出し、非CX�
   `);
   assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),"replace,old-stock");
   assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"stock-cx");
+});
+
+
+test("巡遊者 アヤメはアタック時に特徴を問わず自分のキャラ1枚を＋1000する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ayame=card("T12S","ayame");
+    const ruby={...card("","ruby"),id:"OSK/S133-030"};
+    own.front0.push(ayame);
+    own.back0.push(ruby);
+    botDispatch(ayame,"on_attack",()=>{});
+  `);
+  ruleButton(page,"2．Happy Summer ルビー");
+  assert.equal(page.run("botStats(0,ruby).power"),11000);
+  assert.equal(page.run("botStats(0,ayame).power"),1000);
+});
+
+test("巡遊者 アヤメは舞台から控え室に置かれた時だけ誘発し、コストを払って山札を2枚まで見られる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    own.hand.push(card("T12","discard"));
+    own.front0.push(card("T12","ayame"));
+    own.stock.push(card("016","stock"));
+    own.deck.push(card("016","unseen"),card("032","cx",true),card("T12","take"),card("016","clock"));
+    runRuleOperation(done=>{botMove(own,"hand",0,"waiting");done()});
+  `);
+  assert.ok(!page.get("dialog").open);
+  page.run('runRuleOperation(done=>{botMove(own,"front0",0,"waiting");done()})');
+  ruleButton(page,"使う");
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"1．巡遊者 アヤメ");
+  ruleButton(page,"確認して進む"); // 残りのCXは選べない
+  ruleButton(page,"確認して進む"); // 選んだカードを公開
+  assert.equal(page.run("own.stock.length"),0);
+  assert.equal(page.run("own.clock.map(c=>c.uid).join()"),"clock");
+  assert.equal(page.run("own.hand.map(c=>c.uid).join()"),"take");
+  assert.equal(page.run("own.waiting.map(c=>c.uid).join()"),"discard,ayame,stock,cx");
+  assert.equal(page.run("own.deck.map(c=>c.uid).join()"),"unseen");
+});
+
+test("Botの巡遊者 アヤメは対応特徴のキャラを2枚とも手札に加えられる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    opponent.front0.push(card("T12","ayame"));
+    opponent.stock.push(card("016","stock"));
+    opponent.deck.push(card("016","unseen"),card("T12","first"),card("T12S","second"),card("016","clock"));
+    runRuleOperation(done=>{botMove(opponent,"front0",0,"waiting");done()});
+  `);
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).sort().join()"),"first,second");
+  assert.equal(page.run("opponent.clock.map(c=>c.uid).join()"),"clock");
+});
+
+test("CX置場の永続効果は自分の舞台だけにパワー＋1000とソウル＋1を適用する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const rightRuby={...card("","right-ruby"),id:"OSK/S133-030"};
+    const leftRuby={...card("","left-ruby"),id:"OSK/S133-030",botPower:13500};
+    const rivalRuby={...card("","rival-ruby"),id:"OSK/S133-030"};
+    own.front2.push(rightRuby);
+    own.front0.push(leftRuby);
+    opponent.front0.push(rivalRuby);
+    const rubyStats=()=>[[0,rightRuby],[0,leftRuby],[1,rivalRuby]].map(([p,ruby])=>{
+      const {power,soul}=botStats(p,ruby);
+      return power+":"+soul;
+    }).join(",");
+  `);
+  assert.equal(page.run("rubyStats()"),"10000:2,13500:2,10000:2");
+  for(const number of ["OSK/S133-058","OSK/S133-058A","SFN/S128-023"]){
+    page.run(`own.cx.push({...card("","cx",true),id:${JSON.stringify(number)}})`);
+    assert.equal(page.run("rubyStats()"),"11000:3,14500:3,10000:2",number);
+    page.run("own.cx.pop()");
+    assert.equal(page.run("rubyStats()"),"10000:2,13500:2,10000:2",number);
+  }
 });

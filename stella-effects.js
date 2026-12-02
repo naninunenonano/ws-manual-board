@@ -415,6 +415,24 @@ function stellaLookAndTakeSeveral(p,max,limit,done){
   });
 }
 
+function stellaTrialAyameExit(p,source,done){
+  const board=players[p];
+  if(!board.stock.length||(!board.deck.length&&!board.waiting.length)){done();return}
+  if(p===1&&board.level.length===3&&board.clock.length>=6){done();return}
+  stellaConfirm(p,"巡遊者 アヤメ・1ストックを払い、山札の上1枚をクロックに置く？",use=>{
+    if(!use){done();return}
+    autoRulePay(p,1);
+    botRevealTop(p,top=>{
+      top.faceUp=true;
+      board.clock.push(top);
+      recordBotMovement(p,top,"deck","clock");
+    },found=>{
+      if(!found||board.level.length>=4){done();return}
+      stellaLookAndTakeSeveral(p,2,2,done);
+    });
+  });
+}
+
 function stellaPayCombo(p,title,cost,filter,apply,done){
   const board=players[p];
   const candidates=board.hand.filter(filter);
@@ -1054,6 +1072,8 @@ function stellaNanohaRetreat(p,source,done){
 }
 
 const stellaActions={
+  "stella-trial-ayame-power":(p,source,done)=>stellaAllyPower(p,done,1000,card=>botDefinition(card)?.type==="character"),
+  "stella-trial-ayame-exit":stellaTrialAyameExit,
   "stella-nazuna-top-or-bottom":stellaNazunaOrder,"stella-nazuna-recover":stellaNazunaRecover,
   "stella-chitose-console":(p,source,done)=>stellaCharacterConsole(p,done),
   "stella-chitose-cycle":(p,source,done)=>stellaPayCombo(p,"対応特徴の手札1枚を捨てて1枚引く",0,stellaAlly,
