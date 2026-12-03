@@ -440,6 +440,7 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
   if(!ignoreColor&&def.color&&(type==="climax"||level>0)&&
     !(type==="event"&&stellaStage(p).some(source=>frierenIs(source,"S136-001")))&&![...board.level,...board.clock].some(c=>botDefinition(c)?.color===def.color))
     return "レベル置場かクロックに同じ色が必要です";
+  if(navelIs(card,"036")&&stellaStage(p).some(ally=>sfnNamed(ally,"サーシャ")))return "サーシャが舞台にいる間はプレイできません";
   if(def.oshiEvent)return oshiEventError(p,def);
   if(def.frierenEvent){
     if(phase==="main"&&def.counter)return "カウンターステップで使用します";
@@ -495,7 +496,7 @@ function autoRuleResolvePlay(p,index,zone,done){
     autoRuleDispatchBoard(1-p,"opponent_cx_placed",finish));
   else botStageEntry(p,card,"hand",finish);
 }
-const autoRuleEventEffects=Object.freeze({"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
+const autoRuleEventEffects=Object.freeze({"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
   if(definition?.sbyEvent==="song")return sbySong;
   if(definition?.oshiEvent)return oshiEvents[definition.oshiEvent];
@@ -632,7 +633,8 @@ function autoRuleAttackAllowed(p,zone,card){
 }
 function autoRuleAttackTypes(card,target,forcedFront=false){
   if(!target)return ["direct"];
-  return forcedFront||botDefinition(card)?.cannotSideAttack?["front"]:["front","side"];
+  const noSide=stellaStage(match.turn.player).some(source=>navelIs(source,"014"));
+  return forcedFront||noSide||botDefinition(card)?.cannotSideAttack?["front"]:["front","side"];
 }
 function autoRuleAskAttack(p,zone,index){
   const card=players[p][zone][index];
@@ -1050,6 +1052,11 @@ function autoRuleAttack(p,zone,uid,type){
     const context={opposingUid:targetUid,attackType:type,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
       splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
+    if(navelAlly(attacker)){
+      for(const ally of navelOthers(p,attacker)){
+        attackActions.push(...botTriggeredActions(p,ally,"on_navel_ally_attack",context));
+      }
+    }
     if(sfnActive(attacker,"fernStarkDouble")||sfnActive(attacker,"sbyDouble"))attackActions.push({
       label:sfnActive(attacker,"sbyDouble")?"卯月・トリガーチェック2回":"フェルン＆シュタルク・トリガーチェック2回",
       run:next=>{context.setTriggerChecks(2);next()}
@@ -1457,10 +1464,10 @@ function autoRuleBotMain(p,done){
     const candidates=[...rear,...botSlots.slice(0,3).map(slot=>board[slot].at(-1))];
     if(brainstorms<2){
       for(const source of candidates){
-        if(source?.orientation!==0)continue;
+        if(!source?.faceUp)continue;
         const personaBrainstorm=personaIs(source,"062");
         const brainstorm=botDefinition(source)?.effects?.find(effect=>effect.brainstorm&&effect.brainstorm.stock<=board.stock.length)?.brainstorm;
-        if(!brainstorm)continue;
+        if(!brainstorm||(brainstorm.restCount?brainstormStanding(p).length<brainstorm.restCount:source.orientation!==0))continue;
         const startsCompression=brainstorms===0&&canCompressWithTwoBrainstorms(source,brainstorm,candidates);
         const compressionFollowup=pursueCompression&&frierenBrainstorm(source);
         if(hasFollowUp&&!startsCompression&&!compressionFollowup)continue;
@@ -1542,7 +1549,7 @@ function autoRuleBotMain(p,done){
     const wind=["back0","back1"].map(slot=>board[slot].at(-1)).find(card=>personaIs(card,"087")&&card.orientation===0);
     if(wind&&frontSlots.some(slot=>autoRuleReadyAttacker(board[slot].at(-1))&&personaAlly(board[slot].at(-1))&&
         personaLevel(board[slot].at(-1))>=1)){personaWind(p,wind,playEvent);return}
-    if(!stellaBotMainAction(p,playEvent))playEvent();
+    if(!navelBotMainAction(p,playEvent)&&!stellaBotMainAction(p,playEvent))playEvent();
   }
   function ensureAttacker(){
     if(players.some(b=>b.level.length>=4)){done();return}
@@ -1803,12 +1810,14 @@ function autoRuleBotStep(){
 }
 
 function activateBrainstorm(p,source,brainstorm){
-  const {stock}=brainstorm;
+  const {stock,restCount}=brainstorm;
   const board=players[p];
   if(ruleBusy||p!==match.turn.player||match.turn.phase!=="main"||
     !botSlots.some(slot=>board[slot].some(card=>card.uid===source.uid)))return;
-  if(!source.faceUp||source.orientation!==0||board.stock.length<stock){
-    const reason=source.orientation!==0?"自身がスタンドしていません":"ストックが不足しています";
+  const canRest=restCount?brainstormStanding(p).length>=restCount:source.orientation===0;
+  if(!source.faceUp||!canRest||board.stock.length<stock){
+    const reason=canRest?"ストックが不足しています":restCount?
+      "コストでレストするキャラが不足しています":"自身がスタンドしていません";
     autoRuleLog("集中を使えません："+reason);
     updateBoard();
     return;
@@ -1816,10 +1825,23 @@ function activateBrainstorm(p,source,brainstorm){
   selected=null;
   runRuleOperation(done=>resolveBrainstorm(p,source,brainstorm,done));
 }
-function resolveBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,requiredTrigger,extraRecovery},done){
+const brainstormStanding=p=>stellaStage(p).filter(card=>sfnCharacter(card)&&card.orientation===0);
+
+function resolveBrainstorm(p,source,brainstorm,done){
+  const {restCount}=brainstorm;
+  if(!restCount){finishBrainstorm(p,source,brainstorm,[source],done);return}
+  const candidates=brainstormStanding(p);
+  if(candidates.length<restCount){done();return}
+  sfnChooseMany(p,"集中のコストでレストするキャラ",candidates,restCount,picks=>{
+    if(picks.length!==restCount){done();return}
+    finishBrainstorm(p,source,brainstorm,picks,done);
+  });
+}
+
+function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,requiredTrigger,extraRecovery},resting,done){
   const board=players[p];
   autoRulePay(p,stock);
-  source.orientation=90;
+  for(const card of resting)card.orientation=90;
   const revealed=[],drawn=[];
   recordBotBattleAction("集中を使用・ストック−"+stock,p,[source]);
   function finishDraw(n){

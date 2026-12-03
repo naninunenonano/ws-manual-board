@@ -19,6 +19,10 @@ test("card numbers normalize and use the existing image URL convention",()=>{
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
+    if(cardNumber.startsWith("OS10/")&&!cardLaboImageUrl(cardNumber)){
+      assert.match(effectChoiceImageUrl(cardNumber),/^https:\/\/(?:www\.c-labo-online\.jp|tcgrepublic\.com)\//);
+      continue;
+    }
     if(/^(SFN|OSK|ALL)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
       const url=effectChoiceImageUrl(cardNumber);
       assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://cdn.suruga-ya.jp/")||
@@ -271,4 +275,24 @@ test("Assault Lily includes each release and shares rules across normal and foil
   for(const card of cards)for(const id of card.relatedClimaxes??[]){
     assert.equal(C.findCard(cards,id)?.type,"climax",id);
   }
+});
+
+test("Navel and Purple software keep all Rose printings browsable",()=>{
+  const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
+  for(const [title,code,entries,printings] of [
+    ["Navel","OS10",114,237],
+    ["Purple software","OS11",107,225]
+  ]){
+    const cards=catalog.cards.filter(card=>card.title===title);
+    assert.equal(cards.length,entries,title);
+    const numbers=cards.flatMap(C.cardNumbers);
+    assert.equal(new Set(numbers).size,printings,title);
+    assert.ok(cards.every(card=>card.cardNumber.startsWith(code+"/")));
+    if(code==="OS11")assert.ok(cards.every(card=>card.catalogOnly&&card.effects===null));
+    for(const number of numbers)assert.ok(cardImageUrl(number),number);
+  }
+  const ordinary=C.findCard(catalog.cards,"OS10/R10-001");
+  assert.equal(C.findCard(catalog.cards,"OS10/R10-001S"),ordinary);
+  assert.notEqual(cardImageUrl("OS10/R10-001"),cardImageUrl("OS10/R10-001S"));
+  assert.match(cardLaboImageUrl("OS11/R11-003SEC"),/wsros11r11_\d+\.jpg$/);
 });

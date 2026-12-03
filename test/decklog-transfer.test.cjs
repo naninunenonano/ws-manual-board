@@ -84,6 +84,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("oshi-effects.js"),context);
   vm.runInContext(read("sby-effects.js"),context);
   vm.runInContext(read("lily-effects.js"),context);
+  vm.runInContext(read("navel-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
   vm.runInContext(importScript,context);
@@ -5873,4 +5874,139 @@ test("アサルトリリィの風は相手のキャラを1枚まで戻し、CX�
   assert.equal(page.run("own.hand.map(c=>c.uid).join()"),"target");
   assert.equal(page.run("own.front1[0].uid"),"other");
   assert.equal(page.run("opponent.stock[0].uid"),"wind");
+});
+
+test("ロゼの2タイトルはデッキ編集でカードを見られ、パラレルの拡大もできる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  const filter=page.get("builderTitleFilter");
+  const list=page.get("botDeckCardRows");
+  for(const [code,expected] of [["OS11",107],["OS10",114]]){
+    filter.value=code;
+    filter.onchange();
+    assert.equal(list.children.length,expected);
+  }
+  const [label,controls,preview]=list.children.find(row=>row.children[0]?.textContent==="お嬢様の品格 ユルシュール").children;
+  const edition=label.children[1];
+  edition.value="OS10/R10-001S";
+  edition.onchange();
+  assert.equal(label.children[0].textContent,"OS10/R10-001S ／ Bot未対応");
+  assert.equal(controls.children[2].disabled,true);
+  preview.onclick();
+  assert.match(page.get("dialogBody").children[0].children[0].children[0].src,/wsros10r10_037\.jpg$/);
+});
+
+test("Navelの通常版・箔押し版・PR版CXとソウルだけのCXを区別して適用する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS10/R10-"+no});
+    const ally=navel("002OFR","kaede");
+    own.front0.push(ally);
+    opponent.front0.push(navel("002","rival"));
+    const stats=(p,target)=>Object.values(botStats(p,target)).join(":");
+  `);
+  for(const id of ["024","024S","P03S","P05S","P06S","P07S"]){
+    page.run(`own.cx=[navel("${id}","cx",true)]`);
+    assert.equal(page.run("stats(0,ally)"),"11000:3",id);
+    assert.equal(page.run("stats(1,opponent.front0[0])"),"10000:2",id);
+  }
+  page.run('own.cx=[navel("049","cx",true)]');
+  assert.equal(page.run("stats(0,ally)"),"10000:4");
+  page.run(`
+    own.cx=[navel("076","cx",true)];
+    own.waiting.push(navel("005","eligible"),navel("P12","too-high"));
+    botDispatch(own.cx[0],"on_cx_play",()=>{});
+  `);
+  ruleButton(page,"1．家族で恋人でお隣さん メリル");
+  assert.equal(page.run("own.stock.map(c=>c.uid).join()"),"eligible");
+  assert.equal(page.run("own.waiting.map(c=>c.uid).join()"),"too-high");
+  assert.equal(page.run("stats(0,ally)"),"10000:3");
+  page.run('own.front1.push(navel("002","later"))');
+  assert.equal(page.run("stats(0,own.front1[0])"),"10000:2");
+});
+
+test("Navelの楓は控え室のCX枚数で早出し判定し、PR版「夏の夜の約束」で回復できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS10/R10-"+no});
+    const kaede=navel("002EX","kaede");
+    own.waiting.push(navel("024","cx1",true),navel("025","cx2",true));
+    const handLevel=()=>autoRuleHandLevel(0,kaede,botDefinition(kaede));
+  `);
+  assert.equal(page.run("handLevel()"),2);
+  page.run('own.waiting.push(navel("026","cx3",true))');
+  assert.equal(page.run("handLevel()"),3);
+  page.run(`
+    own.front0.push(kaede);
+    own.cx.push(navel("P03S","promo",true));
+    own.stock.push(navel("005","cost"));
+    own.clock.push(navel("002","clock1"),navel("043","clock2"));
+    botDispatch(kaede,"on_attack",()=>{});
+  `);
+  ruleButton(page,"使う");
+  ruleButton(page,"クロックを2枚まで控え室へ");
+  ruleButton(page,"1．白玉と黒玉 プリムラ");
+  ruleButton(page,"1．人間界のプリンセス 芙蓉楓");
+  assert.equal(page.run("own.clock.length"),0);
+  assert.equal(page.run("own.stock.length"),0);
+});
+
+test("NavelのCXは通常版・PR版と名前が異なる対応カードでも合計制限を共有する",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  const filter=page.get("builderTitleFilter");
+  filter.value="OS10";
+  filter.onchange();
+  const name=page.get("builderNameFilter");
+  function controls(number){
+    return page.get("botDeckCardRows").children.find(row=>
+      row.children[0].children[0].textContent.startsWith("OS10/R10-"+number+" ／")).children[1].children;
+  }
+  name.value="そして";
+  name.oninput();
+  const [remove,,add]=controls("100");
+  add.onclick();
+  add.onclick();
+  controls("P06S")[2].onclick();
+  controls("P07S")[2].onclick();
+  assert.equal(controls("101")[2].disabled,true);
+  assert.equal(add.disabled,true);
+  remove.onclick();
+  assert.equal(controls("101")[2].disabled,false);
+  controls("101")[2].onclick();
+  assert.equal(controls("P06S")[2].disabled,true);
+});
+
+test("Navelの集中は集中持ち自身を含めずに他の2枚をレストして使える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS10/R10-"+no});
+    const source=navel("059S","brainstorm"), first=navel("005","first"), second=navel("002","second");
+    opponent.front0.push(first);
+    opponent.front1.push(second);
+    opponent.back0.push(source);
+    opponent.stock.push(navel("038","pay"));
+    opponent.deck.push(...Array.from({length:5},(_,i)=>navel("038","deck"+i)));
+    const brainstorm=botDefinition(source).effects.find(e=>e.brainstorm).brainstorm;
+    resolveBrainstorm(1,source,brainstorm,()=>{});
+  `);
+  assert.equal(page.run("[first.orientation,second.orientation,source.orientation].join()"),"90,90,0");
+  assert.equal(page.run("opponent.waiting.length"),5);
+});
+
+test("対応済みのCとPRを含むNavelの50枚デッキでBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  page.run(`
+    const entries=[
+      ["002OFR",2],["003",4],["005",4],["014",4],["016",4],["018",4],
+      ["021",4],["022",4],["036",4],["058",4],["059",2],["P12S",2],
+      ["P03S",4,true],["026S",4,true]
+    ];
+    const deck={title:"Navel",cards:entries.map(([number,num,cx=false])=>({id:"OS10/R10-"+number,num,cx}))};
+    startBotMatch(deck,stellaCustomScenario,deck);
+  `);
+  assert.equal(page.run("isDeckSetup()"),false);
+  assert.equal(page.run("players.every(board=>board.hand.length===5&&board.deck.length===45)"),true);
+  assert.equal(page.run('players.every(board=>[...board.hand,...board.deck].filter(card=>card.cx).length===8)'),true);
 });
