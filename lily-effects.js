@@ -58,10 +58,13 @@ function lilyLook(p,max,limit,done){
   });
 }
 function lilyStockSoulCx(p,source,done){
-  const board=players[p];
   const matches=lilyIs(source,"S76-033")
     ? card=>sfnCharacter(card)&&stellaLevel(card)<=1
     : card=>botDefinition(card)?.color==="青";
+  autoRuleStockSoulCx(p,matches,done);
+}
+function autoRuleStockSoulCx(p,matches,done){
+  const board=players[p];
   stellaChoose(p,"控え室からストックに置くカード",board.waiting.filter(matches),card=>{
     if(card)stellaMove(board,"waiting",card,"stock");
     for(const ally of stellaStage(p))autoRuleAddTurnStat(ally,"soul",1);

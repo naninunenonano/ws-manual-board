@@ -77,6 +77,7 @@ const connectDeckBuilder=(()=>{
   const normalizeName=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/\s/g,"")
     .replace(/[ぁ-ゖ]/g,char=>String.fromCharCode(char.charCodeAt(0)+96));
   let counts,cards=[],editing=0,newDraft={},readSavedDecks;
+  const copyLimitGroups=new Map();
   const newDeck=()=>editing===2;
   const currentDeck=()=>newDeck()?newDraft:counts[editing];
   function setCurrentDeck(deck){
@@ -94,6 +95,8 @@ const connectDeckBuilder=(()=>{
   const rowUpdates=[];
   const variants=card=>CardCatalog.cardNumbers(card);
   const totalCopies=(deck,ids)=>ids.reduce((sum,id)=>sum+(deck[id]??0),0);
+  const limitIds=card=>copyLimitGroups.get(card.copyLimitGroup)??variants(card);
+  const exceedsCopyLimit=deck=>cards.some(card=>totalCopies(deck,limitIds(card))>4);
   const fromPreset=deck=>Object.fromEntries(deck.cards.map(({id,num})=>[id,num]));
 
   function loadCounts(){
@@ -124,7 +127,7 @@ const connectDeckBuilder=(()=>{
   }
   const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
   const groups=deck=>new Set(Object.keys(deck).map(titleCode));
-  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ"};
+  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
   function showDeckTitle(deck){
@@ -141,14 +144,15 @@ const connectDeckBuilder=(()=>{
   }
   function summarize(deck){
     return buildDeck(deck).cards.reduce((sum,card)=>({
-      total:sum.total+card.num,cx:sum.cx+(card.cx?card.num:0)
-    }),{total:0,cx:0,mixed:groups(deck).size>1});
+      ...sum,total:sum.total+card.num,cx:sum.cx+(card.cx?card.num:0)
+    }),{total:0,cx:0,mixed:groups(deck).size>1,overLimit:exceedsCopyLimit(deck)});
   }
   function catalogOnlyCount(deck){
     return cards.reduce((total,card)=>total+(card.catalogOnly?totalCopies(deck,variants(card)):0),0);
   }
-  const complete=({total,cx,mixed})=>total===50&&cx===8&&!mixed;
-  const describe=({total,cx,mixed})=>total+"/50枚（CX "+cx+"/8枚）"+(mixed?" ／ タイトルを1つにそろえてください":"");
+  const complete=({total,cx,mixed,overLimit})=>total===50&&cx===8&&!mixed&&!overLimit;
+  const describe=({total,cx,mixed,overLimit})=>total+"/50枚（CX "+cx+"/8枚）"+
+    (mixed?" ／ タイトルを1つにそろえてください":"")+(overLimit?" ／ 同じ枚数制限を共有するカードは合計4枚までです":"");
   function refreshCounts(){
     const summaries=counts.map(summarize);
     const pending=counts.map(catalogOnlyCount);
@@ -232,7 +236,7 @@ const connectDeckBuilder=(()=>{
       plus.textContent="＋";
       function change(delta){
         const deck=currentDeck(),num=(deck[selectedId]??0)+delta;
-        if(num<0||(delta>0&&(card.catalogOnly||totalCopies(deck,allIds)>=4)))return;
+        if(num<0||(delta>0&&(card.catalogOnly||totalCopies(deck,limitIds(card))>=4)))return;
         if(num)deck[selectedId]=num;
         else delete deck[selectedId];
         if(!newDeck())saveCounts();
@@ -243,7 +247,8 @@ const connectDeckBuilder=(()=>{
       plus.onclick=()=>change(1);
       function updateRow(){
         const deck=currentDeck(),num=deck[selectedId]??0;
-        info.textContent=selectedId+" ／ "+card.color+" ／ "+(card.type==="climax"?"CX":(card.type==="event"?"イベント ":"")+"Lv"+card.stats.level)+(card.catalogOnly?" ／ Bot未対応":"");
+        const kind=card.type==="climax"?"CX":card.type?(card.type==="event"?"イベント ":"")+"Lv"+(card.stats.level??"不明"):null;
+        info.textContent=[selectedId,card.color,kind,card.catalogOnly?"Bot未対応":null].filter(Boolean).join(" ／ ");
         const edition=selectedId===card.cardNumber?"":"（"+editionNames[ids.indexOf(selectedId)]+"）";
         if(previewId!==selectedId){
           previewId=selectedId;
@@ -255,7 +260,7 @@ const connectDeckBuilder=(()=>{
         minus.setAttribute("aria-label",card.name+edition+"を1枚減らす");
         plus.setAttribute("aria-label",card.name+edition+"を1枚増やす");
         minus.disabled=num===0;
-        plus.disabled=Boolean(card.catalogOnly)||totalCopies(deck,allIds)>=4;
+        plus.disabled=Boolean(card.catalogOnly)||totalCopies(deck,limitIds(card))>=4;
         for(const [index,id] of ids.entries()){
           if(ids.length>1)editions.children[index].textContent=editionNames[index]+" · "+(deck[id]??0)+"枚";
         }
@@ -272,7 +277,7 @@ const connectDeckBuilder=(()=>{
     return options.filter(({deck})=>{
       if(!deck.cards.every(({id})=>cardNumbers.has(id)))return false;
       const deckCounts=fromPreset(deck);
-      return complete(summarize(deckCounts))&&cards.every(card=>totalCopies(deckCounts,variants(card))<=4);
+      return complete(summarize(deckCounts));
     });
   }
   function refreshSavedActions(){
@@ -324,6 +329,12 @@ const connectDeckBuilder=(()=>{
       if(!counts){
         cards=botCatalog.cards.filter(card=>Object.hasOwn(titles,card.cardNumber.split("/")[0])).sort((a,b)=>
           Number(a.type==="climax")-Number(b.type==="climax")||a.cardNumber.localeCompare(b.cardNumber));
+        copyLimitGroups.clear();
+        for(const card of cards){
+          if(!card.copyLimitGroup)continue;
+          const ids=copyLimitGroups.get(card.copyLimitGroup)??[];
+          copyLimitGroups.set(card.copyLimitGroup,ids.concat(variants(card)));
+        }
         counts=loadCounts();
       }
       selectTab(editing);

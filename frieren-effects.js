@@ -82,7 +82,7 @@ function frierenHeiterSearch(p,source,done,preferredNumber){
       preferredNumber?entry=>frierenIs(entry,preferredNumber):undefined);
   },{optional:true});
 }
-function frierenChooseSlot(p,card,title,place,cancel,{botOrder=botSlots}={}){
+function frierenChooseSlot(p,card,title,place,cancel,{botOrder=botSlots,optional=true}={}){
   const board=players[p];
   if(p===1){place(botOrder.find(slot=>!board[slot].length)??botOrder[0]);return}
   const body=showResolution(title,[card]);
@@ -92,7 +92,7 @@ function frierenChooseSlot(p,card,title,place,cancel,{botOrder=botSlots}={}){
       closeResolution();place(slot);
     });
   }
-  deckButton(body,"出さない",()=>{closeResolution();cancel()});
+  if(optional)deckButton(body,"出さない",()=>{closeResolution();cancel()});
 }
 function frierenHimmelEntry(p,source,done){
   if(!frierenOther(p,source).length){done();return}
