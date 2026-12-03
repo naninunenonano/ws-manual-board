@@ -19,7 +19,7 @@ test("card numbers normalize and use the existing image URL convention",()=>{
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
-    if(cardNumber.startsWith("OS10/")&&!cardLaboImageUrl(cardNumber)){
+    if(/^OS1[01]\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
       assert.match(effectChoiceImageUrl(cardNumber),/^https:\/\/(?:www\.c-labo-online\.jp|tcgrepublic\.com)\//);
       continue;
     }
@@ -288,7 +288,7 @@ test("Navel and Purple software keep all Rose printings browsable",()=>{
     const numbers=cards.flatMap(C.cardNumbers);
     assert.equal(new Set(numbers).size,printings,title);
     assert.ok(cards.every(card=>card.cardNumber.startsWith(code+"/")));
-    if(code==="OS11")assert.ok(cards.every(card=>card.catalogOnly&&card.effects===null));
+    if(code==="OS11")assert.ok(cards.filter(card=>card.catalogOnly).every(card=>card.effects===null));
     for(const number of numbers)assert.ok(cardImageUrl(number),number);
   }
   const ordinary=C.findCard(catalog.cards,"OS10/R10-001");

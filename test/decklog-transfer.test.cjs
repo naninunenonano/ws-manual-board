@@ -85,6 +85,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("sby-effects.js"),context);
   vm.runInContext(read("lily-effects.js"),context);
   vm.runInContext(read("navel-effects.js"),context);
+  vm.runInContext(read("purple-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
   vm.runInContext(importScript,context);
@@ -5890,8 +5891,8 @@ test("ロゼの2タイトルはデッキ編集でカードを見られ、パラ�
   const edition=label.children[1];
   edition.value="OS10/R10-001S";
   edition.onchange();
-  assert.equal(label.children[0].textContent,"OS10/R10-001S ／ Bot未対応");
-  assert.equal(controls.children[2].disabled,true);
+  assert.equal(label.children[0].textContent,"OS10/R10-001S ／ 黄 ／ Lv0");
+  assert.equal(controls.children[2].disabled,false);
   preview.onclick();
   assert.match(page.get("dialogBody").children[0].children[0].children[0].src,/wsros10r10_037\.jpg$/);
 });
@@ -6009,4 +6010,151 @@ test("対応済みのCとPRを含むNavelの50枚デッキでBot戦を開始で�
   assert.equal(page.run("isDeckSetup()"),false);
   assert.equal(page.run("players.every(board=>board.hand.length===5&&board.deck.length===45)"),true);
   assert.equal(page.run('players.every(board=>[...board.hand,...board.deck].filter(card=>card.cx).length===8)'),true);
+});
+
+test("Purple softwareのショットは通常ダメージのキャンセル時に1点を追加する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const purple=(n,uid,cx=false)=>({...card("",uid,cx),id:"OS11/R11-"+n});
+    const attacker=purple("010","attacker");
+    own.front0.push(attacker);
+    own.deck.push(purple("041","spare"),purple("025S","shot",true));
+    opponent.deck.push(purple("041","reserve"),purple("041","burn"),purple("075","cancel",true));
+    setTurnPhase("attack");
+    autoRuleAttack(0,"front0","attacker","direct");
+  `);
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"cancel");
+  assert.equal(page.run("opponent.clock.map(c=>c.uid).join()"),"burn");
+  assert.equal(page.run("own.stock.map(c=>c.uid).join()"),"shot");
+});
+
+test("Purple softwareの箔押し春姫は対応CXでのみトリガーチェックが2回になる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const spring={...card("","spring"),id:"OS11/R11-003SEC"};
+    own.front0.push(spring);
+    let checks=1;
+    const attack=()=>botDispatch(spring,"on_attack",()=>{},0,{setTriggerChecks:n=>{checks=n}});
+    own.cx.push({...card("","cx",true),id:"OS11/R11-026"});
+    attack();
+  `);
+  assert.equal(page.run("checks"),1);
+  page.run('own.cx[0].id="OS11/R11-025S";attack()');
+  assert.equal(page.run("checks"),2);
+});
+
+test("CとPRを含むPurple softwareの50枚デッキでBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  page.run(`
+    const entries=[
+      ["003SEC",2],["010",4],["012",4],["015",4],["036",4],["040",4],
+      ["041",4],["062",4],["064",4],["066",2],["P06S",4],["P08S",2],
+      ["025S",4,true],["049",4,true]
+    ];
+    const deck={title:"Purple software",cards:entries.map(([number,num,cx=false])=>({id:"OS11/R11-"+number,num,cx}))};
+    startBotMatch(deck,stellaCustomScenario,deck);
+  `);
+  assert.equal(page.run("isDeckSetup()"),false);
+  assert.equal(page.run("players.every(board=>board.hand.length===5&&board.deck.length===45)"),true);
+  assert.equal(page.run('players.every(board=>[...board.hand,...board.deck].filter(card=>card.cx).length===8)'),true);
+});
+
+test("Purple softwareの追加77種はすべてBot戦用の定義を持つ",async()=>{
+  const page=await launchStellaAbility();
+  const result=page.run(`
+    botCatalog.cards.filter(card=>card.title==="Purple software").map(card=>({
+      number:card.cardNumber,pending:!!card.catalogOnly,type:card.type,
+      routed:card.effects.every(ability=>ability.type!=="auto"&&ability.type!=="activated"||
+        Object.hasOwn(purpleActions,ability.id)||ability.brainstorm||["backup","encore"].includes(ability.timing))
+    }))
+  `);
+  assert.equal(result.length,107);
+  for(const card of result){
+    assert.equal(card.pending,false,card.number);
+    assert.ok(card.type&&card.routed,card.number);
+  }
+});
+
+test("Purple softwareの春姫は条件を満たしてCXを置くと山札と控え室でも対象のショットが増える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const purple=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS11/R11-"+no});
+    const ruler=purple("007OFR","ruler");
+    own.back0.push(ruler);
+    own.front0.push(purple("009","shin"),purple("002","yuri"));
+    own.hand.push(purple("019","discard"));
+    own.deck.push(purple("003","deck"));
+    own.waiting.push(purple("093","waiting"),purple("041","unrelated"));
+    own.cx.push(purple("025S","cx",true));
+    botDispatch(ruler,"own_cx_placed",()=>{});
+  `);
+  ruleButton(page,"1．共にする食事 春姫");
+  assert.equal(page.run("botTriggerIcons(0,own.deck[0]).join()"),"ソウル,ショット");
+  assert.equal(page.run("botTriggerIcons(0,own.waiting.find(c=>c.uid==='waiting')).join()"),"ソウル,ショット");
+  assert.equal(page.run("botTriggerIcons(0,own.waiting.find(c=>c.uid==='unrelated')).join()"),"");
+  page.run('stellaMove(own,"back0",ruler,"waiting")');
+  assert.equal(page.run("botTriggerIcons(0,own.deck[0]).join()"),"ソウル");
+});
+
+test("Purple softwareの控え室展開は相手ターンの終了までレベルを加える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const purple=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS11/R11-"+no});
+    const source=purple("033","source"), hina=purple("041","hina");
+    opponent.front0.push(source);
+    opponent.back0.push(purple("040","ally"));
+    opponent.hand.push(purple("015","discard"));
+    opponent.waiting.push(hina);
+    opponent.cx.push(purple("050","cx",true));
+    botDispatch(source,"own_cx_placed",()=>{},1);
+  `);
+  assert.equal(page.run("stellaLevel(hina)"),2);
+  page.run("match.turn.number++");
+  assert.equal(page.run("stellaLevel(hina)"),2);
+  page.run("match.turn.number++");
+  assert.equal(page.run("stellaLevel(hina)"),1);
+});
+
+test("Navelの追加69種を含む全114種をBot戦で採用でき、エラッタに従って山科京と小鳩をキャラとして扱う",async()=>{
+  const page=await launchStellaAbility();
+  const result=page.run(`
+    botCatalog.cards.filter(card=>card.title==="Navel").map(card=>({
+      number:card.cardNumber,pending:!!card.catalogOnly,type:card.type,
+      routed:card.effects.every(ability=>ability.type!=="auto"&&ability.type!=="activated"||
+        Object.hasOwn(navelActions,ability.id)||Object.hasOwn(navelActivated,ability.id)||
+        ability.brainstorm||ability.clockSearchCost||ability.steps||["backup","encore"].includes(ability.timing))
+    }))
+  `);
+  assert.equal(result.length,114);
+  for(const card of result){
+    assert.equal(card.pending,false,card.number);
+    assert.ok(card.type&&card.routed,card.number);
+  }
+  for(const number of ["096","097"])
+    assert.equal(page.run(`botDefinition({id:"OS10/R10-${number}S"}).type`),"character");
+});
+
+test("Navelのマーカーからホークにチェンジすると別の姿と元のカードを引き継ぐ",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(n,uid)=>({...card("",uid),id:"OS10/R10-"+n});
+    const hawk=navel("087","hawk"),eagle=navel("017","eagle"),hana=navel("081","hana");
+    hana.markers=[{card:hawk,faceUp:true},{card:eagle,faceUp:true}];
+    opponent.front1.push(hana);
+    botDispatch(hana,"at_climax_start",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.front1[0].uid"),"hawk");
+  assert.equal(page.run("hawk.markers.map(m=>m.card.uid).join()"),"eagle,hana");
+  assert.equal(page.run("Boolean(hana.markers)"),false);
+  assert.equal(page.run("opponent.waiting.length"),0);
+});
+
+test("Navelのお嬢様の品格 ユルシュールは相手だけに2ストックアンコールを与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run('own.front0.push({...card("","yurshule"),id:"OS10/R10-001S"})');
+  assert.equal(page.run("purpleStockEncoreCost(0)"),3);
+  assert.equal(page.run("purpleStockEncoreCost(1)"),2);
+  page.run('stellaMove(own,"front0",own.front0[0],"waiting")');
+  assert.equal(page.run("purpleStockEncoreCost(1)"),3);
 });

@@ -3,7 +3,7 @@
 const sfnCharacter=card=>botDefinition(card)?.type==="character";
 const sfnEvent=card=>botDefinition(card)?.type==="event";
 const sfnEligible=card=>frierenAlly(card)||sfnEvent(card);
-const sfnNamed=(card,name)=>botDefinition(card)?.name?.includes(name);
+const sfnNamed=(card,name)=>botDefinition(card)?.name?.includes(name)||navelNameMatches(card,name);
 const sfnFront=(p,card)=>stellaStageSlot(players[p],card)?.startsWith("front")??false;
 const sfnActive=(card,key)=>card?.frierenUntil?.[key]>=(match?.turn?.number??Infinity);
 const sfnApply=(card,key,turns=0)=>{(card.frierenUntil??={})[key]=match.turn.number+turns};
@@ -786,7 +786,7 @@ Object.assign(frierenExpansionActions,{
 });
 
 function autoRuleHandEncoreCards(p,card){
-  return [...new Set([...oshiEncoreHand(p,card),...frierenExpansionHandEncore(p,card)])];
+  return [...new Set([...oshiEncoreHand(p,card),...frierenExpansionHandEncore(p,card),...purpleHandEncore(p,card),...navelHandEncore(p,card)])];
 }
 function frierenExpansionBotEvent(p,card){
   const board=players[p],rival=players[1-p];

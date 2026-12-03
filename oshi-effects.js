@@ -389,7 +389,7 @@ function oshiAquaCover(p,target,done){
 }
 
 function oshiCanMove(card){
-  return !(isAutoRules()&&card?.oshiLockedUntil>=match.turn.number);
+  return !(isAutoRules()&&(card?.oshiLockedUntil>=match.turn.number||botDefinition(card)?.cannotMove));
 }
 
 const oshiExperience=p=>players[p].level.reduce((sum,card)=>sum+oshiLevel(card),0);

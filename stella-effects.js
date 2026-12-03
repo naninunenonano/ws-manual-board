@@ -617,8 +617,9 @@ function stellaTrialKohakuCombo(p,source,done){
 const stellaMemoryTotal=p=>players[p].memory.length+
   botSlots.flatMap(slot=>players[p][slot]).reduce((count,card)=>count+(card.markers?.length??0),0);
 const stellaRecallCard=card=>Boolean(botMarkerAbility(card,"own_character_enter_stage"));
-const stellaLevel=card=>(botEffectCard(card).level??0)+oshiLevelBonus(card);
+const stellaLevel=card=>(botEffectCard(card).level??0)+oshiLevelBonus(card)+Number(sfnActive(card,"purpleRebellionLevel"));
 const stellaCanTarget=card=>botDefinition(card)?.type==="character"&&
+  !players.some((board,p)=>navelProtectedMeryl(p,card)&&stellaStageSlot(board,card))&&
   !botDefinition(card).keywords?.includes("相手の効果に選ばれない")&&!sfnActive(card,"masterPower")&&!sfnActive(card,"oshiAiProtect");
 
 function stellaPlace(p,from,card,done,{placed,optional=false}={}){
@@ -630,7 +631,7 @@ function stellaPlace(p,from,card,done,{placed,optional=false}={}){
     const entrant=stellaMove(board,from,card,zone);
     if(!entrant){done();return}
     placed?.(entrant);
-    botStageEntry(p,entrant,"waiting",()=>autoRuleResolveWaiting(done));
+    botStageEntry(p,entrant,from,()=>autoRuleResolveWaiting(done));
   }
   if(p===1){place(botSlots.find(zone=>!board[zone].length)??"back0");return}
   const body=showResolution("舞台に置く枠を選ぶ",[card]);
