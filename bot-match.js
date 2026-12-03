@@ -464,10 +464,11 @@ function botResolveWind(p,done){
   deckButton(body,"戻さない",()=>{closeResolution();done()});
 }
 function botResolveTriggerIcons(p,trigger,done){
-  if(!botTriggerIcons(p,trigger).includes("風")){botTriggerEffect(p,trigger,done);return}
+  const icons=botTriggerIcons(p,trigger);
+  if(!icons.includes("風")){botTriggerEffect(p,trigger,done);return}
   const windFirst=()=>botResolveWind(p,()=>botTriggerEffect(p,trigger,done));
+  if(p===1||!icons.includes("トレジャー")){windFirst();return}
   const treasureFirst=()=>botTriggerEffect(p,trigger,()=>botResolveWind(p,done));
-  if(p===1){windFirst();return}
   const body=showResolution("トレジャーと風の解決順を選ぶ",[trigger]);
   deckButton(body,"風から解決",()=>{closeResolution();windFirst()});
   deckButton(body,"トレジャーから解決",()=>{closeResolution();treasureFirst()});
@@ -1048,7 +1049,6 @@ function botTriggerEffect(p,trigger,done){
   const board=players[p];
   function stock(){trigger.faceUp=false;board.stock.push(trigger);done()}
   if(frierenExpansionTrigger(p,trigger,stock))return;
-  if(lilyIs(trigger,"S127-069")){lilyRecover(p,1,stock);return}
   const effect=botDefinition(trigger)?.effects?.find(item=>item.type==="trigger"&&item.timing==="on_trigger");
   if(effect?.steps){
     const includesTrigger=effect.steps.some(step=>step.handler==="treasureTrigger");
@@ -1065,6 +1065,10 @@ function botTriggerEffect(p,trigger,done){
   }
   if(botTriggerIcons(p,trigger).includes("スタンバイ")){oshiStandby(p,stock);return}
   if(botTriggerIcons(p,trigger).includes("チョイス")){frierenChoiceTrigger(p,stock);return}
+  if(trigger.id.startsWith("ALL/")&&botTriggerIcons(p,trigger).includes("ドロー")){
+    stellaConfirm(p,"ドローのトリガーで1枚引く？",use=>use?stellaDraw(p,1,stock):stock());
+    return;
+  }
   if(isAutoRules()){stock();return}
   const body=showResolution("トリガーチェック",[trigger]);
   deckButton(body,"ストックに置く",()=>{closeResolution();stock()});

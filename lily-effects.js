@@ -15,10 +15,28 @@ function lilyPower(p,card){
   if(lilyIs(card,"S127-002")&&others.length>=2)power+=5000;
   if(lilyIs(card,"S127-043")&&others.length>=4)power+=7500;
   if(lilyIs(card,"S76-003")&&ownTurn&&others.length)power+=2500;
+  if(lilyIs(card,"S127-050")&&ownTurn&&players[p].stock.length<=3)power+=2000;
+  if(lilyIs(card,"S127-028")&&ownTurn&&others.length)power+=3000;
+  if(lilyIs(card,"S76-018"))power+=1000*others.length;
+  if(lilyIs(card,"S90-084"))power+=1000*others.filter(ally=>!sfnFront(p,ally)).length;
+  if(lilyIs(card,"S90-085")&&players[p].level.reduce((sum,entry)=>sum+(stellaLevel(entry)??0),0)>=2)power+=2000;
+  if(others.length>=2){
+    if(lilyIs(card,"S127-053"))power+=2000;
+    if(lilyIs(card,"S127-054"))power+=1000;
+    if(lilyIs(card,"S76-T10"))power+=1000;
+    if(lilyBackupBlocked(p,card))power+=3000;
+  }
+  if(lilyIs(card,"S127-053")&&sfnActive(card,"lilyArayaBuff"))power+=card.lilyArayaPower;
+  if(lilyIs(card,"S127-073")&&stellaStage(p).every(lilyAlly))power+=1000;
+  power+=1500*players[p].front0.concat(players[p].front1,players[p].front2)
+    .filter(source=>source.faceUp&&lilyIs(source,"S127-061")).length;
   if((lilyIs(card,"S127-007")&&ownTurn||lilyIs(card,"S127-052"))&&stellaStage(p).every(lilyAlly)){
     power+=lilyIs(card,"S127-052")?3000:6000;
   }
   return power;
+}
+function lilyBackupBlocked(p,attacker){
+  return lilyIs(attacker,"S127-072")&&match.turn.player===p&&lilyOthers(p,attacker).length>=2;
 }
 function lilyRecover(p,max,done){
   const board=players[p];
@@ -35,8 +53,69 @@ function lilyLook(p,max,limit,done){
     sfnChooseMany(p,"手札に加える《リリィ》",candidates,limit,picks=>
       stellaShow(p,"手札に加えるカードを公開",picks,()=>{
         for(const card of viewed)stellaMove(board,"deck",card,picks.includes(card)?"hand":"waiting");
-        resolveBoardRules(p,()=>done(picks.length));
+        resolveBoardRules(p,()=>done(picks.length,viewed.filter(card=>!picks.includes(card))));
       }));
+  });
+}
+function lilyStockSoulCx(p,source,done){
+  const board=players[p];
+  const matches=lilyIs(source,"S76-033")
+    ? card=>sfnCharacter(card)&&stellaLevel(card)<=1
+    : card=>botDefinition(card)?.color==="青";
+  stellaChoose(p,"控え室からストックに置くカード",board.waiting.filter(matches),card=>{
+    if(card)stellaMove(board,"waiting",card,"stock");
+    for(const ally of stellaStage(p))autoRuleAddTurnStat(ally,"soul",1);
+    done();
+  },{optional:true});
+}
+
+function lilyShenlinLook(p,done){
+  const board=players[p];
+  botLookUpTo(p,5,viewed=>{
+    const choices=autoRuleBotOrderOpening(p,viewed.filter(lilyAlly));
+    sfnChooseMany(p,"公開する《リリィ》を2枚まで選ぶ",choices,2,picked=>{
+      stellaShow(p,"選んだ《リリィ》を公開",picked,()=>{
+        stellaChoose(p,"手札に加える《リリィ》",picked,hand=>{
+          const stock=picked.find(card=>card!==hand);
+          function finish(position){
+            if(hand)stellaMove(board,"deck",hand,"hand");
+            if(stock)stellaMove(board,"deck",stock,"stock",position);
+            for(const card of viewed)if(!picked.includes(card))stellaMove(board,"deck",card,"waiting");
+            resolveBoardRules(p,done);
+          }
+          if(stock)sfnChoice(p,"ストックに置く位置",[
+            ["ストックの上",()=>finish("top")],["ストックの下",()=>finish("bottom")]
+          ],done);
+          else finish("top");
+        });
+      });
+    });
+  });
+}
+
+function lilyClockFromWaiting(p,stock,done,resolve){
+  const board=players[p];
+  if(board.stock.length<stock||p===1&&board.level.length===3&&board.clock.length>=6){done();return}
+  stellaChoose(p,"クロックの下に置く《リリィ》",board.waiting.filter(lilyAlly),card=>{
+    if(!card){done();return}
+    autoRulePay(p,stock);
+    stellaMove(board,"waiting",card,"clock","bottom");
+    resolveBoardRules(p,()=>{if(isMatchActive()&&board.level.length<4)resolve();else done()});
+  },{optional:true});
+}
+
+function lilyAkariRetreat(p,source,done){
+  const board=players[p],slots=["back0","back1"].filter(slot=>!board[slot].length);
+  const candidates=lilyOthers(p,source).filter(card=>oshiCanMove(card)&&!slots.includes(stellaStageSlot(board,card)));
+  if(!slots.length){done();return}
+  stellaChoose(p,"後列へ動かす他の《リリィ》",candidates,card=>{
+    if(!card){done();return}
+    const from=stellaStageSlot(board,card);
+    sfnChoice(p,"移動先の後列を選ぶ",slots.map(slot=>[labels[slot],()=>{
+      const moved=stellaMove(board,from,card,slot);
+      if(moved)moved.orientation=90;
+      done();
+    }]),done);
   });
 }
 function lilyClockCost(p,done,resolve){
@@ -146,6 +225,81 @@ function lilyCxSwap(p,done){
     },{optional:true}),done);
 }
 const lilyActions={
+  "lily-cx-stock-soul":lilyStockSoulCx,
+  "lily-cx-standby":(p,source,done)=>oshiStandby(p,done),
+  "lily-soraha-play":(p,source,done)=>{
+    autoRuleAddTurnStat(source,"power",1500);
+    done();
+  },
+  "lily-soraha-combo":(p,source,done)=>lilyLook(p,2,2,done),
+  "lily-cats-tazusa-combo":(p,source,done)=>{
+    if(!sfnFront(p,source)){done();return}
+    const board=players[p];
+    stellaChoose(p,"回収する《凛々しく咲く 鶴紗》",board.waiting.filter(card=>lilyIs(card,"S76-003")),picked=>{
+      if(picked)stellaMove(board,"waiting",picked,"hand");
+      stellaChoose(p,"ストックに置く《リリィ》",board.waiting.filter(lilyAlly),stock=>{
+        if(stock)stellaMove(board,"waiting",stock,"stock");
+        done();
+      },{optional:true});
+    },{optional:true});
+  },
+  "lily-trial-riri-combo":(p,source,done)=>sfnChooseMany(p,"控え室から回収するキャラ",
+    players[p].waiting.filter(sfnCharacter),1,picks=>{
+      if(picks.length)stellaMove(players[p],"waiting",picks[0],"hand");
+      done();
+    }),
+  "lily-hervor-kazuha-combo":(p,source,done)=>lilyOthers(p,source).length?
+    sfnPay(p,"手札を1枚捨てて《リリィ》を2枚まで回収",0,1,()=>true,()=>lilyRecover(p,2,done),done):done(),
+  "lily-hervor-ai-combo":(p,source,done)=>{
+    if(!sfnFront(p,source)||!lilyOthers(p,source).length){done();return}
+    const board=players[p];
+    stellaChoose(p,"回収する《マスコット対決》",board.waiting.filter(card=>stellaName(card)==="マスコット対決"),picked=>{
+      if(picked)stellaMove(board,"waiting",picked,"hand");
+      autoRuleAddTurnStat(source,"power",1000);
+      done();
+    },{optional:true});
+  },
+  "lily-blue-ai-combo":(p,source,done)=>{
+    if(!sfnFront(p,source)||!lilyOthers(p,source).length){done();return}
+    sfnChoice(p,"《リリィ》を探す領域",[
+      ["山札",()=>frierenSearch(p,"山札から手札に加える《リリィ》",lilyAlly,done)],
+      ["控え室",()=>lilyRecover(p,1,done)]
+    ],done);
+  },
+  "lily-akari-buff":(p,source,done)=>sfnBuffOne(p,lilyAlly,1500,done),
+  "lily-akari-retreat":lilyAkariRetreat,
+  "lily-green-shenlin-combo":(p,source,done)=>lilyOthers(p,source).length?
+    sfnPay(p,"1ストックを払い山札を5枚まで見る",1,0,()=>true,()=>lilyShenlinLook(p,done),done):done(),
+  "lily-riri-yuyu-search":(p,source,done)=>lilyClockFromWaiting(p,1,done,()=>
+    frierenSearch(p,"山札のレベル1以下のキャラを選ぶ",card=>sfnCharacter(card)&&stellaLevel(card)<=1,done)),
+  "lily-araya-combo":(p,source,done)=>{
+    if(lilyOthers(p,source).length<3){done();return}
+    lilyLook(p,3,1,(count,milled)=>{
+      if(milled.some(card=>card.cx)){
+        source.lilyArayaPower=1000*stellaStage(p).filter(lilyAlly).length;
+        sfnApply(source,"lilyArayaBuff",1);
+      }
+      done();
+    });
+  },
+  "lily-nisui-clock":(p,source,done)=>{
+    const board=players[p],candidates=board.clock.filter(lilyAlly);
+    if(!candidates.length){done();return}
+    sfnPay(p,"クロック回収・控え室に置く手札",0,1,()=>true,()=>
+      stellaChoose(p,"クロックから手札に戻す《リリィ》",candidates,card=>{
+        if(card)stellaMove(board,"clock",card,"hand");
+        done();
+      }),done);
+  },
+  "lily-miriam-combo":(p,source,done)=>stellaConfirm(p,"ミリアムをスタンドする？",use=>{
+    if(use)source.orientation=0;
+    done();
+  }),
+  "lily-miriam-burn":(p,source,done)=>lilyOthers(p,source).length?
+    sfnPay(p,"1ストックと手札3枚で3ダメージ",1,3,()=>true,()=>botDamage(1-p,3,done),done):done(),
+  "lily-kazuha-heal":(p,source,done)=>lilyOthers(p,source).length?
+    sfnPay(p,"回復と控え室回収・控え室に置く手札",0,1,()=>true,()=>
+      stellaHealOnPlay(p,source,()=>lilyRecover(p,1,done)),done):done(),
   "lily-kanae-look":(p,card,done)=>{
     if(card.stellaEntryTurn!==match.turn.number){done();return}
     sfnPay(p,"手札1枚で山札を確認する",0,1,()=>true,()=>

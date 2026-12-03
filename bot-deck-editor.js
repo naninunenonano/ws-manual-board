@@ -197,6 +197,11 @@ const connectDeckBuilder=(()=>{
       const isPromo=card.cardNumber.split("-").at(-1).startsWith("P");
       const editionNames=ids.map(id=>{
         const suffix=id===card.cardNumber?"":id.split("-").at(-1).replace(/^[A-Z]*\d+/,"");
+        const rarity=card.variantRarities?.[id];
+        if(rarity){
+          const sameRarity=Object.values(card.variantRarities).filter(value=>value===rarity).length;
+          return sameRarity>1?rarity+" "+id.split("-").at(-1):rarity;
+        }
         if(/^SFN\/S(?:108|128)-065[AB]$/.test(id))return "通常 "+id.at(-1);
         if(/^OSK\/S133-10[5-8]S?$/.test(id))return suffix==="S"?"PR（箔押し）":"PR";
         if(/^SBY\/W136-P03(?:S|EX)$/.test(id))return suffix==="S"?"PR（箔押し）":"PR+（サイン）";
