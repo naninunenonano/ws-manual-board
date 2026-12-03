@@ -686,7 +686,8 @@ function autoRuleCounter(p,attacker,target,done){
   const candidates=board.hand.filter(card=>{
     const def=botDefinition(card);
     if(def?.backup){
-      const blocked=autoRuleEntryBattleBuff(attacker)?.blocksBackup||autoRuleEntryBattleBuff(target)?.blocksBackup||sbyOwnTurnBonus(1-p,attacker);
+      const blocked=autoRuleEntryBattleBuff(attacker)?.blocksBackup||autoRuleEntryBattleBuff(target)?.blocksBackup||
+        sbyOwnTurnBonus(1-p,attacker)||lilyBackupBlocked(1-p,attacker);
       return !blocked&&board.level.length>=def.stats.level&&board.stock.length>=(def.backup.cost??def.stats.cost);
     }
     return !sfnActive(attacker,"oshiEventsLocked")&&def?.counter&&!autoRuleLegalPlay(p,card,"attack",def.type);

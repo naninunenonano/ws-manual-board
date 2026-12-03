@@ -5826,3 +5826,51 @@ test("CX置場の永続効果は自分の舞台だけにパワー＋1000とソ�
     assert.equal(page.run("rubyStats()"),"10000:2,13500:2,10000:2",number);
   }
 });
+
+test("アサルトリリィのソウル＋2とストックに置くCXは配置時の処理が異なる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(no,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+no});
+    const ally=lily("S127-001","ally");
+    own.front0.push(ally);
+    own.cx.push(lily("S76-T15","soul",true));
+    const stats=()=>[botStats(0,ally).power,botStats(0,ally).soul].join(":");
+  `);
+  assert.equal(page.run("stats()"),"2000:3");
+  page.run(`
+    own.cx.splice(0,1,lily("S76-033","stockCx",true));
+    own.waiting.push(lily("S127-001","stockTarget"));
+    botDispatch(own.cx[0],"on_cx_play",()=>{});
+  `);
+  ruleButton(page,"1．純白に輝くリリィ 叶星");
+  assert.equal(page.run("own.stock[0].uid"),"stockTarget");
+  assert.equal(page.run("stats()"),"2000:2");
+});
+
+test("ミリアムはパラレル版の対応電源でアタック開始時にスタンドできる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const miriam={...card("","miriam"),id:"ALL/S127-061",orientation:90};
+    own.front0.push(miriam);
+    const start=()=>botDispatch(miriam,"at_attack_start",()=>{});
+    own.cx.push({...card("","wrong",true),id:"ALL/S127-024R"});
+    start();
+  `);
+  assert.equal(page.run("miriam.orientation"),90);
+  page.run('own.cx[0].id="ALL/S127-071R";start()');
+  ruleButton(page,"使う");
+  assert.equal(page.run("miriam.orientation"),0);
+});
+
+test("アサルトリリィの風は相手のキャラを1枚まで戻し、CXはストックに置く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const wind={...card("","wind",true),id:"ALL/S90-031"};
+    own.front0.push(card("016","target"));
+    own.front1.push(card("016","other"));
+    botResolveTriggerIcons(1,wind,()=>{});
+  `);
+  assert.equal(page.run("own.hand.map(c=>c.uid).join()"),"target");
+  assert.equal(page.run("own.front1[0].uid"),"other");
+  assert.equal(page.run("opponent.stock[0].uid"),"wind");
+});

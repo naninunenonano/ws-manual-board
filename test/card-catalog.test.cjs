@@ -19,9 +19,10 @@ test("card numbers normalize and use the existing image URL convention",()=>{
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
-    if(/^(SFN|OSK)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
+    if(/^(SFN|OSK|ALL)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
       const url=effectChoiceImageUrl(cardNumber);
-      assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://cdn.suruga-ya.jp/"),cardNumber);
+      assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://cdn.suruga-ya.jp/")||
+        cardNumber.startsWith("ALL/")&&url.startsWith("https://www.c-labo-online.jp/data/c-labo/product/"),cardNumber);
       continue;
     }
     assert.ok(cardLaboImageUrl(cardNumber),cardNumber);
@@ -247,4 +248,27 @@ test("Oshi no Ko additions are catalog-only across boosters, TD and promos",()=>
     assert.equal(card.effects,null,id);
   }
   assert.ok(C.findCard(osk,"OSK/S133-001SSP").effects.length);
+});
+
+test("Assault Lily includes each release and shares rules across normal and foil printings",()=>{
+  const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
+  const cards=catalog.cards.filter(card=>card.cardNumber.startsWith("ALL/"));
+  const numbers=new Set(cards.flatMap(C.cardNumbers));
+  assert.equal(cards.length,469);
+  assert.equal(numbers.size,777);
+  assert.equal(cards.filter(card=>card.type==="climax"&&!card.catalogOnly).length,43);
+  for(const id of ["ALL/S76-T01","ALL/S76-T23","ALL/S76-P11","ALL/S90-001","ALL/SE37-01SP","ALL/S127-P02EX"]){
+    assert.ok(numbers.has(id),id);
+  }
+  const kanae=C.findCard(cards,"ALL/S127-001");
+  assert.equal(C.findCard(cards,"ALL/S127-001SSP"),kanae);
+  assert.equal(kanae.variantRarities["ALL/S127-001SSP"],"SSP");
+  assert.notEqual(cardImageUrl(kanae.cardNumber),cardImageUrl("ALL/S127-001SSP"));
+  assert.match(cardImageUrl("ALL/S127-001SSP"),/wsalls127_003\.jpg$/);
+  assert.match(cardImageUrl("ALL/S127-024R"),/wsalls127_033\.jpg$/);
+  assert.match(cardImageUrl("ALL/S127-069A"),/8ewbeb9k6b\.jpg/);
+  assert.equal(C.findCard(cards,"ALL/S76-T29SPB"),C.findCard(cards,"ALL/S76-T29"));
+  for(const card of cards)for(const id of card.relatedClimaxes??[]){
+    assert.equal(C.findCard(cards,id)?.type,"climax",id);
+  }
 });
