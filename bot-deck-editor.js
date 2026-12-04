@@ -45,6 +45,38 @@ const connectDeckBuilder=(()=>{
       ["W127-038",2],["W127-084",4],["W127-063",4],["W127-T09",3],["W127-102",2],
       ["W127-109",1],["W127-025",4],["W127-058",4]
     ])},
+    "14P7U0":{preview:true,url:"https://ws-tcg.com/deckrecipe/5651/",deck:recipeDeck("ALL",[
+      ["S127-037",2],["S127-052",4],["S127-055",2],["S127-073",2],["S90-067",2],
+      ["S127-028",4],["S127-034",4],["S127-001",2],["S127-027",4],["S127-051",4],
+      ["S127-050",4],["S127-090",4],["S127-P15",3],["S127-P17",1],["S127-047",4],
+      ["S127-069",4]
+    ])},
+    "2L6EL4":{preview:true,url:"https://ws-tcg.com/deckrecipe/5998/",deck:recipeDeck("GBF",[
+      ["S134-027",4],["S134-082",1],["S134-081",2],["S134-058",1],["S134-088",2],
+      ["S134-057",4],["S134-056",4],["S134-100",1],["S134-T06",2],["S134-001",3],
+      ["S134-008",1],["S134-028",4],["S134-038",1],["S134-059",1],["S134-072",4],
+      ["S134-073",2],["S134-097",4],["S134-093",1],["S134-051",4],["S134-086",4]
+    ])},
+    "5Z6JW":{preview:true,url:"https://ws-tcg.com/deckrecipe/2114/",deck:recipeDeck("CCS",[
+      ["W113-009",1],["W113-003",4],["W113-002",2],["W113-086",2],["W113-P01",2],
+      ["W113-001",4],["W113-084",2],["W113-004",1],["W113-058",4],["W113-051",3],
+      ["W113-074",4],["W113-090",2],["W113-091",2],["W113-022",3],["W113-021",3],
+      ["W113-097",3],["W113-023",4],["W113-024",4]
+    ])},
+    "1BKPNQ":{preview:true,url:"https://ws-tcg.com/deckrecipe/5701/",deck:recipeDeck("THP",[
+      ["S130-002S",2],["S130-068S",2],["S130-063",1],["S130-063S",3],["S130-P20S",1],
+      ["S130-067S",1],["S130-P27S",1],["S130-075S",1],["S130-074S",2],["S130-014S",1],
+      ["S130-P21S",1],["S130-061S",3],["S130-061SP",1],["S130-P23S",2],["S130-P19S",1],
+      ["S130-005S",1],["S130-T04S",2],["S130-001S",3],["S130-064LNR",1],["S130-064S",3],
+      ["S130-059S",2],["S130-060",2],["S130-060S",2],["S130-089S",1],["S130-108S",2],
+      ["S130-119S",2],["S130-121S",3],["S130-083R",2],["S130-085R",1]
+    ])},
+    "73D1C":{preview:true,url:"https://ws-tcg.com/deckrecipe/2194/",deck:recipeDeck("PRD",[
+      ["W100-028",4],["W100-029",4],["W84-T18",1],["W100-051",2],["W84-036",1],
+      ["W100-048",2],["W100-046",4],["W100-P02",1],["W84-046",1],["W100-026",4],
+      ["W100-031",2],["W84-057",4],["W100-058",4],["W84-084",4],["W100-052",4],
+      ["W100-053",4],["W100-055",4]
+    ])},
     sbyUzuki:{url:"https://ws-tcg.com/deckrecipe/5995/",deck:recipeDeck("SBY",[
       ["W136-003",4],["W114-002",1],["W136-008",2],["W64-052",2],["W114-063",1],
       ["W136-018",1],["W136-005",3],["W136-014",1],["W136-002",4],["W136-P03S",1],
@@ -357,10 +389,7 @@ const connectDeckBuilder=(()=>{
   presetSelect.onchange=refreshPresetSource;
   function applyDeck(deck){
     if(!counts)return;
-    if(catalogOnlyCount(deck)){
-      notice.textContent="Bot未対応カードを含むプリセットは適用できません。";
-      return;
-    }
+
     notice.textContent="";
     setCurrentDeck(deck);
     showDeckTitle(currentDeck());
@@ -369,7 +398,16 @@ const connectDeckBuilder=(()=>{
   }
   apply.onclick=()=>{
     const preset=presets[presetSelect.value];
-    if(preset)applyDeck(fromPreset(preset.deck));
+    if(!counts||!preset)return;
+    const deck=fromPreset(preset.deck);
+    const pending=catalogOnlyCount(deck);
+    if(pending&&!preset.preview){
+      notice.textContent="Bot未対応カードを含むプリセットは適用できません。";
+      return;
+    }
+    if(pending&&!newDeck())selectTab(2);
+    applyDeck(deck);
+    if(pending)notice.textContent="入賞時の構成を表示しています。対戦や保存にはBot未対応カードの差し替えが必要です。";
   };
   get("clearBotDeck").onclick=()=>applyDeck({});
   start.onclick=()=>{
