@@ -6358,3 +6358,28 @@ test("Bot未対応カードを含む大会入賞レシピは元の50枚を新規
   assert.match(page.get("botDeckTotals").textContent,/^自分 50\/50枚（CX 8\/8枚） ／ Bot 50\/50枚/);
   assert.equal(page.get("startEditedBotBattle").disabled,false);
 });
+
+test("NavelとPurple softwareの入賞プリセットでBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  for(const [code,title] of [["QNS68","OS10"],["293CWU","OS11"]]){
+    if(code==="293CWU")page.click("editOpponentBotDeck");
+    page.get("botDeckPreset").value=code;
+    page.click("applyBotDeckPreset");
+    assert.equal(page.get("builderTitleFilter").value,title);
+    assert.equal(page.get("startEditedBotBattle").disabled,false);
+  }
+  page.click("startEditedBotBattle");
+  assert.equal(page.run("match.phase"),"mulligan");
+  const {decks}=snapshot(page);
+  for(const [deck,types] of decks.map((deck,i)=>[deck,i===0?21:17])){
+    assert.equal(deck.cards.length,types);
+    assert.equal(deck.cards.reduce((n,card)=>n+card.num,0),50);
+    assert.equal(deck.cards.filter(card=>card.cx).reduce((n,card)=>n+card.num,0),8);
+  }
+  assert.equal(decks[0].cards.find(card=>card.id==="OS10/R10-P09EX").num,1);
+  assert.equal(decks[0].cards.find(card=>card.id==="OS10/R10-080SSP").num,3);
+  assert.equal(decks[1].cards.find(card=>card.id==="OS11/R11-098").num,3);
+  page.click("confirmMulligan");
+  assert.equal(snapshot(page).phase,"active");
+});
