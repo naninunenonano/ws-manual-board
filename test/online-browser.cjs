@@ -90,7 +90,7 @@ async function main() {
     await b.getByRole("heading",{name:"デッキ作成・管理",exact:true}).waitFor();
     await $(b,"builtOnlineDeckName").fill("フリーレン検証");
     assert.equal(await $(b,"saveBuiltOnlineDeck").isDisabled(),true);
-    await $(b,"botDeckPreset").selectOption("frierenGreen");
+    await $(b,"botDeckPreset").selectOption("frieren");
     await $(b,"applyBotDeckPreset").tap();
     await $(b,"saveBuiltOnlineDeck").tap();
     await $(b,"botDeckEditorNotice").filter({hasText:"フリーレン検証"}).waitFor();

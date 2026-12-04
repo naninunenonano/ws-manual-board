@@ -2470,29 +2470,6 @@ test("成立とキャンセルのダメージと公開順はリロード後も�
   assert.ok(text.includes("["+cancel.cards[0]+"]、"));
 });
 
-test("ステラソラのLv0追加4種でDAQBEと初手から対戦できる",async()=>{
-  const page=launch("",new Map(),null,100,null,true);
-  await page.settle();
-  page.get("botScenario").value="stella-level-zero-trial";
-  page.click("startBotBattle");
-  assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
-  assert.equal(page.run('match.decks[1]===stellaDeck'),true);
-  const base=JSON.parse(page.run("JSON.stringify(match.decks[1].cards)"));
-  const trial=JSON.parse(page.run("JSON.stringify(match.decks[0].cards)"));
-  const trialCounts=new Map(trial.map(c=>[c.id,c.num]));
-  const cuts=base.filter(c=>trialCounts.get(c.id)!==c.num);
-  assert.deepEqual(cuts.map(c=>[c.id.slice(9),c.num-(trialCounts.get(c.id)??0)]),[
-    ["094",1],["013",1],["023",1],["030",1]
-  ]);
-  assert.equal(trial.filter(c=>c.cx).reduce((n,c)=>n+c.num,0),8);
-  for(const number of ["038","040","007","016"]){
-    assert.equal(trialCounts.get("STS/W140-"+number),1);
-    assert.equal(page.run(`botDefinition({id:"STS/W140-${number}"}).stats.level`),0);
-  }
-  page.click("confirmMulligan");
-  assert.equal(snapshot(page).phase,"active");
-});
-
 async function launchStellaAbility(){
   const page=launchRules();
   await page.settle();
@@ -2605,8 +2582,8 @@ test("Bot戦専用ページは両デッキの枚数を別々に編集し、保�
   assert.equal(page.get("startEditedBotBattle").disabled,true);
   adjust(page,"カモメのポテト ラール",-1);
   adjust(page,"黎明告げる凱旋歌",1);
-  page.get("botDeckPreset").value="trial";
-  page.click("applyBotDeckPreset");
+  adjust(page,"巡遊者 グレイ",-1);
+  adjust(page,"カモメのポテト ラール",1);
   assert.equal(page.get("startEditedBotBattle").disabled,false);
 
   const reopened=launch("",page.storage,null,100,null,true);
@@ -2680,7 +2657,7 @@ test("オンライン用の新規作成はBotデッキと独立し、50枚とCX8
   page.get("builtOnlineDeckName").value="オンライン検証";
   page.get("builtOnlineDeckName").oninput();
   assert.equal(page.get("saveBuiltOnlineDeck").disabled,true);
-  page.get("botDeckPreset").value="trial";
+  page.get("botDeckPreset").value="daqbe";
   page.click("applyBotDeckPreset");
   assert.equal(page.get("saveBuiltOnlineDeck").disabled,false);
   page.click("saveBuiltOnlineDeck");
@@ -2688,7 +2665,7 @@ test("オンライン用の新規作成はBotデッキと独立し、50枚とCX8
   assert.equal(saved.deck.title,"オンライン検証");
   assert.equal(saved.deck.list.reduce((sum,card)=>sum+card.num,0),50);
   assert.equal(saved.deck.list.filter(card=>card.cx).reduce((sum,card)=>sum+card.num,0),8);
-  assert.equal(saved.deck.list.find(card=>card.card_number==="STS/W140-038").num,1);
+  assert.equal(saved.deck.list.find(card=>card.card_number==="STS/W140-094").num,1);
   assert.equal(page.get("botDeckEditorScreen").hidden,false);
   page.click("editOwnBotDeck");
   assert.equal(page.get("startEditedBotBattle").hidden,false);
@@ -2932,25 +2909,6 @@ test("思い出のアイゼン4枚分のパワーとアタック時能力が重�
   for(let i=0;i<4;i++)ruleButton(page,"山札の下に置く");
   assert.equal(page.run('opponent.deck.at(-1).uid'),"top1");
   assert.equal(Boolean(page.get("dialog").open),false);
-});
-
-test("お前山の上見スギを選ぶと、指定の50枚が自分側にもBot側にも使える",async()=>{
-  const page=launch("",new Map(),null,100,null,true);
-  await page.click("openBotDeckEditor");
-  page.get("botDeckPreset").value="frierenGreen";
-  page.click("applyBotDeckPreset");
-  page.click("editOpponentBotDeck");
-  page.click("applyBotDeckPreset");
-  assert.equal(page.get("startEditedBotBattle").disabled,false);
-  page.click("startEditedBotBattle");
-  const {decks}=snapshot(page);
-  const expected={ "S128-003":4,"S128-002":1,"S128-009":2,"S136-012":1,"S136-046":1,"S136-036":2,
-    "S128-017":4,"S108-T04":4,"S136-001":4,"S136-005":3,"S136-006":4,"S136-033":3,"S136-034":3,
-    "S136-065":1,"S108-T11":1,"S136-048":1,"S128-021":3,"S108-T09":4,"S128-022":4 };
-  for(const deck of decks){
-    assert.deepEqual(Object.fromEntries(deck.cards.map(card=>[card.id.slice(4),card.num])),expected);
-    assert.equal(deck.cards.filter(card=>card.cx).reduce((sum,card)=>sum+card.num,0),8);
-  }
 });
 
 test("Botのラヴィーネが手札を払い山札からカンネを登場させ、互いのアタック時能力を有効にする",async()=>{
@@ -4689,23 +4647,6 @@ test("巡遊者ナノハは相手のアタック開始時にストックか舞�
   }
 });
 
-test("ペルソナのワンダー構築16種50枚をプリセットから選びBot戦を開始できる",async()=>{
-  const page=launch("",new Map(),null,100,null,true);
-  await page.settle();
-  page.click("openBotDeckEditor");
-  await page.settle();
-  page.get("botDeckPreset").value="personaWonder";
-  page.click("applyBotDeckPreset");
-  assert.equal(page.get("builderTitleFilter").value,"PRS");
-  assert.equal(page.get("startEditedBotBattle").disabled,false);
-  page.click("startEditedBotBattle");
-  assert.equal(page.run("match.decks[0].title"),"ペルソナ");
-  assert.equal(page.run("match.decks[0].cards.length"),16);
-  assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
-  assert.equal(page.run("match.decks[0].cards.filter(card=>card.cx).reduce((n,card)=>n+card.num,0)"),8);
-  assert.equal(page.run("match.phase"),"mulligan");
-});
-
 test("反逆の炎とワンダーの連動は、思い出を伏せて作り、ダイレクトのダメージ成立後に追撃する",async()=>{
   const page=await launchStellaAbility();
   page.run(`
@@ -4836,9 +4777,13 @@ test("主人公＆アルセーヌの旧版と再録SRは同じペルソナデッ
   await page.settle();
   page.click("openBotDeckEditor");
   await page.settle();
-  page.get("botDeckPreset").value="personaWonder";
-  page.click("applyBotDeckPreset");
-  const key="ws-stella-bot-decks-v1",counts=JSON.parse(storage.get(key));
+  const key="ws-stella-bot-decks-v1";
+  const counts=[{},JSON.parse(page.run("JSON.stringify(Object.fromEntries(stellaDeck.cards.map(card=>[card.id,card.num])))"))];
+  counts[0]=Object.fromEntries([
+      ["S138-059",4],["S138-062",3],["S138-063",3],["S138-064",4],["S138-069",3],["S138-072",2],
+      ["S138-073",4],["S138-083",3],["S138-084",3],["S138-075",1],["S138-087",1],
+      ["S138-060",3],["S138-061",4],["S138-092",4],["S138-094",4],["S138-096",4]
+        ].map(([number,num])=>["PRS/"+number,num]));
   counts[0]["PRS/S138-061"]=1;
   counts[0]["P5/S45-001"]=1;
   counts[0]["P5/S45-001SP"]=1;
@@ -5672,24 +5617,6 @@ test("再びステージへ 広川 卯月は対応CXもコストにして2ダメ
   assert.equal(page.run("damage.flat().join()"),"0,2,uzuki,0,2,uzuki");
 });
 
-test("アサルトリリィ7枝1扉は指定の18種50枚でBot戦を開始できる",async()=>{
-  const page=launch("",new Map(),null,100,null,true);
-  await page.settle();
-  page.click("openBotDeckEditor");
-  await page.settle();
-  page.click("editOpponentBotDeck");
-  page.get("botDeckPreset").value="lilyChoice";
-  page.click("applyBotDeckPreset");
-  assert.equal(page.get("builderTitleFilter").value,"ALL");
-  assert.equal(page.get("startEditedBotBattle").disabled,false);
-  page.click("startEditedBotBattle");
-  assert.equal(page.run("match.phase"),"mulligan");
-  assert.equal(page.run("match.decks[1].cards.length"),18);
-  assert.equal(page.run("match.decks[1].cards.reduce((n,c)=>n+c.num,0)"),50);
-  const cx=page.run(`match.decks[1].cards.filter(c=>c.cx).map(c=>[botTriggerIcons(1,c)[0],c.num]).flat().join()`);
-  assert.equal(cx,"チョイス,4,チョイス,3,カムバック,1");
-});
-
 test("純白の夢結は攻撃時にソウルを9下げ、終了時に2点・3点・4点を別々に与える",async()=>{
   const page=await launchStellaAbility();
   page.run(`
@@ -6163,22 +6090,6 @@ test("Navelのお嬢様の品格 ユルシュールは相手だけに2ストッ�
   assert.equal(page.run("purpleStockEncoreCost(1)"),3);
 });
 
-test("カードキャプターさくらの8チョイスを選び50枚でBot戦を開始できる",async()=>{
-  const page=launch("",new Map(),null,100,null,true);
-  await page.settle();
-  page.click("openBotDeckEditor");
-  await page.settle();
-  page.get("botDeckPreset").value="sakuraChoice";
-  page.click("applyBotDeckPreset");
-  assert.equal(page.get("builderTitleFilter").value,"CCS");
-  assert.equal(page.get("startEditedBotBattle").disabled,false);
-  page.click("startEditedBotBattle");
-  assert.equal(page.run("match.decks[0].title"),"カードキャプターさくら");
-  assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
-  assert.equal(page.run("match.decks[0].cards.filter(card=>card.cx).reduce((n,card)=>n+card.num,0)"),8);
-  assert.equal(page.run("match.phase"),"mulligan");
-});
-
 test("ロケットビートの箔押し版で味方全体が強化され記念写真の連動が使える",async()=>{
   const page=await launchStellaAbility();
   page.run(`
@@ -6222,26 +6133,6 @@ test("歩んだ軌跡はレベル置場の同名イベントを経験に重複�
   page.run('opponent.level.push(ccs("021","sakura"));attack()');
   assert.equal(page.run("sakuraExperience(1)"),2);
   assert.equal(page.run("own.clock.length"),2);
-});
-
-test("プリコネの4枝4門と4枝4宝をプリセットから選んでBot戦を開始できる",async()=>{
-  for(const [name,other] of [["prdSeasonTwo","ゲート"],["prdLegacy","トレジャー"]]){
-    const page=launch("",new Map(),null,100,null,true);
-    await page.settle();
-    page.click("openBotDeckEditor");
-    await page.settle();
-    page.get("botDeckPreset").value=name;
-    page.click("applyBotDeckPreset");
-    assert.equal(page.get("builderTitleFilter").value,"PRD");
-    assert.equal(page.get("startEditedBotBattle").disabled,false);
-    page.click("startEditedBotBattle");
-    assert.equal(page.run("match.decks[0].title"),"アニメ プリンセスコネクト！Re:Dive");
-    assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
-    for(const icon of ["チョイス",other]){
-      assert.equal(page.run(`match.decks[0].cards.filter(card=>card.cx&&botDefinition(card).triggers.includes("${icon}")).reduce((n,card)=>n+card.num,0)`),4);
-    }
-    assert.equal(page.run("match.phase"),"mulligan");
-  }
 });
 
 test("取り戻すための戦い ペコリーヌは3色経験で2枚削りとCX枚数ダメージを3回行う",async()=>{
@@ -6296,24 +6187,6 @@ test("モニカとツムギの付与能力が、トリガーとリバースの�
   assert.equal(page.run("opponent.stock.length"),0);
   assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"salvaged");
   assert.equal(page.run("botStats(1,monika).power"),3000);
-});
-
-test("東方Projectの魔理沙8枝と霊夢8扉を選び50枚でBot戦を開始できる",async()=>{
-  for(const [preset,icon] of [["thpChoice","チョイス"],["thpReimu","カムバック"]]){
-    const page=launch("",new Map(),null,100,null,true);
-    await page.settle();
-    page.click("openBotDeckEditor");
-    await page.settle();
-    page.get("botDeckPreset").value=preset;
-    page.click("applyBotDeckPreset");
-    assert.equal(page.get("builderTitleFilter").value,"THP");
-    assert.equal(page.get("startEditedBotBattle").disabled,false);
-    page.click("startEditedBotBattle");
-    assert.equal(page.run("match.decks[0].title"),"東方Project");
-    assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
-    assert.equal(page.run(`match.decks[0].cards.filter(card=>card.cx&&botDefinition(card).triggers.includes("${icon}")).reduce((n,card)=>n+card.num,0)`),8);
-    assert.equal(page.run("match.phase"),"mulligan");
-  }
 });
 
 test("メイガスナイトの訂正後の処理は実際にクロックに置いた札がCXの時だけストックを補充する",async()=>{
@@ -6380,27 +6253,6 @@ test("東方の巫女のマーカーは、夢想天生で得た能力のダメ�
   assert.equal(page.run("seen.join()"),"1,1,2,2,3,3,4");
   assert.equal(page.run("markerHost.markers.length"),5);
   assert.equal(page.run("markerHost.markers.every(marker=>!marker.faceUp)"),true);
-});
-
-test("グラブルの8枝と8宝を選び、どちらも50枚でBot戦を開始できる",async()=>{
-  for(const [preset,icon] of [["gbfChoice","チョイス"],["gbfTreasure","トレジャー"]]){
-    const page=launch("",new Map(),null,100,null,true);
-    await page.settle();
-    page.click("openBotDeckEditor");
-    await page.settle();
-    page.get("botDeckPreset").value=preset;
-    page.click("applyBotDeckPreset");
-    assert.equal(page.get("builderTitleFilter").value,"GBF");
-    assert.equal(page.get("startEditedBotBattle").disabled,false);
-    page.click("startEditedBotBattle");
-    assert.equal(page.run("match.decks[0].title"),"グランブルーファンタジー");
-    assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
-    assert.equal(page.run(`match.decks[0].cards.filter(card=>card.cx&&botDefinition(card).triggers.includes("${icon}")).reduce((n,card)=>n+card.num,0)`),8);
-    assert.equal(page.run("match.phase"),"mulligan");
-    page.click("confirmMulligan");
-    assert.equal(page.run("match.phase"),"active");
-    assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
-  }
 });
 
 test("グラブルの再録CXも強制パワー・ソウル補正を適用する",async()=>{

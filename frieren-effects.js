@@ -8,15 +8,6 @@ const frierenDeck={
     ["S136-076",3],["S108-T13",4],["S136-078",4],["S128-021",4],["S108-T09",4,true],["S128-022",4,true]
   ].map(([number,num,cx=false])=>({id:"SFN/"+number,num,cx}))
 };
-const frierenGreenDeck={
-  title:"お前山の上見スギ",
-  cards:[
-    ["S128-003",4],["S128-002",1],["S128-009",2],["S136-012",1],["S136-046",1],
-    ["S136-036",2],["S128-017",4],["S108-T04",4],["S136-001",4],["S136-005",3],
-    ["S136-006",4],["S136-033",3],["S136-034",3],["S136-065",1],["S108-T11",1],
-    ["S136-048",1],["S128-021",3],["S108-T09",4,true],["S128-022",4,true]
-  ].map(([number,num,cx=false])=>({id:"SFN/"+number,num,cx}))
-};
 const frierenIs=(card,number)=>card&&sameBotCardNumber(card.id,"SFN/"+number);
 const frierenAlly=card=>["冒険者","魔法"].some(trait=>matchesPracticeTrait(card,trait));
 const frierenOther=(p,source)=>stellaStage(p).filter(card=>card.uid!==source.uid&&frierenAlly(card));
