@@ -6341,3 +6341,20 @@ test("ガレヲンは別のキャラの集中でも、CXが控え室に置かれ
   assert.equal(page.run("opponent.stock.length"),0);
   assert.equal(page.run("own.clock.at(-1).uid"),"damage");
 });
+
+test("Bot未対応カードを含む大会入賞レシピは元の50枚を新規デッキで確認できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  for(const [code,title] of [["14P7U0","ALL"],["2L6EL4","GBF"],["5Z6JW","CCS"],["1BKPNQ","THP"],["73D1C","PRD"]]){
+    page.click("editOwnBotDeck");
+    page.get("botDeckPreset").value=code;
+    page.click("applyBotDeckPreset");
+    assert.equal(page.get("builderTitleFilter").value,title);
+    assert.match(page.get("botDeckTotals").textContent,/^50\/50枚（CX 8\/8枚）（Bot未対応 \d+枚）$/);
+    assert.equal(page.get("startEditedBotBattle").hidden,true);
+    assert.equal(page.get("saveBuiltOnlineDeck").disabled,true);
+  }
+  page.click("editOwnBotDeck");
+  assert.match(page.get("botDeckTotals").textContent,/^自分 50\/50枚（CX 8\/8枚） ／ Bot 50\/50枚/);
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+});
