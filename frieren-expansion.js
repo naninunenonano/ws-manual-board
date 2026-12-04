@@ -71,13 +71,13 @@ function sfnBuffOne(p,eligible,power,done){
     done();
   });
 }
-function sfnLook(p,max,limit,eligible,done,{stock=false}={}){
+function sfnLook(p,max,limit,eligible,done,{stock=false,reveal=true}={}){
   const board=players[p];
   botLookUpTo(p,max,viewed=>{
     const choices=autoRuleBotOrderOpening(p,viewed.filter(eligible));
     sfnChooseMany(p,"手札に加えるカード",choices,limit,picked=>{
       function finish(dest){
-        stellaShow(p,"選んだカードを公開",picked,()=>{
+        stellaShow(p,"選んだカードを公開",reveal?picked:[],()=>{
           for(const card of viewed)stellaMove(board,"deck",card,picked.includes(card)?dest:"waiting");
           resolveBoardRules(p,()=>done(dest==="stock"&&picked.length>0));
         });

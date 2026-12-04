@@ -64,6 +64,22 @@ const connectDeckBuilder=(()=>{
       ["S138-073",4],["S138-083",3],["S138-084",3],["S138-075",1],["S138-087",1],
       ["S138-060",3],["S138-061",4],["S138-092",4],["S138-094",4],["S138-096",4]
     ])},
+    prdSeasonTwo:{deck:recipeDeck("PRD",[
+      ["W100-001",4],["W100-E04S",4],["W100-E08S",3],["W100-080",2],["W100-043",3],
+      ["W84-028",3],["W100-082",4],["W100-081",2],["W100-002",4],["W100-027",3],
+      ["W100-083",2],["W100-E10S",2],["W100-E05S",3],["W100-085",3],["W100-022",4],["W100-107",4]
+    ])},
+    prdLegacy:{deck:recipeDeck("PRD",[
+      ["W100-001",4],["W100-003",4],["W100-E04S",4],["W84-028",4],["W84-031",3],
+      ["W84-029",4],["W100-E02S",3],["W84-002",4],["W100-027",3],["W100-E10S",3],
+      ["W100-043",2],["W100-E05S",2],["W100-004",2],["W84-025",4],["W84-051",4]
+    ])},
+    sakuraChoice:{deck:recipeDeck("CCS",[
+      ["W113-041",4],["W113-050",4],["W113-051",4],["W113-053",2],["W113-059",2],
+      ["W113-074",3],["W113-076",2],["W113-001",4],["W113-018",1],["W113-P01",2],
+      ["W113-003",4],["W113-002",2],["W113-021",3],["W113-022",1],["W113-069",2],
+      ["W113-097",2],["W113-023",4],["W113-024",4]
+    ])},
     empty:{deck:{cards:[]}}
   };
   const tabs=[get("editOwnBotDeck"),get("editOpponentBotDeck"),get("editNewDeck")];
@@ -127,7 +143,7 @@ const connectDeckBuilder=(()=>{
   }
   const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
   const groups=deck=>new Set(Object.keys(deck).map(titleCode));
-  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software"};
+  const titles={STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software",CCS:"カードキャプターさくら",PRD:"アニメ プリンセスコネクト！Re:Dive"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
   function showDeckTitle(deck){

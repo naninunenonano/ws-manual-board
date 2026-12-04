@@ -19,8 +19,8 @@ test("card numbers normalize and use the existing image URL convention",()=>{
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
-    if(/^OS1[01]\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
-      assert.match(effectChoiceImageUrl(cardNumber),/^https:\/\/(?:www\.c-labo-online\.jp|tcgrepublic\.com)\//);
+    if(/^(?:OS1[01]|CCS|PRD)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
+      assert.match(effectChoiceImageUrl(cardNumber),/^https:\/\/(?:www\.c-labo-online\.jp|tcgrepublic\.com|img\.colekana\.com)\//);
       continue;
     }
     if(/^(SFN|OSK|ALL)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
@@ -295,4 +295,52 @@ test("Navel and Purple software keep all Rose printings browsable",()=>{
   assert.equal(C.findCard(catalog.cards,"OS10/R10-001S"),ordinary);
   assert.notEqual(cardImageUrl("OS10/R10-001"),cardImageUrl("OS10/R10-001S"));
   assert.match(cardLaboImageUrl("OS11/R11-003SEC"),/wsros11r11_\d+\.jpg$/);
+});
+
+test("カードキャプターさくらの両弾、TD、PRと箔押しを識別できる",()=>{
+  const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
+  const cards=catalog.cards.filter(card=>card.title==="カードキャプターさくら");
+  assert.equal(cards.length,231);
+  assert.equal(cards.filter(card=>card.type==="climax"&&!card.catalogOnly).length,27);
+  const printings=cards.flatMap(C.cardNumbers);
+  assert.equal(new Set(printings).size,372);
+  assert.equal(new Set(printings.map(cardImageUrl)).size,372);
+  for(const card of cards){
+    for(const number of C.cardNumbers(card)){
+      assert.ok(cardImageUrl(number),number);
+      assert.equal(isKnownClimaxImage(number),card.type==="climax",number);
+    }
+    for(const number of card.relatedClimaxes??[])assert.equal(C.findCard(cards,number)?.type,"climax",number);
+  }
+  assert.equal(C.findCard(cards,"CCS/W113-003SSP"),C.findCard(cards,"CCS/W113-003"));
+  assert.equal(C.findCard(cards,"CCS/W66-T10S"),C.findCard(cards,"CCS/W66-T10"));
+  assert.notEqual(cardImageUrl("CCS/W113-P01"),cardImageUrl("CCS/W113-P01S"));
+  const sealCards=cards.filter(card=>card.name==="固着");
+  assert.equal(sealCards.length,6);
+  assert.ok(sealCards.every(card=>card.copyLimitGroup==="CCS:固着"));
+});
+
+test("プリコネの初弾、Season 2、TD、PR、2026セットを版ごとの画像で表示する",()=>{
+  const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
+  const cards=catalog.cards.filter(card=>card.cardNumber.startsWith("PRD/"));
+  assert.equal(cards.length,265);
+  assert.equal(cards.filter(card=>!card.catalogOnly).length,80);
+  assert.equal(cards.filter(card=>card.type==="climax"&&!card.catalogOnly).length,28);
+  const printings=cards.flatMap(C.cardNumbers);
+  assert.equal(new Set(printings).size,410);
+  assert.equal(new Set(printings.map(cardImageUrl)).size,410);
+  for(const card of cards){
+    for(const number of C.cardNumbers(card)){
+      assert.ok(cardImageUrl(number),number);
+      assert.equal(isKnownClimaxImage(number),card.type==="climax",number);
+    }
+    for(const id of card.relatedClimaxes??[])assert.equal(C.findCard(cards,id)?.type,"climax",id);
+  }
+  assert.equal(C.findCard(cards,"PRD/W84-024E"),C.findCard(cards,"PRD/W84-024A"));
+  const pecorine=C.findCard(cards,"PRD/W100-002");
+  assert.equal(C.findCard(cards,"PRD/W100-002SSP"),pecorine);
+  assert.equal(pecorine.variantRarities["PRD/W100-002SSP"],"SSP");
+  assert.notEqual(cardImageUrl("PRD/W100-002SSP"),cardImageUrl("PRD/W100-002"));
+  assert.equal(C.findCard(cards,"PRD/W100-E08S").product,"プリコネフェス2026 スペシャルカードセット");
+  assert.equal(C.findCard(cards,"PRD/W84-109").copyLimitGroup,C.findCard(cards,"PRD/W84-T20").copyLimitGroup);
 });
