@@ -114,7 +114,7 @@ async function main() {
     assert.equal(await a.locator("#mulliganCards .mulligan-choice").count(),5);
     assert.equal(await b.locator("#mulliganCards .mulligan-choice").count(),5);
     assert.equal(await b.evaluate(()=>players[side].hand.every(card=>card.id.startsWith("SFN/"))),true);
-    assert.equal(await b.evaluate(()=>match.decks[side].cards.find(card=>card.id==="SFN/S136-033").num),3);
+    assert.equal(await b.evaluate(()=>match.decks[side].cards.find(card=>card.id==="SFN/S128-003").num),4);
     assert.doesNotMatch(await b.locator("#mulliganCards").innerText(),/HOST/);
     await $(a,"confirmMulligan").click();
     await a.getByText(/相手のマリガンを待っています/).first().waitFor();
