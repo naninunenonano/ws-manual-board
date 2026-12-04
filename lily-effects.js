@@ -250,6 +250,13 @@ function lilyRenkaGrantStock(p,source,done){
 }
 
 const lilyActions={
+  "lily-yujia-alarm":(p,source,done)=>{
+    if(!stellaStage(p).some(lilyAlly)){done();return}
+    sfnPay(p,"雨嘉のアラームで控え室に置く《リリィ》",0,1,lilyAlly,()=>{
+      render();
+      stellaSalvage(p,lilyAlly,done);
+    },done);
+  },
   "lily-renka-stock":lilyRenkaGrantStock,
   "lily-cx-stock-soul":lilyStockSoulCx,
   "lily-cx-standby":(p,source,done)=>oshiStandby(p,done),
