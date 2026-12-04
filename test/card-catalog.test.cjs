@@ -19,8 +19,10 @@ test("card numbers normalize and use the existing image URL convention",()=>{
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
-    if(/^(?:OS1[01]|CCS|PRD)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
-      assert.match(effectChoiceImageUrl(cardNumber),/^https:\/\/(?:www\.c-labo-online\.jp|tcgrepublic\.com|img\.colekana\.com)\//);
+    if(/^(?:OS1[01]|CCS|PRD|THP|GBF)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
+      const url=effectChoiceImageUrl(cardNumber);
+      if(cardNumber.startsWith("THP/")&&url===officialImageUrl(cardNumber))continue;
+      assert.match(url,/^https:\/\/(?:www\.c-labo-online\.jp|tcgrepublic\.com|img\.colekana\.com|cdn\.suruga-ya\.jp|weis\.fukufukutoreka\.com)\//);
       continue;
     }
     if(/^(SFN|OSK|ALL)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
@@ -343,4 +345,43 @@ test("プリコネの初弾、Season 2、TD、PR、2026セットを版ごとの�
   assert.notEqual(cardImageUrl("PRD/W100-002SSP"),cardImageUrl("PRD/W100-002"));
   assert.equal(C.findCard(cards,"PRD/W100-E08S").product,"プリコネフェス2026 スペシャルカードセット");
   assert.equal(C.findCard(cards,"PRD/W84-109").copyLimitGroup,C.findCard(cards,"PRD/W84-T20").copyLimitGroup);
+});
+
+test("東方Projectはブースター・TD・PRと再録版を同じカード定義に結びつける",()=>{
+  const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
+  const cards=catalog.cards.filter(card=>card.title==="東方Project");
+  assert.equal(cards.length,161);
+  assert.equal(cards.filter(card=>!card.catalogOnly).length,49);
+  assert.equal(cards.filter(card=>card.type==="climax"&&!card.catalogOnly).length,20);
+  const numbers=cards.flatMap(C.cardNumbers);
+  assert.equal(new Set(numbers).size,387);
+  assert.equal(new Set(numbers.map(cardImageUrl)).size,387);
+  for(const card of cards){
+    for(const id of C.cardNumbers(card))assert.equal(isKnownClimaxImage(id),card.type==="climax",id);
+  }
+  assert.equal(C.findCard(cards,"THP/S130-128S"),C.findCard(cards,"THP/S130-001"));
+  assert.equal(C.findCard(cards,"THP/S130-138S"),C.findCard(cards,"THP/S130-089"));
+  assert.equal(C.findCard(cards,"THP/S130-112S"),C.findCard(cards,"THP/S130-025"));
+});
+
+test("グラブルの通常版、TD、大会PR、箔押しを識別できる",()=>{
+  const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
+  const cards=catalog.cards.filter(card=>card.cardNumber.startsWith("GBF/"));
+  assert.equal(cards.length,134);
+  const cx=cards.filter(card=>card.type==="climax");
+  assert.equal(cx.length,18);
+  assert.ok(cx.every(card=>!card.catalogOnly&&card.effects.every(effect=>effect.optional===false)));
+  const numbers=cards.flatMap(C.cardNumbers);
+  assert.equal(numbers.length,362);
+  assert.equal(new Set(numbers).size,numbers.length);
+  assert.equal(new Set(numbers.map(cardImageUrl)).size,numbers.length);
+  for(const card of cards){
+    for(const number of C.cardNumbers(card))assert.equal(isKnownClimaxImage(number),card.type==="climax",number);
+    for(const related of card.relatedClimaxes??[])assert.equal(C.findCard(cards,related)?.type,"climax",related);
+  }
+  assert.equal(C.findCard(cards,"GBF/S134-119S"),C.findCard(cards,"GBF/S134-023"));
+  assert.equal(C.findCard(cards,"GBF/S134-134S"),C.findCard(cards,"GBF/S134-002"));
+  assert.equal(C.findCard(cards,"GBF/S134-P02EX"),C.findCard(cards,"GBF/S134-P02S"));
+  assert.equal(C.findCard(cards,"GBF/S134-P03S").copyLimitGroup,C.findCard(cards,"GBF/S134-001").copyLimitGroup);
+  assert.equal(C.findCard(cards,"GBF/S134-P02S").copyLimitGroup,C.findCard(cards,"GBF/S134-026").copyLimitGroup);
 });
