@@ -1111,6 +1111,14 @@ function botTriggerEffect(p,trigger,done){
     },p);
     return;
   }
+  if(botTriggerIcons(p,trigger).includes("カムバック")){
+    const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(sfnCharacter));
+    stellaChoose(p,"カムバック・控え室から手札に戻すキャラ",candidates,card=>{
+      if(card)stellaMove(board,"waiting",card,"hand");
+      stock();
+    },{optional:true});
+    return;
+  }
   if(botTriggerIcons(p,trigger).includes("スタンバイ")){oshiStandby(p,stock);return}
   if(botTriggerIcons(p,trigger).includes("チョイス")){frierenChoiceTrigger(p,stock);return}
   if(botTriggerIcons(p,trigger).includes("プール")){
