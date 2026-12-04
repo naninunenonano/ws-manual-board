@@ -6345,7 +6345,7 @@ test("ガレヲンは別のキャラの集中でも、CXが控え室に置かれ
 test("Bot未対応カードを含む大会入賞レシピは元の50枚を新規デッキで確認できる",async()=>{
   const page=launch("",new Map(),null,100,null,true);
   await page.click("openBotDeckEditor");
-  for(const [code,title] of [["14P7U0","ALL"],["2L6EL4","GBF"],["5Z6JW","CCS"],["1BKPNQ","THP"],["73D1C","PRD"]]){
+  for(const [code,title] of [["2L6EL4","GBF"],["1BKPNQ","THP"],["73D1C","PRD"]]){
     page.click("editOwnBotDeck");
     page.get("botDeckPreset").value=code;
     page.click("applyBotDeckPreset");
@@ -6382,4 +6382,44 @@ test("NavelとPurple softwareの入賞プリセットでBot戦を開始できる
   assert.equal(decks[1].cards.find(card=>card.id==="OS11/R11-098").num,3);
   page.click("confirmMulligan");
   assert.equal(snapshot(page).phase,"active");
+});
+
+test("カードキャプターさくらとアサルトリリィの入賞レシピを差し替えずにBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  page.get("botDeckPreset").value="5Z6JW";
+  page.click("applyBotDeckPreset");
+  assert.equal(page.get("startEditedBotBattle").hidden,false);
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("editOpponentBotDeck");
+  page.get("botDeckPreset").value="14P7U0";
+  page.click("applyBotDeckPreset");
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("startEditedBotBattle");
+  assert.equal(page.run("match.phase"),"mulligan");
+  const [deck]=snapshot(page).decks;
+  assert.equal(deck.cards.reduce((n,c)=>n+c.num,0),50);
+  for(const id of ["084","086","090"]){
+    assert.equal(deck.cards.find(c=>c.id==="CCS/W113-"+id).num,2);
+  }
+});
+
+test("なかよし桜の大活躍と審判者 月の応援は条件を満たす間だけ有効",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ccs=(n,uid)=>({...card("",uid),id:"CCS/W113-"+n});
+    const guard=ccs("086","guard");
+    own.front1.push(guard);
+    own.back0.push(ccs("084","yue"));
+    own.back1.push(ccs("001","ally"));
+    own.level.push(ccs("021","event"));
+    botDispatch(guard,"from_hand_to_stage",()=>{});
+  `);
+  assert.equal(page.run("botStats(0,guard).power"),11000);
+  page.run("match.turn.player=1;match.turn.number++");
+  assert.equal(page.run("botStats(0,guard).power"),13000);
+  assert.equal(page.run('frierenExpansionStandout(1,"front0")'),"front1");
+  page.run("match.turn.player=0;match.turn.number++");
+  assert.equal(page.run("botStats(0,guard).power"),11000);
+  assert.equal(page.run('frierenExpansionStandout(1,"front0")'),"front2");
 });

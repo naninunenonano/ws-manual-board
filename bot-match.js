@@ -292,7 +292,7 @@ function botStats(p,card){
   if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
-    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card);
+    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
 }
@@ -1276,6 +1276,7 @@ function openBotAbility(){
     if(Object.hasOwn(navelActions,ability.id)){runRuleOperation(done=>navelActions[ability.id](0,card,done));return}
     if(Object.hasOwn(navelActivated,ability.id)){runRuleOperation(done=>navelActivated[ability.id](0,card,done));return}
     if(Object.hasOwn(purpleActions,ability.id)){runRuleOperation(done=>purpleActions[ability.id](0,card,done));return}
+    if(Object.hasOwn(sakuraActions,ability.id)){runRuleOperation(done=>sakuraActions[ability.id](0,card,done));return}
     if(Object.hasOwn(prdActions,ability.id)){runRuleOperation(done=>prdActions[ability.id](0,card,done));return}
     if(Object.hasOwn(gbfActions,ability.id)){runRuleOperation(done=>gbfActions[ability.id](0,card,done));return}
     if(Object.hasOwn(thpActions,ability.id)){runRuleOperation(done=>thpActions[ability.id](0,card,done));return}

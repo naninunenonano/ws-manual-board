@@ -9,8 +9,37 @@ const sakuraCx=(p,number)=>players[p].cx.some(card=>sakuraIs(card,number));
 const sakuraExperienceCard=card=>sfnEvent(card)&&["クロウカード","さくらカード","固着"].includes(botDefinition(card)?.name);
 const sakuraExperience=p=>new Set(players[p].level.filter(sakuraExperienceCard).map(stellaName)).size;
 
+function sakuraYueSupports(p,card){
+  if(!players[p].level.some(sfnEvent))return [];
+  const slot=stellaStageSlot(players[p],card);
+  const rear={front0:["back0"],front1:["back0","back1"],front2:["back1"]}[slot]??[];
+  return rear.flatMap(zone=>players[p][zone].filter(source=>source.faceUp&&sakuraIs(source,"W113-084")));
+}
+
+function sakuraEncoreActions(p){
+  const front=botSlots.slice(0,3).flatMap(zone=>players[p][zone].filter(card=>card.faceUp));
+  return front.flatMap(card=>sakuraYueSupports(p,card).map(()=>({
+    label:stellaName(card)+"・1ストックでレスト",
+    run:done=>{
+      if(!front.some(entry=>entry.uid===card.uid&&stellaStageSlot(players[p],entry))||
+        botSlots.slice(0,3).some(zone=>players[p][zone].some(ally=>ally.faceUp&&ally!==card&&ally.orientation===90))){
+        done();return;
+      }
+      sfnPay(p,"1ストックでレストする？",1,0,()=>true,()=>{
+        card.orientation=90;done();
+      },done);
+    }
+  })));
+}
+
 function sakuraPower(p,card){
+  return 500*sakuraYueSupports(p,card).length+sakuraOwnPower(p,card);
+}
+
+function sakuraOwnPower(p,card){
   if(!card?.id.startsWith("CCS/")||!card.faceUp||!stellaStageSlot(players[p],card))return 0;
+  if(sakuraIs(card,"W113-086"))return (sakuraOthers(p,card)>=2?8000:0)+
+    (match.turn.player!==p&&sfnActive(card,"greatPerformance")?2000:0);
   if(sakuraIs(card,"W113-074")&&players[p].stock.length<=2)return 1500;
   if(sakuraIs(card,"W113-002")&&match.turn.player===p)return 3000;
   if(sakuraIs(card,"W113-096")&&sakuraOthers(p,card)>=4)return 6000;
@@ -163,6 +192,34 @@ function sakuraShadow(p,source,done){
   });
 }
 const sakuraActions=Object.freeze({
+  "ccs-friends-guard":(p,source,done)=>{sfnApply(source,"greatPerformance",1);done()},
+  "ccs-yue-buff":(p,source,done)=>{
+    if(source.orientation!==0){done();return}
+    source.orientation=90;
+    sfnBuffOne(p,sakuraAnniversary,1500,done);
+  },
+  "ccs-school-remove":(p,source,done)=>{
+    const rival=players[1-p];
+    const front=botSlots.slice(0,3).flatMap(zone=>rival[zone].filter(card=>card.faceUp&&sfnCharacter(card)));
+    if(front.length>1){done();return}
+    stellaChoose(p,"控え室に置く相手の前列キャラ",front.filter(card=>stellaCanTarget(card)&&
+      botDefinition(card).stats.cost<=0),target=>{
+      if(target)stellaMove(rival,stellaStageSlot(rival,target),target,"waiting");
+      done();
+    },{optional:true});
+  },
+  "ccs-school-stock":(p,source,done)=>{
+    const board=players[p];
+    stellaConfirm(p,"山札の上をクロックに置いてストックを増やす？",use=>{
+      if(!use){done();return}
+      botRevealTop(p,card=>{
+        card.faceUp=true;
+        board.clock.push(card);
+        recordBotMovement(p,card,"deck","clock");
+      },found=>found&&isMatchActive()?sfnStockTop(p,1,done):done());
+    });
+  },
+
   "ccs-photo-look":(p,source,done)=>sakuraCx(p,"W113-023")&&sakuraOthers(p,source)>=2
     ?sfnLook(p,4,1,sakuraEligible,done):done(),
   "ccs-journey-finish":sakuraFinish,
