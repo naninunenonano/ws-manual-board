@@ -48,7 +48,8 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
     value:"", isConnected:true, textContent:"", children:[], style:{setProperty(){}}, dataset:{}, classList:{add(){},remove(){}},
     append(...children){ this.children.push(...children); }, prepend(...children){ this.children.unshift(...children); },
     replaceChildren(...children){ this.children = children; },
-    setAttribute(){}, insertBefore(){}, after(){}, addEventListener(){}, scrollIntoView(){}, querySelector(){ return null; },
+    attributes:{}, setAttribute(name,value){this.attributes[name]=String(value)},
+    getAttribute(name){return this.attributes[name]??null}, insertBefore(){}, after(){}, addEventListener(){}, scrollIntoView(){}, querySelector(){ return null; },
     showModal(){ this.open = true; }, close(){ this.open = false; }
   });
   const elements = new Map(Array.from(html.matchAll(/ id="([^"]+)"/g), ([,id]) => [id,element()]));
@@ -6461,4 +6462,29 @@ test("恋花はリリィ2枚をレストし、選んだキャラが相手をリ�
   page.run("match.turn.number++;resolveRenkaReverse()");
   assert.equal(page.run("own.stock.length"),1);
   assert.equal(page.get("dialog").open,false);
+});
+
+test("蒔菜で落としたカードは回収先を選ぶ前に双方の控え室表示に反映される",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const makina={...card("","makina"),id:"ALL/S127-090"};
+    const lily={...card("","ally"),id:"ALL/S127-034"};
+    own.front0.push(makina);
+    own.front1.push(lily);
+    own.deck.push({...lily,uid:"own-bottom"},{...lily,uid:"own-milled"});
+    opponent.deck.push({...lily,uid:"rival-bottom"},{...lily,id:"ALL/S127-069",uid:"rival-milled",cx:true});
+    const waitingZones=()=>Array.from(document.getElementById("boards").children)
+      .flatMap(section=>Array.from(section.children))
+      .flatMap(board=>Array.from(board.children))
+      .filter(zone=>zone.dataset.z==="waiting");
+    render();
+    runRuleOperation(done=>lilyActions["lily-makina-mill"](0,makina,done));
+  `);
+  assert.match(page.get("dialogTitle").textContent,/控え室から手札に戻す/);
+  assert.equal(page.run('waitingZones().map(zone=>zone.getAttribute("aria-label")).join()'),"控え室 1枚,控え室 1枚");
+  assert.equal(page.run("own.waiting.at(-1).uid"),"own-milled");
+  assert.equal(page.run("opponent.waiting.at(-1).uid"),"rival-milled");
+  ruleButton(page,"1．小さな勇気 雨嘉");
+  assert.equal(page.run("own.hand.at(-1).uid"),"own-milled");
+  assert.equal(page.run('waitingZones().map(zone=>zone.getAttribute("aria-label")).join()'),"控え室 1枚,控え室 0枚");
 });

@@ -401,6 +401,7 @@ const lilyActions={
   "lily-makina-mill":(p,card,done)=>{
     if(!lilyOthers(p,card).length){done();return}
     frierenMill(p,1,false,own=>frierenMill(1-p,1,false,rival=>{
+      render();
       if([...own,...rival].some(entry=>entry.cx||stellaName(entry)==="“クエレブレ”緋紅"))lilyRecover(p,1,done);
       else done();
     }));
