@@ -196,10 +196,12 @@ function startBotMatch(deck,scenario,editedOpponent){
 function botEffectCard(card){
   const def=botDefinition(card);
   const owner=card.id.startsWith("OS10/")?players.findIndex(board=>stellaStageSlot(board,card)):-1;
+  const traits=owner>=0?navelTraits(owner,card,def?.traits):def?.traits??null;
+  const level=card.botLevel??def?.stats?.level??null;
   return {uid:card.uid,cardNumber:card.id,faceUp:card.faceUp,orientation:card.orientation,name:def?.name??null,type:def?.type??(card.cx?"climax":null),
-    level:card.botLevel??def?.stats?.level??null,cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
+    level:level==null?null:level+Number(sfnActive(card,"sakuraLevel")),cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
     soul:card.botSoul??def?.stats?.soul??null,turnLevelBonus:card.turnLevelBonus??0,
-    traits:owner>=0?navelTraits(owner,card,def?.traits):def?.traits??null,keywords:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
+    traits:sfnActive(card,"sakuraMonster")?[...new Set([...(traits??[]),"怪獣"])]:traits,keywords:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
 }
 function botEffectBoard(p){
   const result=WSEffects.emptyBoard();
@@ -287,10 +289,10 @@ function botStats(p,card){
       }
     }
   }
-  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card);
+  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
-    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card);
+    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card);
   }
   return {power,soul};
 }
@@ -344,6 +346,7 @@ function botStageEntry(p,card,from,done){
   if(from==="hand")card.stellaEntryTurn=match.turn.number;
   const timing={hand:"from_hand_to_stage",marker:"from_marker_to_stage",memory:"from_memory_to_stage"}[from];
   const actions=timing?botTriggeredActions(p,card,timing):[];
+  if(from==="waiting"&&card.prdYuniFromChieru)actions.push(...botTriggeredActions(p,card,"prd_chieru_entry"));
   if(botDefinition(card)?.type==="character"&&!card.markers?.length&&
     players[p].memory.some(entry=>botMarkerAbility(entry,"own_character_enter_stage"))){
     actions.push({label:"回想・マーカーを置く",run:next=>botResolveRecall(p,card,next)});
@@ -425,6 +428,8 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(lilyActions,effect.id))lilyActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(navelActions,effect.id))navelActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(purpleActions,effect.id))purpleActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(sakuraActions,effect.id))sakuraActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(prdActions,effect.id))prdActions[effect.id](p,card,resume,context);
     else if(effect.reorderTop)autoRuleReorderTop(p,resume);
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
@@ -852,6 +857,7 @@ function clearBotTurnModifiers(card){
   delete card.purpleFlashBurns;
   delete card.purpleArrivalEvents;
   delete card.purpleAkaneOrders;
+  if(card.frierenUntil)delete card.frierenUntil.sakuraLevel;
   if(card.turnPowerBonus){card.botPower-=card.turnPowerBonus;delete card.turnPowerBonus}
   if(card.turnSoulBonus){card.botSoul-=card.turnSoulBonus;delete card.turnSoulBonus}
   if(card.turnLevelBonus){card.botLevel-=card.turnLevelBonus;delete card.turnLevelBonus}
@@ -871,6 +877,11 @@ function botEndTurn(p){
     match.bot.attacked=false;
     for(const board of players)for(const zone of zones)for(const card of board[zone]){
       delete card.botBackupReverse;
+      delete card.prdGrants;
+      if(card.prdPowerBonuses){
+        card.prdPowerBonuses=card.prdPowerBonuses.filter(entry=>entry.until>=match.turn.number);
+        if(!card.prdPowerBonuses.length)delete card.prdPowerBonuses;
+      }
       if(card.botEntryBattleBuff?.until<match.turn.number)delete card.botEntryBattleBuff;
     }
   }
@@ -1099,6 +1110,10 @@ function botTriggerEffect(p,trigger,done){
   }
   if(botTriggerIcons(p,trigger).includes("スタンバイ")){oshiStandby(p,stock);return}
   if(botTriggerIcons(p,trigger).includes("チョイス")){frierenChoiceTrigger(p,stock);return}
+  if(botTriggerIcons(p,trigger).includes("プール")){
+    stellaConfirm(p,"山札の上を1枚ストックに置く？",use=>use?sfnStockTop(p,1,stock):stock());
+    return;
+  }
   if(botTriggerIcons(p,trigger).includes("ドロー")){
     stellaConfirm(p,"ドローのトリガーで1枚引く？",use=>use?stellaDraw(p,1,stock):stock());
     return;
@@ -1258,6 +1273,7 @@ function openBotAbility(){
     if(Object.hasOwn(navelActions,ability.id)){runRuleOperation(done=>navelActions[ability.id](0,card,done));return}
     if(Object.hasOwn(navelActivated,ability.id)){runRuleOperation(done=>navelActivated[ability.id](0,card,done));return}
     if(Object.hasOwn(purpleActions,ability.id)){runRuleOperation(done=>purpleActions[ability.id](0,card,done));return}
+    if(Object.hasOwn(prdActions,ability.id)){runRuleOperation(done=>prdActions[ability.id](0,card,done));return}
     runRuleOperation(done=>botGuide(card,ability,done));
   });
 }

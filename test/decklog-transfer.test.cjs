@@ -86,6 +86,8 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("lily-effects.js"),context);
   vm.runInContext(read("navel-effects.js"),context);
   vm.runInContext(read("purple-effects.js"),context);
+  vm.runInContext(read("sakura-effects.js"),context);
+  vm.runInContext(read("prd-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
   vm.runInContext(importScript,context);
@@ -6157,4 +6159,139 @@ test("Navelのお嬢様の品格 ユルシュールは相手だけに2ストッ�
   assert.equal(page.run("purpleStockEncoreCost(1)"),2);
   page.run('stellaMove(own,"front0",own.front0[0],"waiting")');
   assert.equal(page.run("purpleStockEncoreCost(1)"),3);
+});
+
+test("カードキャプターさくらの8チョイスを選び50枚でBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  page.click("openBotDeckEditor");
+  await page.settle();
+  page.get("botDeckPreset").value="sakuraChoice";
+  page.click("applyBotDeckPreset");
+  assert.equal(page.get("builderTitleFilter").value,"CCS");
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("startEditedBotBattle");
+  assert.equal(page.run("match.decks[0].title"),"カードキャプターさくら");
+  assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
+  assert.equal(page.run("match.decks[0].cards.filter(card=>card.cx).reduce((n,card)=>n+card.num,0)"),8);
+  assert.equal(page.run("match.phase"),"mulligan");
+});
+
+test("ロケットビートの箔押し版で味方全体が強化され記念写真の連動が使える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ccs=(number,uid,cx=false)=>({...card("",uid,cx),id:"CCS/W113-"+number});
+    const photo=ccs("001S","photo"), ally=ccs("003","ally");
+    match.turn.player=1;
+    opponent.front1.push(photo);
+    opponent.front2.push(ally);
+    opponent.back0.push(ccs("051","support"));
+    opponent.deck.push(ccs("041","spare"),ccs("023","miss",true),ccs("021","sakura"),
+      ccs("024","another-cx",true),ccs("047","treasure",true));
+    opponent.cx.push(ccs("023R","rocket",true));
+    const photoStats=botStats(1,photo), allyStats=botStats(1,ally);
+    botDispatch(photo,"on_attack",()=>{},1);
+  `);
+  assert.equal(page.run("photoStats.power"),7500);
+  assert.equal(page.run("photoStats.soul"),3);
+  assert.equal(page.run("allyStats.power"),11500);
+  assert.equal(page.run("allyStats.soul"),3);
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"sakura");
+  assert.equal(page.run("opponent.waiting.length"),3);
+});
+
+test("歩んだ軌跡はレベル置場の同名イベントを経験に重複加算しない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ccs=(number,uid,cx=false)=>({...card("",uid,cx),id:"CCS/W113-"+number});
+    const finisher=ccs("003SSP","finisher");
+    match.turn.player=1;
+    opponent.front1.push(finisher);
+    opponent.cx.push(ccs("024","cx",true));
+    opponent.stock.push(ccs("001","stock1"),ccs("001","stock2"));
+    opponent.hand.push(ccs("050","hand1"),ccs("050","hand2"));
+    opponent.level.push(ccs("022","clow1"),ccs("070","clow2"));
+    own.deck.push(ccs("051","reserve"),ccs("053","first"),ccs("076","second"));
+    const attack=()=>botDispatch(finisher,"on_attack",()=>{},1);
+    attack();
+  `);
+  assert.equal(page.run("sakuraExperience(1)"),1);
+  assert.equal(page.run("own.clock.length"),0);
+  page.run('opponent.level.push(ccs("021","sakura"));attack()');
+  assert.equal(page.run("sakuraExperience(1)"),2);
+  assert.equal(page.run("own.clock.length"),2);
+});
+
+test("プリコネの4枝4門と4枝4宝をプリセットから選んでBot戦を開始できる",async()=>{
+  for(const [name,other] of [["prdSeasonTwo","ゲート"],["prdLegacy","トレジャー"]]){
+    const page=launch("",new Map(),null,100,null,true);
+    await page.settle();
+    page.click("openBotDeckEditor");
+    await page.settle();
+    page.get("botDeckPreset").value=name;
+    page.click("applyBotDeckPreset");
+    assert.equal(page.get("builderTitleFilter").value,"PRD");
+    assert.equal(page.get("startEditedBotBattle").disabled,false);
+    page.click("startEditedBotBattle");
+    assert.equal(page.run("match.decks[0].title"),"アニメ プリンセスコネクト！Re:Dive");
+    assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
+    for(const icon of ["チョイス",other]){
+      assert.equal(page.run(`match.decks[0].cards.filter(card=>card.cx&&botDefinition(card).triggers.includes("${icon}")).reduce((n,card)=>n+card.num,0)`),4);
+    }
+    assert.equal(page.run("match.phase"),"mulligan");
+  }
+});
+
+test("取り戻すための戦い ペコリーヌは3色経験で2枚削りとCX枚数ダメージを3回行う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prd=(number,uid,cx=false)=>({...card("",uid,cx),id:"PRD/W100-"+number});
+    const peco=prd("002SSP","peco"), filler=uid=>prd("001",uid), cx=uid=>prd("022",uid,true);
+    match.turn.player=1;
+    opponent.front0.push(peco);
+    opponent.cx.push(prd("022R","combo",true));
+    opponent.stock.push(filler("cost"));
+    opponent.hand.push(filler("discard"));
+    opponent.level.push(prd("001","yellow"),prd("027","green"),prd("043","green2"));
+    own.deck.push(filler("reserve"),filler("damage3b"),filler("damage3a"),cx("third2"),cx("third1"),
+      filler("second2"),filler("second1"),filler("damage1"),filler("first2"),cx("first1"));
+    const attack=()=>botDispatch(peco,"on_attack",()=>{},1);
+    const base=botStats(1,peco).power;
+    attack();
+  `);
+  assert.equal(page.run("opponent.stock.length"),1);
+  assert.equal(page.run("own.waiting.length"),0);
+  page.run('opponent.level[2]=prd("080","blue");attack()');
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("opponent.hand.length"),0);
+  assert.equal(page.run("own.waiting.length"),6);
+  assert.equal(page.run("own.clock.map(c=>c.uid).join()"),"damage1,damage3a,damage3b");
+  assert.equal(page.run("botStats(1,peco).power-base"),4000);
+});
+
+test("モニカとツムギの付与能力が、トリガーとリバースの各タイミングで発動する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const prd=(number,uid,cx=false)=>({...card("",uid,cx),id:"PRD/W100-"+number});
+    match.turn.player=1;
+    const monika=prd("001SP","monika"),tsumugi=prd("082","tsumugi"),target=prd("085","target");
+    opponent.front0.push(monika);
+    opponent.front1.push(tsumugi);
+    opponent.deck.push(prd("004","spare"));
+    own.deck.push(prd("004","rival-spare"));
+    opponent.waiting.push(prd("004","salvaged"));
+    opponent.stock.push(prd("022","cost",true));
+    own.front2.push(target);
+    opponent.hand.push(prd("107","combo",true));
+    autoRuleResolvePlay(1,0,"cx",()=>{});
+    botResolveTriggered(1,purplePhaseCards(1,"climax"),()=>{});
+    let checks=1;
+    botResolveTriggered(1,prdAttackGifts(1,monika,{setTriggerChecks:n=>{checks=n}}),()=>{});
+    target.orientation=180;
+    autoRuleResolveReversals([{owner:1,source:monika,target,slot:"front2",sourceSlot:"front0"}],()=>{});
+  `);
+  assert.equal(page.run("checks"),2);
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"salvaged");
+  assert.equal(page.run("botStats(1,monika).power"),3000);
 });

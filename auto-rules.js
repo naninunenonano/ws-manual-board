@@ -418,6 +418,8 @@ function autoRuleHandLevel(p,card,definition){
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
   const reduction=definition.handLevelReduction;
   if(definition.cardNumber==="OS10/R10-P10"&&board.clock.some(c=>navelIs(c,"078")))return level-1;
+  if(definition.prdHandExperience&&!definition.prdHandExperience.every(number=>
+    board.level.some(entry=>prdIs(entry,number))))return level;
   if(!reduction)return definition.cardNumber==="OS10/R10-071"&&players[1-p].waiting.filter(c=>c.cx).length>=5?level-1:level;
   if(reduction.opposingMinLevel&&!stellaStage(1-p).some(entry=>stellaLevel(entry)>=reduction.opposingMinLevel))return level;
   if(reduction.waitingEventCount&&board.waiting.filter(sfnEvent).length<reduction.waitingEventCount)return level;
@@ -440,13 +442,15 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
   if(!ignoreStock&&(!Number.isInteger(cost)||board.stock.length<cost))return "ストックが不足しています（必要 "+cost+"枚）";
   if(level!=null&&board.level.length<level)return "プレイヤーのレベルが不足しています（必要 Lv"+level+"）";
   if(!ignoreColor&&def.color&&(type==="climax"||level>0)&&
-    !(type==="event"&&stellaStage(p).some(source=>frierenIs(source,"S136-001")))&&![...board.level,...board.clock].some(c=>botDefinition(c)?.color===def.color))
+    !sakuraColorExempt(p,def)&&!(type==="event"&&stellaStage(p).some(source=>frierenIs(source,"S136-001")))&&![...board.level,...board.clock].some(c=>botDefinition(c)?.color===def.color))
     return "レベル置場かクロックに同じ色が必要です";
   if(navelIs(card,"036")&&stellaStage(p).some(ally=>sfnNamed(ally,"サーシャ")))return "サーシャが舞台にいる間はプレイできません";
   if(["navel-contest","navel-dj"].includes(def.eventEffect)&&!stellaStage(p).some(navelAlly))return "舞台に同OSのキャラが必要です";
   if(navelIs(card,"013")&&stellaStage(p).some(c=>sfnNamed(c,"杉村北斗")))return "杉村北斗がいる間はプレイできません";
   if(type==="event"&&stellaStage(p).some(c=>navelIs(c,"062")))return "柳ヶ瀬湊がいる間はイベントをプレイできません";
   if(navelIs(card,"015")&&!stellaStage(p).some(c=>navelIs(c,"012")))return "七つの大罪全制覇 ブリュエットが舞台に必要です";
+  if(def.sakuraEvent)return sakuraEventError(p,def);
+  if(def.prdEvent==="rosetta"&&!stellaStage(p).some(prdLand))return "舞台に《ランドソル》のキャラが必要です";
   if(def.oshiEvent)return oshiEventError(p,def);
   if(def.frierenEvent){
     if(phase==="main"&&def.counter)return "カウンターステップで使用します";
@@ -506,6 +510,8 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.sakuraEvent)return sakuraEvent;
+  if(definition?.prdEvent)return prdEvent;
   if(definition?.sbyEvent==="song")return sbySong;
   if(definition?.oshiEvent)return oshiEvents[definition.oshiEvent];
   if(definition?.frierenEvent)return frierenExpansionEvent;
@@ -531,7 +537,7 @@ function autoRuleResolveEvent(p,index,definition,effect,done,{free=false,attacke
   autoRulePay(p,cost);
   const [card]=board.hand.splice(index,1);
   recordBotBattleAction("イベントを使用・ストック−"+cost,p,[card]);
-  effect(p,(destination="waiting",host)=>{
+  effect(p,(destination="waiting",host,afterPlacement)=>{
     card.faceUp=!destination.startsWith("stock");
     if(destination==="marker"&&host)(host.markers??=[]).push({card,faceUp:true});
     else if(destination==="stock-bottom")board.stock.unshift(card);
@@ -539,7 +545,8 @@ function autoRuleResolveEvent(p,index,definition,effect,done,{free=false,attacke
       board[destination].push(card);
       if(destination==="memory")autoRuleStageChange(card,"resolution","memory",p);
     }
-    autoRuleDispatchBoard(p,"on_own_event",done);
+    const finish=()=>autoRuleDispatchBoard(p,"on_own_event",done);
+    if(afterPlacement)afterPlacement(finish);else finish();
   },card,{attacker,target});
 }
 function resolveKoukei(p,done){
@@ -686,6 +693,13 @@ function autoRuleStageChange(card,from,to,owner){
     }
   }
   if(isStageZone(from)===isStageZone(to))return;
+  delete card.prdPowerBonuses;
+  delete card.prdGrants;
+  if(card.frierenUntil){
+    delete card.frierenUntil.prdRetreat;
+    delete card.frierenUntil.sakuraLevel;
+    delete card.frierenUntil.sakuraMonster;
+  }
   delete card.botEntryBattleBuff;
   delete card.botBackupReverse;
   const definition=botDefinition(card);
@@ -890,6 +904,9 @@ function autoRuleResolveReversals(reversals,done){
       ...botTriggeredActions(owner,source,"on_lily_opponent_reverse",{opposingUid:target.uid}).map(action=>({owner,...action})),
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
+      ...(/^(CCS|PRD)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
+        {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
+      ...prdReverseGifts(owner,source),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
       ...(sfnActive(target,"sbyStockReverse")&&stellaLevel(source)>players[owner].level.length?[{
         owner:1-owner,label:"早出ししたバトル相手をストックへ",run:next=>{
@@ -1117,7 +1134,7 @@ function autoRuleAttack(p,zone,uid,type){
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
     for(let i=0;i<(attacker.purpleAkaneOrders??0);i++)attackActions.push({label:"共鳴・山札の上を並べ替える",run:next=>autoRuleReorderTop(p,next,true)});
     if(purpleAlly(attacker))attackActions.push(...purpleOthers(p,attacker).flatMap(card=>botTriggeredActions(p,card,"own_other_attack")));
-    attackActions.push(...navelAttackGifts(p,attacker));
+    attackActions.push(...navelAttackGifts(p,attacker),...prdAttackGifts(p,attacker,context));
     for(let i=0;i<(attacker.navelDoubleGrants??0);i++)attackActions.push({
       label:"大蔵りそな・トリガーチェック2回",run:next=>navelDouble(p,attacker,next,context)
     });
@@ -1152,7 +1169,7 @@ function autoRuleAttack(p,zone,uid,type){
       const cover=()=>{
         if(!defender()){afterAttackAbilities();return}
         oshiMeltCover(1-p,defender(),()=>oshiAquaCover(1-p,defender(),()=>{
-        if(defender())stellaLaarRetreat(1-p,defender(),afterAttackAbilities);
+        if(defender())stellaLaarRetreat(1-p,defender(),()=>defender()?prdFrontRetreat(1-p,defender(),afterAttackAbilities):afterAttackAbilities());
         else afterAttackAbilities();
         }));
       };
@@ -1334,11 +1351,17 @@ function autoRuleBotLevelIndex(p,clock){
     const color=botDefinition(card).color;
     demands.set(color,(demands.get(color)??0)+1);
   }
+  const sakuraPlan=match.decks?.[p]?.cards.some(card=>sakuraIs(card,"W113-003"));
+  const prdPlan=match.decks?.[p]?.cards.some(card=>prdIs(card,"W100-002"));
+  const experienceNames=sakuraPlan?new Set(board.level.filter(sakuraExperienceCard).map(stellaName)):null;
   return clock.reduce((best,card,index)=>{
     const score=entry=>{
       const color=botDefinition(entry)?.color;
-      return colors.has(color)?0:(demands.get(color)??0)*10+
+      const experience=experienceNames&&sakuraExperienceCard(entry)&&!experienceNames.has(stellaName(entry));
+      const colorScore=colors.has(color)?0:(demands.get(color)??0)*10+
         Number(board.hand.some(hand=>botDefinition(hand)?.stats.level===1&&botDefinition(hand)?.color===color));
+      const prdColor=prdPlan&&color&&!colors.has(color)?5:0;
+      return colorScore+prdColor+(experience?(board.level.length?15:5):0);
     };
     return score(card)>score(clock[best])?index:best;
   },0);
@@ -1666,6 +1689,8 @@ function autoRuleBotMain(p,done){
     const hasRear=["back0","back1"].some(slot=>board[slot].length);
     const index=board.hand.findIndex(card=>{
       if(!autoRuleEventEffect(botDefinition(card))||autoRuleLegalPlay(p,card,"main","event"))return false;
+      if(botDefinition(card)?.sakuraEvent)return board.hand.length<=6;
+      if(botDefinition(card)?.prdEvent)return board.hand.length<=5;
       if(oshiAuditionCard(card))return stellaStage(p).every(oshiAlly)&&board.hand.length<6;
       if(botDefinition(card)?.oshiEvent)return board.hand.length<6&&
         !["mother-child","now","past"].includes(botDefinition(card).oshiEvent);
@@ -1917,7 +1942,7 @@ function resolveBrainstorm(p,source,brainstorm,done){
   });
 }
 
-function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,requiredTrigger,extraRecovery,sameOs,lookDiscardEach,onceIfHit,searchEach},resting,done){
+function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,requiredTrigger,extraRecovery,sameOs,lookDiscardEach,onceIfHit,searchEach,searchTrait},resting,done){
   const board=players[p];
   autoRulePay(p,stock);
   for(const card of resting)card.orientation=90;
@@ -1957,7 +1982,10 @@ function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,require
         return;
       }
       if(searchEach){
-        function repeat(n){if(n)frierenSearch(p,"山札から加えるキャラ",sfnCharacter,()=>repeat(n-1));else done()}
+        function repeat(n){
+          const eligible=card=>sfnCharacter(card)&&(!searchTrait||matchesPracticeTrait(card,searchTrait));
+          if(n)frierenSearch(p,"山札から加えるキャラ",eligible,()=>repeat(n-1));else done();
+        }
         afterReveal(()=>repeat(max));return;
       }
       if(lookEach){afterReveal(()=>look(onceIfHit?1:max));return}
