@@ -6488,3 +6488,32 @@ test("蒔菜で落としたカードは回収先を選ぶ前に双方の控え�
   assert.equal(page.run("own.hand.at(-1).uid"),"own-milled");
   assert.equal(page.run('waitingZones().map(zone=>zone.getAttribute("aria-label")).join()'),"控え室 1枚,控え室 0枚");
 });
+
+test("雨嘉のアラームは自分のCXフェイズ開始時にクロック最上段と舞台のリリィを確認する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const alarm={...card("","alarm"),id:"ALL/S127-027SP"};
+    const ally={...card("","ally"),id:"ALL/S127-028"};
+    const cost={...card("","cost"),id:"ALL/S127-034"};
+    const recover={...card("","recover"),id:"ALL/S127-090"};
+    const cx={...card("","cx"),id:"ALL/S127-069",cx:true};
+    own.hand.push(cost,cx);
+    own.deck.push({...ally,uid:"own-deck"});
+    opponent.deck.push({...ally,uid:"opponent-deck"});
+    own.waiting.push(recover);
+    own.clock.push(alarm);
+    match.turn.player=0;
+    match.turn.phase="climax";
+    enterTurnPhase();
+  `);
+  assert.ok(!page.get("dialog").open);
+  page.run("own.front0.push(ally);own.clock.push({...cost,uid:'cover'});enterTurnPhase()");
+  assert.ok(!page.get("dialog").open);
+  page.run("own.clock.pop();enterTurnPhase()");
+  assert.match(page.get("dialogTitle").textContent,/雨嘉のアラーム/);
+  ruleButton(page,"1．小さな勇気 雨嘉");
+  assert.equal(page.run("own.waiting.at(-1).uid"),"cost");
+  ruleButton(page,"1．“クエレブレ”蒔菜");
+  assert.equal(page.run("own.hand.map(c=>c.uid).join()"),"cx,recover");
+  assert.equal(page.run("own.clock.at(-1).uid"),"alarm");
+});
