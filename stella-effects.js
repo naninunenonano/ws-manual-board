@@ -609,7 +609,7 @@ const stellaRecallCard=card=>Boolean(botMarkerAbility(card,"own_character_enter_
 const stellaLevel=card=>(botEffectCard(card).level??0)+oshiLevelBonus(card)+Number(sfnActive(card,"purpleRebellionLevel"));
 const stellaCanTarget=card=>botDefinition(card)?.type==="character"&&
   !players.some((board,p)=>navelProtectedMeryl(p,card)&&stellaStageSlot(board,card))&&
-  !botDefinition(card).keywords?.includes("相手の効果に選ばれない")&&!sfnActive(card,"masterPower")&&!sfnActive(card,"oshiAiProtect");
+  !botDefinition(card).keywords?.includes("相手の効果に選ばれない")&&!sfnActive(card,"masterPower")&&!sfnActive(card,"oshiAiProtect")&&!sfnActive(card,"lilyLunatic");
 
 function stellaPlace(p,from,card,done,{placed,optional=false}={}){
   const board=players[p];

@@ -590,7 +590,7 @@ function autoRulePlayFromHand(p,index){
 function autoRuleBoardActions(p,timing){
   const actions=stellaStage(p).flatMap(card=>botTriggeredActions(p,card,timing));
   if(timing==="at_draw_start")actions.push(...purpleDrawStart(p));
-  if(timing==="at_encore_start")actions.push(...navelEncStart(p));
+  if(timing==="at_encore_start")actions.push(...navelEncStart(p),...sakuraEncoreActions(p));
   if(timing==="at_encore_start"&&p===match.turn.player)actions.push(
     ...players[p].waiting.flatMap(card=>botTriggeredActions(p,card,"waiting_own_encore_start")));
   if(timing==="at_opponent_draw_start"){
@@ -679,6 +679,10 @@ function autoRuleStageChange(card,from,to,owner){
     match.bot.stellaWaitingPlays=match.bot.stellaWaitingPlays.filter(entry=>entry.uid!==card.uid);
   }
   if(isStageZone(from)&&!isStageZone(to)){
+    if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"lilyShenlinGift")){
+      for(let i=0;i<(card.lilyShenlinGifts??0);i++)waitingAbilities.push({p:owner,card,run:done=>lilyWaitingGift(owner,card,done)});
+    }
+    delete card.lilyShenlinGifts;
     if(isAutoRules()&&owner>=0)frierenExpansionLeave(owner,card,from,to);
     delete card.frierenUntil;
     delete card.stellaEntryTurn;
@@ -907,6 +911,10 @@ function autoRuleResolveReversals(reversals,done){
       ...oshiReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...oshiTournamentReversals(owner,source,target),
       ...botTriggeredActions(owner,source,"on_lily_opponent_reverse",{opposingUid:target.uid}).map(action=>({owner,...action})),
+      ...(sfnActive(source,"lilyRenkaStock")?(source.gainedAbilities??[]).filter(id=>id==="lily-renka-reverse").map(()=>({
+        owner,label:stellaName(source)+"・ストックを増やす",
+        run:next=>stellaConfirm(owner,"山札の上をストックに置く？",use=>use?sfnStockTop(owner,1,next):next())
+      })):[]),
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
       ...gbfAngelReverse(1-owner,target),

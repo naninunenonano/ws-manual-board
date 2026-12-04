@@ -12,6 +12,7 @@ function lilyPower(p,card){
   if(!card?.faceUp||!lilyAlly(card)||!stellaStageSlot(players[p],card))return 0;
   const others=lilyOthers(p,card),ownTurn=match.turn.player===p;
   let power=ownTurn?1000*others.filter(card=>lilyIs(card,"S127-005")).length:0;
+  if(lilyIs(card,"S127-034")&&ownTurn)power+=4000;
   if(lilyIs(card,"S127-002")&&others.length>=2)power+=5000;
   if(lilyIs(card,"S127-043")&&others.length>=4)power+=7500;
   if(lilyIs(card,"S76-003")&&ownTurn&&others.length)power+=2500;
@@ -197,7 +198,7 @@ function lilyPlaceMarker(p,source,host){
   autoRuleStageChange(source,slot,"marker",p);
   source.orientation=0;
   (host.markers??=[]).push({card:source,faceUp:true});
-  recordBotBattleAction("梨璃を夢結の表向きマーカーにする",p,[source,host]);
+  recordBotBattleAction(stellaName(source)+"を"+stellaName(host)+"の表向きマーカーにする",p,[source,host]);
   return true;
 }
 function lilyCounterLock(p,done){
