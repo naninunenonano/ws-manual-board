@@ -289,7 +289,7 @@ function botStats(p,card){
       }
     }
   }
-  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card);
+  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
     if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card);
@@ -355,7 +355,7 @@ function botStageEntry(p,card,from,done){
 }
 function botAttackTriggeredActions(p,attacker,context={}){
   const board=players[p];
-  const actions=[...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker)];
+  const actions=[...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker),...gbfAngelMarkers(p,attacker)];
   const firstStageCount=sfnActive(attacker,"oshiFirstStage")?attacker.oshiFirstStageCount:0;
   delete attacker.oshiFirstStageCount;
   delete attacker.frierenUntil?.oshiFirstStage;
@@ -430,6 +430,8 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(purpleActions,effect.id))purpleActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(sakuraActions,effect.id))sakuraActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(prdActions,effect.id))prdActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(effect.reorderTop)autoRuleReorderTop(p,resume);
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
@@ -493,7 +495,7 @@ function botResolveTriggerIcons(p,trigger,done){
 function botResolveAttackTrigger(p,trigger,attacker,done){
   botResolveTriggerIcons(p,trigger,()=>{
     const source=attacker();
-    const frieren=frierenTriggerActions(p,trigger,attacker);
+    const frieren=[...frierenTriggerActions(p,trigger,attacker),...thpTriggerActions(p,trigger)];
     if(trigger.cx!==true){
       if(frierenIs(trigger,"S136-073")&&players[p].stock.length)frieren.push({
         label:"穏やかな時間・ストックの上を手札へ",
@@ -878,6 +880,7 @@ function botEndTurn(p){
     for(const board of players)for(const zone of zones)for(const card of board[zone]){
       delete card.botBackupReverse;
       delete card.prdGrants;
+      if(card.gbfPowerBonuses)card.gbfPowerBonuses=card.gbfPowerBonuses.filter(until=>until>=match.turn.number);
       if(card.prdPowerBonuses){
         card.prdPowerBonuses=card.prdPowerBonuses.filter(entry=>entry.until>=match.turn.number);
         if(!card.prdPowerBonuses.length)delete card.prdPowerBonuses;
@@ -1274,6 +1277,8 @@ function openBotAbility(){
     if(Object.hasOwn(navelActivated,ability.id)){runRuleOperation(done=>navelActivated[ability.id](0,card,done));return}
     if(Object.hasOwn(purpleActions,ability.id)){runRuleOperation(done=>purpleActions[ability.id](0,card,done));return}
     if(Object.hasOwn(prdActions,ability.id)){runRuleOperation(done=>prdActions[ability.id](0,card,done));return}
+    if(Object.hasOwn(gbfActions,ability.id)){runRuleOperation(done=>gbfActions[ability.id](0,card,done));return}
+    if(Object.hasOwn(thpActions,ability.id)){runRuleOperation(done=>thpActions[ability.id](0,card,done));return}
     runRuleOperation(done=>botGuide(card,ability,done));
   });
 }

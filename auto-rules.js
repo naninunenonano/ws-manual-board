@@ -441,7 +441,7 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
   const level=autoRuleHandLevel(p,card,def),cost=autoRulePlayCost(p,def);
   if(!ignoreStock&&(!Number.isInteger(cost)||board.stock.length<cost))return "ストックが不足しています（必要 "+cost+"枚）";
   if(level!=null&&board.level.length<level)return "プレイヤーのレベルが不足しています（必要 Lv"+level+"）";
-  if(!ignoreColor&&def.color&&(type==="climax"||level>0)&&
+  if(!ignoreColor&&!def.canPlayWithoutColor&&def.color&&(type==="climax"||level>0)&&
     !sakuraColorExempt(p,def)&&!(type==="event"&&stellaStage(p).some(source=>frierenIs(source,"S136-001")))&&![...board.level,...board.clock].some(c=>botDefinition(c)?.color===def.color))
     return "レベル置場かクロックに同じ色が必要です";
   if(navelIs(card,"036")&&stellaStage(p).some(ally=>sfnNamed(ally,"サーシャ")))return "サーシャが舞台にいる間はプレイできません";
@@ -512,6 +512,8 @@ const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelCo
 function autoRuleEventEffect(definition){
   if(definition?.sakuraEvent)return sakuraEvent;
   if(definition?.prdEvent)return prdEvent;
+  if(definition?.gbfEvent)return gbfEvent;
+  if(definition?.thpEvent==="shrine")return thpShrine;
   if(definition?.sbyEvent==="song")return sbySong;
   if(definition?.oshiEvent)return oshiEvents[definition.oshiEvent];
   if(definition?.frierenEvent)return frierenExpansionEvent;
@@ -541,6 +543,7 @@ function autoRuleResolveEvent(p,index,definition,effect,done,{free=false,attacke
     card.faceUp=!destination.startsWith("stock");
     if(destination==="marker"&&host)(host.markers??=[]).push({card,faceUp:true});
     else if(destination==="stock-bottom")board.stock.unshift(card);
+    else if(destination==="deck-bottom"){card.faceUp=false;board.deck.unshift(card)}
     else{
       board[destination].push(card);
       if(destination==="memory")autoRuleStageChange(card,"resolution","memory",p);
@@ -694,9 +697,11 @@ function autoRuleStageChange(card,from,to,owner){
   }
   if(isStageZone(from)===isStageZone(to))return;
   delete card.prdPowerBonuses;
+  delete card.gbfPowerBonuses;
   delete card.prdGrants;
   if(card.frierenUntil){
     delete card.frierenUntil.prdRetreat;
+    for(const key of ["thpRetreat","thpReimu","thpRemilia","thpYoumu","gbfBea"])delete card.frierenUntil[key];
     delete card.frierenUntil.sakuraLevel;
     delete card.frierenUntil.sakuraMonster;
   }
@@ -748,7 +753,7 @@ function autoRuleCounter(p,attacker,target,done){
     autoRuleAddTurnStat(target,"power",bonus);
     if(backup?.reverseMove)target.botBackupReverse={...backup.reverseMove,turn:match.turn.number};
     autoRuleLog(botCardInfo(card).name+"を使用（パワー＋"+bonus+"）");
-    if(backup)botDispatch(card,"on_backup_used",()=>autoRuleResolveWaiting(done),p,{attacker,defender:target});
+    if(backup)botDispatch(card,"on_backup_used",()=>gbfActives(p,()=>autoRuleResolveWaiting(done)),p,{attacker,defender:target});
     else done();
   }
   if(p===1){play(candidates[0]);return}
@@ -904,7 +909,8 @@ function autoRuleResolveReversals(reversals,done){
       ...botTriggeredActions(owner,source,"on_lily_opponent_reverse",{opposingUid:target.uid}).map(action=>({owner,...action})),
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
-      ...(/^(CCS|PRD)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
+      ...gbfAngelReverse(1-owner,target),
+      ...(/^(CCS|PRD|THP|GBF)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
@@ -1099,7 +1105,7 @@ function autoRuleAttack(p,zone,uid,type){
     let completedChecks=0;
     function trigger(remaining){
       if(!remaining){
-        if(completedChecks===2&&(oshiIs(attacker,"S107-035")||personaIs(attacker,"063")||sfnActive(attacker,"fernStarkDouble")||sfnActive(attacker,"sbyDouble"))&&board.stock.length)botMove(board,"stock",board.stock.length-1,"waiting");
+        if(completedChecks===2&&(oshiIs(attacker,"S107-035")||personaIs(attacker,"063")||sfnActive(attacker,"fernStarkDouble")||sfnActive(attacker,"sbyDouble")||thpIs(attacker,"089"))&&board.stock.length)botMove(board,"stock",board.stock.length-1,"waiting");
         checkpoint(counter);return
       }
       let revealed;
@@ -1169,7 +1175,7 @@ function autoRuleAttack(p,zone,uid,type){
       const cover=()=>{
         if(!defender()){afterAttackAbilities();return}
         oshiMeltCover(1-p,defender(),()=>oshiAquaCover(1-p,defender(),()=>{
-        if(defender())stellaLaarRetreat(1-p,defender(),()=>defender()?prdFrontRetreat(1-p,defender(),afterAttackAbilities):afterAttackAbilities());
+        if(defender())stellaLaarRetreat(1-p,defender(),()=>defender()?prdFrontRetreat(1-p,defender(),()=>thpRetreat(1-p,defender(),afterAttackAbilities)):afterAttackAbilities());
         else afterAttackAbilities();
         }));
       };
@@ -1649,6 +1655,11 @@ function autoRuleBotMain(p,done){
     const wind=["back0","back1"].map(slot=>board[slot].at(-1)).find(card=>personaIs(card,"087")&&card.orientation===0);
     if(wind&&frontSlots.some(slot=>autoRuleReadyAttacker(board[slot].at(-1))&&personaAlly(board[slot].at(-1))&&
         personaLevel(board[slot].at(-1))>=1)){personaWind(p,wind,playEvent);return}
+    const siete=stellaStage(p).find(card=>gbfIs(card,"027")&&!match.bot.uses[card.uid+":gbf-siete-draw"]);
+    if(siete&&board.deck.length>1&&board.clock.length<6&&
+       (board.hand.length<=4||board.hand.length>=2&&board.hand.some(card=>gbfIs(card,"051"))&&gbfOthers(p,siete).length>=3)){
+      gbfStartAct(p,siete,playEvent);return;
+    }
     if(!navelBotMainAction(p,playEvent)&&!stellaBotMainAction(p,playEvent))playEvent();
   }
   function ensureAttacker(){
@@ -1690,7 +1701,7 @@ function autoRuleBotMain(p,done){
     const index=board.hand.findIndex(card=>{
       if(!autoRuleEventEffect(botDefinition(card))||autoRuleLegalPlay(p,card,"main","event"))return false;
       if(botDefinition(card)?.sakuraEvent)return board.hand.length<=6;
-      if(botDefinition(card)?.prdEvent)return board.hand.length<=5;
+      if(botDefinition(card)?.prdEvent||botDefinition(card)?.thpEvent||botDefinition(card)?.gbfEvent==="story")return board.hand.length<=5;
       if(oshiAuditionCard(card))return stellaStage(p).every(oshiAlly)&&board.hand.length<6;
       if(botDefinition(card)?.oshiEvent)return board.hand.length<6&&
         !["mother-child","now","past"].includes(botDefinition(card).oshiEvent);
@@ -1942,11 +1953,12 @@ function resolveBrainstorm(p,source,brainstorm,done){
   });
 }
 
-function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,requiredTrigger,extraRecovery,sameOs,lookDiscardEach,onceIfHit,searchEach,searchTrait},resting,done){
+function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,requiredTrigger,extraRecovery,sameOs,lookDiscardEach,onceIfHit,searchEach,searchTrait,sortThenSalvage},resting,done){
   const board=players[p];
   autoRulePay(p,stock);
   for(const card of resting)card.orientation=90;
   const revealed=[],drawn=[];
+  const finishActivation=done;
   recordBotBattleAction("集中を使用・ストック−"+stock,p,[source]);
   function finishDraw(n){
     if(!n){
@@ -1964,6 +1976,8 @@ function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,require
     autoRuleLookTop(p,lookEach,"集中","カード",()=>true,()=>look(remaining-1));
   }
   function confirm(){
+    const hit=revealed.some(card=>card.cx===true);
+    done=()=>gbfActives(p,finishActivation,{brainstormHit:hit});
     const max=revealed.filter(card=>card.cx===true&&(!requiredTrigger||botTriggerIcons(p,card).includes(requiredTrigger))).length;
     for(const card of revealed){card.faceUp=true;board.waiting.push(card)}
     recordBotBattleAction("集中・"+revealed.length+"枚公開・CX "+max+"枚",p,revealed);
@@ -1980,6 +1994,17 @@ function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,require
         }
         afterReveal(()=>repeat(max));
         return;
+      }
+      if(sortThenSalvage){
+        function repeat(n){
+          if(!n||players.some(player=>player.level.length>=4)){done();return}
+          sfnSortTop(p,p,sortThenSalvage,()=>stellaChoose(p,"集中で控え室から回収するキャラ",
+            board.waiting.filter(card=>sfnCharacter(card)&&traits.some(trait=>matchesPracticeTrait(card,trait))),card=>{
+              if(card)stellaMove(board,"waiting",card,"hand");
+              repeat(n-1);
+            },{optional:true}),{mill:false});
+        }
+        afterReveal(()=>repeat(max));return;
       }
       if(searchEach){
         function repeat(n){

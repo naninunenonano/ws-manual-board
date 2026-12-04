@@ -88,6 +88,8 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("purple-effects.js"),context);
   vm.runInContext(read("sakura-effects.js"),context);
   vm.runInContext(read("prd-effects.js"),context);
+  vm.runInContext(read("thp-effects.js"),context);
+  vm.runInContext(read("gbf-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
   vm.runInContext(importScript,context);
@@ -6294,4 +6296,196 @@ test("モニカとツムギの付与能力が、トリガーとリバースの�
   assert.equal(page.run("opponent.stock.length"),0);
   assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"salvaged");
   assert.equal(page.run("botStats(1,monika).power"),3000);
+});
+
+test("東方Projectの魔理沙8枝と霊夢8扉を選び50枚でBot戦を開始できる",async()=>{
+  for(const [preset,icon] of [["thpChoice","チョイス"],["thpReimu","カムバック"]]){
+    const page=launch("",new Map(),null,100,null,true);
+    await page.settle();
+    page.click("openBotDeckEditor");
+    await page.settle();
+    page.get("botDeckPreset").value=preset;
+    page.click("applyBotDeckPreset");
+    assert.equal(page.get("builderTitleFilter").value,"THP");
+    assert.equal(page.get("startEditedBotBattle").disabled,false);
+    page.click("startEditedBotBattle");
+    assert.equal(page.run("match.decks[0].title"),"東方Project");
+    assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
+    assert.equal(page.run(`match.decks[0].cards.filter(card=>card.cx&&botDefinition(card).triggers.includes("${icon}")).reduce((n,card)=>n+card.num,0)`),8);
+    assert.equal(page.run("match.phase"),"mulligan");
+  }
+});
+
+test("メイガスナイトの訂正後の処理は実際にクロックに置いた札がCXの時だけストックを補充する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const thp=(number,uid,cx=false)=>({...card("",uid,cx),id:"THP/S130-"+number});
+    const source=thp("128S","marisa"),cap=thp("112S","clock-cx",true);
+    match.turn.player=1;
+    opponent.front0.push(source);
+    opponent.stock.push(thp("002","cost"));
+    opponent.deck.push(thp("002","reserve1"),thp("002","reserve2"),thp("007","searched"),cap);
+    thpActions["thp-marisa-search"](1,source,()=>{});
+  `);
+  assert.equal(page.run("opponent.clock.at(-1).uid"),"clock-cx");
+  assert.equal(page.run("opponent.hand.at(-1).uid"),"searched");
+  assert.equal(page.run("opponent.stock.length"),1);
+  page.run('opponent.deck.push(thp("001","clock-character"));thpActions["thp-marisa-search"](1,source,()=>{})');
+  assert.equal(page.run("opponent.clock.at(-1).uid"),"clock-character");
+  assert.equal(page.run("opponent.stock.length"),0);
+});
+
+test("ブレイジングスターは再録CXでも所定のコストで同じ数のダメージを2回与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const thp=(number,uid,cx=false)=>({...card("",uid,cx),id:"THP/S130-"+number});
+    const source=thp("003EX","marisa");
+    match.turn.player=1;
+    opponent.front0.push(source);
+    opponent.front1.push(thp("007","sacrifice"));
+    opponent.back0.push(thp("004","support"));
+    opponent.stock.push(thp("002","cost1"),thp("002","cost2"));
+    opponent.hand.push(thp("007","discard1"),thp("007","discard2"));
+    opponent.cx.push(thp("112S","combo",true));
+    own.deck.push(...Array.from({length:7},(_,i)=>thp("001","damage"+i)));
+    botDispatch(source,"on_attack",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.hand.length"),0);
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("opponent.front1.length"),0);
+  assert.equal(page.run("own.clock.length"),6);
+});
+
+test("東方の巫女のマーカーは、夢想天生で得た能力のダメージが通った回数だけ置く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const thp=(number,uid,cx=false)=>({...card("",uid,cx),id:"THP/S130-"+number});
+    const source=thp("063","reimu"),markerHost=thp("074S","shrine");
+    match.turn.player=1;
+    opponent.front1.push(source);
+    opponent.back0.push(thp("064","support"));
+    opponent.back1.push(markerHost);
+    opponent.cx.push(thp("085","cx",true));
+    opponent.stock.push(...Array.from({length:4},(_,i)=>thp("002","cost"+i)));
+    opponent.hand.push(thp("063","discard-reimu"),...Array.from({length:4},(_,i)=>thp("001","discard"+i)));
+    opponent.deck.push(thp("001","deck"));
+    const seen=[];
+    botAbilityDamage=(p,n,done)=>{
+      seen.push(n);
+      done({cancelled:n===2,cards:[{}]});
+    };
+    botDispatch(source,"at_attack_start",()=>{},1);
+    botDispatch(source,"on_attack_end",()=>autoRuleResolveWaiting(()=>{}),1);
+  `);
+  assert.equal(page.run("seen.join()"),"1,1,2,2,3,3,4");
+  assert.equal(page.run("markerHost.markers.length"),5);
+  assert.equal(page.run("markerHost.markers.every(marker=>!marker.faceUp)"),true);
+});
+
+test("グラブルの8枝と8宝を選び、どちらも50枚でBot戦を開始できる",async()=>{
+  for(const [preset,icon] of [["gbfChoice","チョイス"],["gbfTreasure","トレジャー"]]){
+    const page=launch("",new Map(),null,100,null,true);
+    await page.settle();
+    page.click("openBotDeckEditor");
+    await page.settle();
+    page.get("botDeckPreset").value=preset;
+    page.click("applyBotDeckPreset");
+    assert.equal(page.get("builderTitleFilter").value,"GBF");
+    assert.equal(page.get("startEditedBotBattle").disabled,false);
+    page.click("startEditedBotBattle");
+    assert.equal(page.run("match.decks[0].title"),"グランブルーファンタジー");
+    assert.equal(page.run("match.decks[0].cards.reduce((n,card)=>n+card.num,0)"),50);
+    assert.equal(page.run(`match.decks[0].cards.filter(card=>card.cx&&botDefinition(card).triggers.includes("${icon}")).reduce((n,card)=>n+card.num,0)`),8);
+    assert.equal(page.run("match.phase"),"mulligan");
+    page.click("confirmMulligan");
+    assert.equal(page.run("match.phase"),"active");
+    assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+  }
+});
+
+test("グラブルの再録CXも強制パワー・ソウル補正を適用する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const gbf=(number,uid,cx=false)=>({...card("",uid,cx),id:"GBF/S134-"+number});
+    const source=gbf("134S","sandalphon"),ally=gbf("004","lucifer");
+    match.turn.player=1;
+    opponent.front0.push(source);
+    opponent.back1.push(ally);
+    const before=[botStats(1,source),botStats(1,ally)];
+    opponent.cx.push(gbf("119S","triple-zero",true));
+    const after=[botStats(1,source),botStats(1,ally)];
+  `);
+  assert.equal(page.run("after.every((card,i)=>card.power===before[i].power+1000&&card.soul===before[i].soul+1)"),true);
+});
+
+test("サンダルフォンは思い出からマーカーを得て、異なる名前の数だけ積んでから4ダメージを与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const gbf=(number,uid,cx=false)=>({...card("",uid,cx),id:"GBF/S134-"+number});
+    const source=gbf("134S","sandalphon");
+    match.turn.player=1;
+    opponent.front0.push(source);
+    opponent.front1.push(gbf("001","galleon"));
+    opponent.back0.push(gbf("003","lu-oh"));
+    opponent.back1.push(gbf("005","lucio"));
+    opponent.cx.push(gbf("119S","triple-zero",true));
+    opponent.stock.push(gbf("005","paid"));
+    opponent.hand.push(gbf("005","discard"));
+    opponent.memory.push(gbf("004","angel1"),gbf("004S","angel2"),gbf("016","angel3"));
+    own.waiting.push(gbf("005","stack1"),gbf("005","stack2"),gbf("005","stay"));
+    own.deck.push(gbf("005","reserve"),gbf("005","hit1"),gbf("005","hit2"));
+    botResolveTriggered(1,botAttackTriggeredActions(1,source),()=>
+      botDispatch(source,"on_attack_end",()=>{},1));
+  `);
+  assert.equal(page.run("source.markers.length"),3);
+  assert.equal(page.run("source.markers.every(marker=>marker.faceUp)"),true);
+  assert.equal(page.run("opponent.memory.length"),0);
+  assert.equal(page.run("own.waiting.map(card=>card.uid).join()"),"stay");
+  assert.equal(page.run("own.clock.map(card=>card.uid).join()"),"stack1,stack2,hit2,hit1");
+  assert.equal(page.run("opponent.stock.length+opponent.hand.length"),0);
+});
+
+test("シエテの起動能力から、同じターンにカシウスとベアトリクスが1度だけ反応する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const gbf=(number,uid,cx=false)=>({...card("",uid,cx),id:"GBF/S134-"+number});
+    const siete=gbf("027","siete"),cassius=gbf("035","cassius"),bea=gbf("056","bea");
+    match.turn.player=1;
+    opponent.front0.push(siete);
+    opponent.front1.push(cassius);
+    opponent.front2.push(bea);
+    opponent.back0.push(gbf("025","anila"));
+    opponent.hand.push(gbf("121S","cx",true),gbf("055","discard"));
+    own.deck.push(...Array.from({length:5},(_,i)=>gbf("005","damage"+i)));
+    opponent.deck.push(...Array.from({length:6},(_,i)=>gbf("005","draw"+i)));
+    const beaPower=botStats(1,bea).power;
+    gbfStartAct(1,siete,()=>{});
+    gbfActives(1,()=>{});
+  `);
+  assert.equal(page.run("own.clock.length"),3);
+  assert.equal(page.run("opponent.clock.length"),1);
+  assert.equal(page.run("opponent.stock.length"),1);
+  assert.equal(page.run("botStats(1,bea).power-beaPower"),1000);
+});
+
+test("ガレヲンは別のキャラの集中でも、CXが控え室に置かれれば反応する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const gbf=(number,uid,cx=false)=>({...card("",uid,cx),id:"GBF/S134-"+number});
+    const galleon=gbf("P03S","galleon"),lucifer=gbf("014","lucifer");
+    match.turn.player=1;
+    opponent.level.push(gbf("001","level1"),gbf("001","level2"));
+    opponent.back0.push(galleon);
+    opponent.back1.push(lucifer);
+    opponent.stock.push(gbf("005","pay-burn"),gbf("005","pay-brainstorm"));
+    opponent.deck.push(gbf("005","reserve"),gbf("005","mill1"),gbf("005","mill2"),
+      gbf("005","mill3"),gbf("051","non-choice-cx",true));
+    own.deck.push(gbf("005","reserve-other"),gbf("005","damage"));
+    const brainstorm=botDefinition(lucifer).effects.find(effect=>effect.brainstorm).brainstorm;
+    finishBrainstorm(1,lucifer,brainstorm,[lucifer],()=>{});
+  `);
+  assert.equal(page.run("opponent.waiting.some(card=>card.uid==='non-choice-cx')"),true);
+  assert.equal(page.run("opponent.deck[0].uid"),"galleon");
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("own.clock.at(-1).uid"),"damage");
 });
