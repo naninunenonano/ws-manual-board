@@ -228,7 +228,29 @@ function lilyCxSwap(p,done){
       },{optional:true});
     },{optional:true}),done);
 }
+const lilyRenkaRestCost=p=>stellaStage(p).filter(card=>card.orientation===0&&lilyAlly(card));
+
+function lilyRenkaGrantStock(p,source,done){
+  const standing=lilyRenkaRestCost(p);
+  if(standing.length<2){done();return}
+  sfnChooseMany(p,"恋花のコストでレストする《リリィ》",standing,2,picks=>{
+    if(picks.length!==2){done();return}
+    for(const card of picks)card.orientation=90;
+    stellaChoose(p,"リバース時のストック能力を与えるキャラ",stellaStage(p).filter(sfnCharacter),target=>{
+      if(target){
+        if(!sfnActive(target,"lilyRenkaStock")&&target.gainedAbilities){
+          target.gainedAbilities=target.gainedAbilities.filter(id=>id!=="lily-renka-reverse");
+        }
+        (target.gainedAbilities??=[]).push("lily-renka-reverse");
+        sfnApply(target,"lilyRenkaStock");
+      }
+      done();
+    });
+  });
+}
+
 const lilyActions={
+  "lily-renka-stock":lilyRenkaGrantStock,
   "lily-cx-stock-soul":lilyStockSoulCx,
   "lily-cx-standby":(p,source,done)=>oshiStandby(p,done),
   "lily-soraha-play":(p,source,done)=>{

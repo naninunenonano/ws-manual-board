@@ -1182,6 +1182,7 @@ function botDefinitionForAbilities(card){
   return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(0,card)].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[0].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(0,card,ability.id)&&
     oshiTournamentAbilityReady(0,card,ability.id)&&oshiRareMainReady(0,card,ability.id)&&stellaCanActivate(0,card,ability)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(0,card))&&
+    (ability.id!=="lily-renka-stock"||lilyRenkaRestCost(0).length>=2)&&
     (ability.id!=="teresa-recall"||card.orientation===0&&players[0].hand.length>0)&&
     (ability.id!=="replace-with-natsuka"||players[0].level.length>=3)&&
     (ability.id!=="frieren-statue"||card.orientation===0&&players[0].stock.length>0)&&

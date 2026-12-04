@@ -6423,3 +6423,42 @@ test("なかよし桜の大活躍と審判者 月の応援は条件を満たす�
   assert.equal(page.run("botStats(0,guard).power"),11000);
   assert.equal(page.run('frierenExpansionStandout(1,"front0")'),"front2");
 });
+
+test("恋花はリリィ2枚をレストし、選んだキャラが相手をリバースした時にストックを増やす",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const renka={...card("","renka"),id:"ALL/S127-P15"};
+    const shenlin={...card("","shenlin"),id:"ALL/S127-028"};
+    const yujia={...card("","yujia"),id:"ALL/S127-034"};
+    const stockTop={...card("","stock-top"),id:"ALL/S127-028"};
+    own.back0.push(renka);
+    own.back1.push(yujia);
+    own.front0.push(shenlin);
+    own.deck.push(stockTop,{...stockTop,uid:"first-stock"});
+    opponent.front2.push({...card("","rival"),id:"ALL/S127-P15"});
+    match.turn.player=0;match.turn.phase="main";
+    selected={p:0,z:"back0",index:0};
+    openBotAbility();
+  `);
+  assert.equal(page.run(`
+    JSON.stringify(botDefinition({...renka,id:"ALL/S90-079SP"}).effects)===
+    JSON.stringify(botDefinition(renka).effects)
+  `),true);
+  ruleButton(page,"《リリィ》2枚をレストして、リバース時ストック能力を付与");
+  ruleButton(page,"2．“ヘルヴォルの名を冠する者”恋花");
+  ruleButton(page,"2．小さな勇気 雨嘉");
+  ruleButton(page,"1．誇り高き矜持 神琳");
+  assert.equal(page.run("[renka.orientation,yujia.orientation,shenlin.orientation].join()"),"90,90,0");
+  assert.equal(page.run("own.stock.length"),0);
+  page.run(`
+    const resolveRenkaReverse=()=>runRuleOperation(done=>autoRuleResolveReversals([{
+      owner:0,source:shenlin,target:opponent.front2[0],slot:"front2",sourceSlot:"front0"
+    }],done));
+    resolveRenkaReverse();
+  `);
+  ruleButton(page,"使う");
+  assert.equal(page.run("own.stock.at(-1).uid"),"first-stock");
+  page.run("match.turn.number++;resolveRenkaReverse()");
+  assert.equal(page.run("own.stock.length"),1);
+  assert.equal(page.get("dialog").open,false);
+});
