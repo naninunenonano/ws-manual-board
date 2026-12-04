@@ -718,7 +718,7 @@ function frierenExpansionDamageCancel(target,source,result,done){
 }
 function frierenExpansionTrigger(p,trigger,done){
   const board=players[p],icons=botTriggerIcons(p,trigger);
-  const icon=icons.find(x=>["フォーカス","ドロー","ゲート","カムバック"].includes(x));
+  const icon=icons.find(x=>["フォーカス","ドロー","ゲート"].includes(x));
   const gateEvent=board.waiting.some(c=>frierenIs(c,"S136-095"));
   if(!icon||!(/^(SFN|OSK)\//.test(trigger.id)||icon==="ゲート"&&gateEvent))return false;
   if(icon==="ドロー"){
@@ -726,7 +726,7 @@ function frierenExpansionTrigger(p,trigger,done){
     return true;
   }
   const filter=icon==="フォーカス"?c=>sfnEvent(c)||sfnCharacter(c)&&botDefinition(c).stats.cost<=0:
-    icon==="ゲート"?c=>c.cx||frierenIs(c,"S136-095"):sfnCharacter;
+    c=>c.cx||frierenIs(c,"S136-095");
   stellaSalvage(p,filter,done);
   return true;
 }

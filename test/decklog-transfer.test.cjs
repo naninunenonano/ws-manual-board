@@ -6596,3 +6596,34 @@ test("一柳隊 夢結はリリィ4枚で早出しでき、登場ターンに相
   assert.equal(page.run("match.turn.player"),0);
   assert.equal(page.run("stellaCanTarget(yuyu)"),true);
 });
+
+test("アサルトリリィの扉はキャラを回収または見送ってからストックに置き、Botも回収できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const door=(uid)=>({...card("",uid,true),id:"ALL/S127-069"});
+    const lily=(uid)=>({...card("",uid),id:"ALL/S127-090"});
+    own.waiting.push(door("waiting-cx"),lily("recover"));
+    own.deck.push(lily("own-deck"));
+    opponent.deck.push(lily("bot-deck"));
+    runRuleOperation(done=>botResolveTriggerIcons(0,door("trigger"),done));
+  `);
+  assert.match(page.get("dialogTitle").textContent,/カムバック/);
+  assert.equal(page.run("own.stock.length"),0);
+  ruleButton(page,"1．“クエレブレ”蒔菜");
+  assert.equal(page.run("own.hand.at(-1).uid"),"recover");
+  assert.equal(page.run("own.stock.at(-1).uid"),"trigger");
+  assert.equal(page.run("own.stock.at(-1).faceUp"),false);
+  page.run(`
+    own.waiting.push(lily("declined"));
+    runRuleOperation(done=>botResolveTriggerIcons(0,door("second-trigger"),done));
+  `);
+  ruleButton(page,"選ばない");
+  assert.equal(page.run("own.waiting.at(-1).uid"),"declined");
+  assert.equal(page.run("own.stock.at(-1).uid"),"second-trigger");
+  page.run(`
+    opponent.waiting.push(lily("bot-recover"));
+    runRuleOperation(done=>botResolveTriggerIcons(1,door("bot-trigger"),done));
+  `);
+  assert.equal(page.run("opponent.hand.at(-1).uid"),"bot-recover");
+  assert.equal(page.run("opponent.stock.at(-1).uid"),"bot-trigger");
+});
