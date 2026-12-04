@@ -627,8 +627,10 @@ function autoRuleDraw(p){
   })));
 }
 function autoRuleEndPhase(p){
-  runRuleOperation(done=>botResolveTriggered(p,[...autoRuleBoardActions(p,"at_end_start"),...stellaEndActions(p),...purpleItsukiEnd(p)],
-    ()=>resolveBoardRules(p,done)));
+  const actions=[...autoRuleBoardActions(p,"at_end_start"),...stellaEndActions(p),...purpleItsukiEnd(p)];
+  runRuleOperation(done=>botResolveTriggered(p,actions,()=>autoRuleResolveWaiting(()=>
+    autoRuleDispatchBoard(p,"at_turn_end",()=>autoRuleDispatchBoard(1-p,"at_turn_end",()=>
+      resolveBoardRules(p,done))))));
 }
 function autoRuleEnterEncore(turn){
   runRuleOperation(finish=>autoRuleDispatchBoard(turn,"at_encore_start",()=>
