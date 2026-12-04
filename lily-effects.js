@@ -249,7 +249,60 @@ function lilyRenkaGrantStock(p,source,done){
   });
 }
 
+function lilyWaitingGift(p,card,done){
+  const board=players[p];
+  if(!board.waiting.includes(card)){done();return}
+  const move=zone=>()=>{stellaMove(board,"waiting",card,zone);done()};
+  sfnChoice(p,stellaName(card)+"・退場時",[
+    ["手札に戻す",move("hand")],
+    ["ストックに置く",move("stock")]
+  ],done,{optional:true});
+}
+
 const lilyActions={
+  "lily-yujia-recover":(p,source,done)=>sfnPay(p,"雨嘉の登場時効果で控え室に置く手札",0,1,()=>true,()=>{
+    render();
+    stellaRevealTop(p,top=>{
+      if(!top){done();return}
+      const level=top.cx?0:botDefinition(top)?.stats?.level??0;
+      stellaSalvage(p,card=>sfnCharacter(card)&&stellaLevel(card)<=level,done);
+    });
+  },done),
+  "lily-yujia-marker":(p,source,done)=>{
+    const shenlin=()=>stellaStage(p).filter(card=>lilyIs(card,"S127-028"));
+    stellaChoose(p,"雨嘉を表向きのマーカーにする前列の神琳",
+      shenlin().filter(card=>sfnFront(p,card)),host=>{
+        if(!host||!lilyPlaceMarker(p,source,host)){done();return}
+        render();
+        stellaChoose(p,"能力を与えるマーカー持ちの神琳",shenlin().filter(card=>card.markers?.length),target=>{
+          if(target){
+            const gifts=sfnActive(target,"lilyShenlinGift")?target.lilyShenlinGifts??0:0;
+            target.lilyShenlinGifts=gifts+1;
+            sfnApply(target,"lilyShenlinGift",1);
+          }
+          done();
+        });
+      },{optional:true});
+  },
+  "lily-lunatic-enter":(p,source,done)=>{
+    autoRuleAddTurnStat(source,"power",9000);
+    sfnApply(source,"lilyLunatic");
+    done();
+  },
+  "lily-lunatic-reverse":(p,source,done,{opposingUid})=>{
+    if(!sfnActive(source,"lilyLunatic")){done();return}
+    const rival=players[1-p],target=stellaStage(1-p).find(card=>card.uid===opposingUid);
+    if(!target){done();return}
+    stellaConfirm(p,"リバースしたバトル相手を思い出にする？",use=>{
+      if(use)stellaMove(rival,stellaStageSlot(rival,target),target,"memory");
+      done();
+    });
+  },
+  "lily-lunatic-end":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(slot&&sfnActive(source,"lilyLunatic"))stellaMove(board,slot,source,"waiting");
+    done();
+  },
   "lily-yujia-alarm":(p,source,done)=>{
     if(!stellaStage(p).some(lilyAlly)){done();return}
     sfnPay(p,"雨嘉のアラームで控え室に置く《リリィ》",0,1,lilyAlly,()=>{

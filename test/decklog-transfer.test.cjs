@@ -6517,3 +6517,82 @@ test("雨嘉のアラームは自分のCXフェイズ開始時にクロック最
   assert.equal(page.run("own.hand.map(c=>c.uid).join()"),"cx,recover");
   assert.equal(page.run("own.clock.at(-1).uid"),"alarm");
 });
+
+test("大切にしたいもの 雨嘉の登場時は手札を捨て、公開したCXを山札上に残してレベル0を回収する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(number,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+number});
+    own.front0.push(lily("S127-027","source"));
+    own.hand.push(lily("S127-090","cost"));
+    own.deck.push(lily("S127-069","top",true));
+    own.waiting.push(lily("S127-034","level-one"),lily("S127-001","level-zero"));
+    runRuleOperation(done=>botStageEntry(0,own.front0[0],"hand",done));
+  `);
+  ruleButton(page,"1．“クエレブレ”蒔菜");
+  assert.match(page.get("dialogTitle").textContent,/山札の上を公開/);
+  ruleButton(page,"確認して進む");
+  ruleButton(page,"1．純白に輝くリリィ 叶星");
+  assert.equal(page.run("own.deck.at(-1).uid"),"top");
+  assert.equal(page.run("own.hand.at(-1).uid"),"level-zero");
+  assert.equal(page.run("own.waiting.map(c=>c.uid).join()"),"level-one,cost");
+});
+
+test("小さな勇気 雨嘉は前列の神琳のマーカーとなり、別のマーカー持ち神琳にも能力を与えられる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(number,uid)=>({...card("",uid),id:"ALL/"+number});
+    const yujia=lily("S127-034","yujia");
+    const host=lily("S127-028","host");
+    const gifted=lily("S127-028","gifted");
+    gifted.markers=[{card:lily("S127-090","existing-marker"),faceUp:true}];
+    own.front0.push(yujia);
+    own.front1.push(host);
+    own.back0.push(gifted);
+    own.deck.push(lily("S127-001","own-deck"));
+    match.turn.player=0;
+    runRuleOperation(done=>botDispatch(yujia,"on_attack_end",done,0));
+  `);
+  ruleButton(page,"1．誇り高き矜持 神琳");
+  ruleButton(page,"2．誇り高き矜持 神琳");
+  assert.equal(page.run("host.markers[0].card.uid"),"yujia");
+  assert.equal(page.run("own.front0.length"),0);
+  assert.equal(page.run("botStats(0,gifted).soul"),2);
+  assert.equal(page.run("botStats(0,host).soul"),1);
+  page.run(`
+    match.turn.player=1;
+    match.turn.number++;
+    runRuleOperation(done=>{stellaMove(own,"back0",gifted,"waiting");done()});
+  `);
+  ruleButton(page,"ストックに置く");
+  assert.equal(page.run("own.stock.at(-1).uid"),"gifted");
+  assert.equal(page.run("own.waiting.at(-1).uid"),"existing-marker");
+});
+
+test("一柳隊 夢結はリリィ4枚で早出しでき、登場ターンに相手を思い出に送り終了時に退場する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(number,uid)=>({...card("",uid),id:"ALL/"+number});
+    const yuyu=lily("S90-067","yuyu");
+    const rival=lily("S127-090","rival");
+    own.front1.push(lily("S127-001","one"));
+    own.front2.push(lily("S127-001","two"));
+    own.back0.push(lily("S127-001","three"));
+    opponent.front2.push(rival);
+    own.deck.push(lily("S127-001","own-deck"));
+    opponent.deck.push(lily("S127-001","rival-deck"));
+    match.turn.player=0;
+  `);
+  assert.equal(page.run("autoRuleHandLevel(0,yuyu,botDefinition(yuyu))"),2);
+  page.run('own.back1.push(lily("S127-001","four"))');
+  assert.equal(page.run("autoRuleHandLevel(0,yuyu,botDefinition(yuyu))"),1);
+  page.run('own.front0.push(yuyu);runRuleOperation(done=>botStageEntry(0,yuyu,"hand",done))');
+  assert.equal(page.run("botStats(0,yuyu).power"),13500);
+  assert.equal(page.run("stellaCanTarget(yuyu)"),false);
+  page.run('runRuleOperation(done=>autoRuleResolveReversals(botBattle(0,"front0","yuyu","rival","front2"),done))');
+  ruleButton(page,"使う");
+  assert.equal(page.run("opponent.memory.at(-1).uid"),"rival");
+  page.run('match.turn.phase="end";autoRuleEndPhase(0)');
+  assert.equal(page.run("own.waiting.at(-1).uid"),"yuyu");
+  assert.equal(page.run("match.turn.player"),0);
+  assert.equal(page.run("stellaCanTarget(yuyu)"),true);
+});
