@@ -11,7 +11,9 @@ const lilyCx=(p,number)=>players[p].cx.some(card=>lilyIs(card,number));
 function lilyPower(p,card){
   if(!card?.faceUp||!lilyAlly(card)||!stellaStageSlot(players[p],card))return 0;
   const others=lilyOthers(p,card),ownTurn=match.turn.player===p;
-  let power=ownTurn?1000*others.filter(card=>lilyIs(card,"S127-005")).length:0;
+  let power=ownTurn?1000*others.filter(card=>lilyIs(card,"S127-005")||lilyIs(card,"S76-040")).length:0;
+  power+=500*others.filter(card=>lilyIs(card,"S76-P13")).length;
+  if(lilyIs(card,"S127-012")&&others.length)power+=1500;
   if(lilyIs(card,"S127-034")&&ownTurn)power+=4000;
   if(lilyIs(card,"S127-002")&&others.length>=2)power+=5000;
   if(lilyIs(card,"S127-043")&&others.length>=4)power+=7500;
@@ -166,6 +168,7 @@ function lilyStartMain(){
   match.bot.uses[key]=true;
   const actions=[
     ...autoRuleBoardActions(p,"lily_main_start"),
+    ...(players[p].clock.at(-1)?botTriggeredActions(p,players[p].clock.at(-1),"lily_clock_main_start"):[]),
     ...players[p].clock.filter(card=>card.faceUp).flatMap(card=>botTriggeredActions(p,card,"lily_shift"))
   ];
   if(!actions.length)return false;
@@ -259,7 +262,78 @@ function lilyWaitingGift(p,card,done){
   ],done,{optional:true});
 }
 
+function lilyRaimuSachieLook(p,source,done){
+  const board=players[p],hand=board.hand.filter(lilyAlly);
+  const other=botSlots.flatMap(slot=>board[slot]).filter(card=>card!==source);
+  const costs=p===1?other.filter(card=>card.orientation===180||(
+    !sfnFront(p,card)&&!botDefinition(card)?.effects?.some(effect=>effect.brainstorm)
+  )):other;
+  if(!hand.length||!costs.length||!board.deck.length){done();return}
+  if(p===1)hand.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
+  stellaChoose(p,"コストで山札の下に置く他のキャラ",costs,stageCost=>{
+    if(!stageCost){done();return}
+    stellaChoose(p,"コストで控え室に置く手札の《リリィ》",hand,handCost=>{
+        if(!handCost){done();return}
+        stellaMove(board,"hand",handCost,"waiting");
+        stellaMove(board,stellaStageSlot(board,stageCost),stageCost,"deck","bottom");
+        botLookUpTo(p,4,viewed=>{
+          const choices=autoRuleBotOrderOpening(p,viewed);
+          stellaChoose(p,"山札から手札に加えるカード",choices,pick=>{
+            for(const card of viewed)stellaMove(board,"deck",card,card===pick?"hand":"waiting");
+            resolveBoardRules(p,done);
+          },{optional:true,shown:viewed});
+        });
+      },{optional:true});
+  },{optional:true});
+}
+
+function lilyFumiCxSwap(p,done){
+  const board=players[p];
+  const desired=autoRuleBotEarlyPlan(p)?.cx??(board.level.length>=3?"ALL/S127-069":null);
+  const target=card=>card.cx&&(p!==1||sameBotCardNumber(card.id,desired));
+  if(p===1&&(!board.waiting.some(target)||board.hand.some(target))){done();return}
+  sfnPay(p,"1ストックと手札のCX1枚を払う",1,1,card=>card.cx,()=>
+    stellaSalvage(p,target,done),done);
+}
+
+function lilyMumeBackupRefill(p,done){
+  const board=players[p];
+  if(!board.waiting.length){done();return}
+  if(p===1){
+    const countCx=cards=>cards.filter(card=>card.cx).length;
+    const waiting=board.waiting.concat(board.stock.slice(-2));
+    if(countCx(waiting)*board.deck.length<=countCx(board.deck)*waiting.length){done();return}
+  }
+  sfnPay(p,"追加で2ストックを払って控え室を山札に戻す？",2,0,()=>true,()=>{
+    for(const card of [...board.waiting])stellaMove(board,"waiting",card,"deck");
+    shuffle(board.deck);
+    done();
+  },done);
+}
+
 const lilyActions={
+  "lily-hijiri-shiori-trigger":(p,_source,done,context)=>{
+    if(!context.setTriggerChecks||context.hasDoubleTrigger?.()){done();return}
+    lilyClockFromWaiting(p,0,done,()=>{context.setTriggerChecks?.(2);done()});
+  },
+  "lily-raimu-sachie-look":lilyRaimuSachieLook,
+  "lily-fumi-sort":(p,_source,done)=>sfnSortTop(p,p,2,done,{mill:false}),
+  "lily-fumi-cx-swap":(p,_source,done)=>lilyFumiCxSwap(p,done),
+  "lily-exhibit-riri-stock":(p,source,done)=>stellaConfirm(p,"梨璃をストックに置く？",use=>{
+    const slot=stellaStageSlot(players[p],source);
+    if(use&&slot)stellaMove(players[p],slot,source,"stock");
+    done();
+  }),
+  "lily-battle-riri-cx-buff":(p,_source,done)=>sfnBuffOne(p,sfnCharacter,1000,done),
+  "lily-noa-misora-alarm":(p,source,done)=>{
+    const board=players[p];
+    if(board.level.length<2||board.clock.at(-1)!==source){done();return}
+    stellaConfirm(p,"乃彩＆弥宙を山札の下に置く？",use=>{
+      if(use)stellaMove(board,"clock",source,"deck","bottom");
+      done();
+    });
+  },
+  "lily-mume-backup-refill":(p,_source,done)=>lilyMumeBackupRefill(p,done),
   "lily-yujia-recover":(p,source,done)=>sfnPay(p,"雨嘉の登場時効果で控え室に置く手札",0,1,()=>true,()=>{
     render();
     stellaRevealTop(p,top=>{

@@ -6627,3 +6627,141 @@ test("アサルトリリィの扉はキャラを回収または見送ってか�
   assert.equal(page.run("opponent.hand.at(-1).uid"),"bot-recover");
   assert.equal(page.run("opponent.stock.at(-1).uid"),"bot-trigger");
 });
+
+test("叶星4枚入りのアサルトリリィ宝扉50枚でBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  const result=page.run(`
+    const build=[
+      ["S127-001",4],["S127-030",3],["S127-050",4],["S127-012",2],
+      ["S76-046",1],["S76-P13",2],["S127-051",3],["S127-028",4],
+      ["S127-034",4],["S76-040",1],["S127-043",1],["S127-060",2],
+      ["S76-074",1],["S127-052",4],["S127-055",3],["S76-003",1],
+      ["S127-037",2],["S127-047",4,true],["S127-069",4,true]
+    ].map(([number,num,cx=false])=>({id:"ALL/"+number,num,cx}));
+    const deck={title:"アサルトリリィ 宝扉",cards:build};
+    startBotMatch(deck,stellaCustomScenario,deck);
+    [match.phase,players.every(board=>board.hand.length===5&&board.deck.length===45)].join()
+  `);
+  assert.equal(result,"mulligan,true");
+});
+
+test("聖＆汐里は控え室のリリィをクロック下に置いてトリガーを追加する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const unit=lily("S127-030S","attack"), cost=lily("S127-001","cost");
+    opponent.front0.push(unit);
+    opponent.waiting.push(cost);
+    opponent.clock.push(lily("S127-001","existing"));
+    let checks=1;
+    botDispatch(unit,"on_attack",()=>{},1,{setTriggerChecks:n=>{checks=n}});
+  `);
+  assert.equal(page.run("checks"),2);
+  assert.equal(page.run("opponent.clock.map(entry=>entry.uid).join()"),"cost,existing");
+});
+
+test("来夢＆幸恵は舞台と手札でコストを払い、4枚からCXも選べる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const source=lily("S127-012","source"), sacrifice=lily("S127-001","stage-cost");
+    own.front0.push(source);
+    own.back0.push(sacrifice);
+    own.hand.push(lily("S127-001","hand-cost"));
+    own.deck.push(lily("S127-001","reserve"),lily("S127-001","one"),
+      lily("S127-001","two"),lily("S127-001","three"),lily("S127-047","treasure",true));
+    botDispatch(source,"from_hand_to_stage",()=>{},0);
+  `);
+  assert.equal(page.run("botStats(0,source).power"),2500);
+  ruleButton(page,"1．純白に輝くリリィ 叶星");
+  ruleButton(page,"1．純白に輝くリリィ 叶星");
+  ruleButton(page,"1枚見る");
+  for(let i=0;i<3;i++)ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"1．吐息を重ねて");
+  assert.equal(page.run("own.deck.map(entry=>entry.uid).join()"),"stage-cost,reserve");
+  assert.equal(page.run("own.hand.map(entry=>entry.uid).join()"),"treasure");
+  assert.equal(page.run("own.waiting.length"),4);
+  assert.equal(page.run("botStats(0,source).power"),1000);
+});
+
+test("二水は登場時に山札を並べ替え、手札のCXを控え室のCXに交換できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const source=lily("S76-046","source");
+    own.front0.push(source);
+    own.deck.push(lily("S127-001","second"),lily("S127-001","first"));
+    own.hand.push(lily("S127-069","discard",true));
+    own.stock.push(lily("S127-001","pay"));
+    own.waiting.push(lily("S127-047","recover",true));
+    botDispatch(source,"from_hand_to_stage",()=>{},0);
+  `);
+  ruleButton(page,"1．くつろぎの時間 二水・山札の上2枚までを見て上に並べ替える");
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"2．純白に輝くリリィ 叶星");
+  ruleButton(page,"1．純白に輝くリリィ 叶星");
+  ruleButton(page,"1．大切を数えよう");
+  ruleButton(page,"1．吐息を重ねて");
+  assert.equal(page.run("own.deck.map(entry=>entry.uid).join()"),"first,second");
+  assert.equal(page.run("own.hand[0].uid"),"recover");
+  assert.equal(page.run("own.stock.length"),0);
+});
+
+test("戦場に舞う梨璃のCXパンプとリリィ展梨璃の相手CX時ストックが順に解決する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const battle=lily("S76-040","battle"), exhibit=lily("S76-P13","exhibit");
+    const ally=lily("S127-001","ally");
+    opponent.back0.push(battle);
+    own.front0.push(exhibit);
+    own.back0.push(ally);
+    opponent.hand.push(lily("S127-069","cx",true));
+    match.turn.player=1;match.turn.phase="climax";
+    autoRuleResolvePlay(1,0,"cx",()=>{});
+  `);
+  assert.equal(page.run("botStats(1,battle).power"),6000);
+  assert.equal(page.run("botStats(0,ally).power"),2500);
+  ruleButton(page,"使う");
+  assert.equal(page.run("own.stock[0].uid"),"exhibit");
+  assert.equal(page.run("botStats(0,ally).power"),2000);
+});
+
+test("乃彩＆弥宙のアラームはレベル2以上でクロック最上段の時に発動する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid)=>({...card("",uid),id:"ALL/"+n});
+    own.level.push(lily("S127-001","l1"),lily("S127-001","l2"));
+    own.clock.push(lily("S127-060S","lower"),lily("S127-060","upper"));
+    own.deck.push(lily("S127-001","deck"));
+    match.turn.number++;
+    setTurnPhase("main");
+  `);
+  ruleButton(page,"使う");
+  assert.equal(page.run("own.clock.map(entry=>entry.uid).join()"),"lower");
+  assert.equal(page.run("own.deck.map(entry=>entry.uid).join()"),"upper,deck");
+});
+
+test("梅の助太刀は追加2ストックで助太刀本体と支払いを含む控え室を山に戻す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const target=lily("S127-001","target"), attacker=lily("S127-001","attacker");
+    own.front0.push(target);
+    opponent.front2.push(attacker);
+    own.level.push(lily("S127-001","l1"),lily("S127-001","l2"));
+    own.hand.push(lily("S76-074S","backup"));
+    own.stock.push(...[0,1,2].map(i=>lily("S127-001","pay"+i)));
+    own.waiting.push(lily("S127-047","door",true));
+    own.deck.push(lily("S127-001","deck"));
+    match.turn.player=1;match.turn.phase="attack";
+    autoRuleCounter(0,attacker,target,()=>{});
+  `);
+  ruleButton(page,"穏やかな午睡 梅を使う");
+  assert.equal(page.run("botStats(0,target).power"),4500);
+  ruleButton(page,"使う");
+  assert.equal(page.run("own.stock.length+','+own.waiting.length"),"0,0");
+  assert.equal(page.run("own.deck.map(entry=>entry.uid).sort().join()"),"backup,deck,door,pay0,pay1,pay2");
+});

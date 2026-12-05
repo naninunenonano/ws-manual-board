@@ -27,6 +27,10 @@ test("implemented normal cards prefer Card Labo when an exact scan is registered
     }
     if(/^(SFN|OSK|ALL)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
       const url=effectChoiceImageUrl(cardNumber);
+      if(cardNumber==="ALL/SE37-08"){
+        assert.equal(url,"https://img.colekana.com/w5hp6kk7x4.jpg?v=1793836971");
+        continue;
+      }
       assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://cdn.suruga-ya.jp/")||
         cardNumber.startsWith("ALL/")&&url.startsWith("https://www.c-labo-online.jp/data/c-labo/product/"),cardNumber);
       continue;
