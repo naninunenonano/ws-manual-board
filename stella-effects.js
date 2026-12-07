@@ -298,27 +298,6 @@ function stellaKohakuSwap(p,source,done){
   }
   stellaChoose(p,"1ストック：コハクと入れ替えるキャラ",targets,swap,{optional:true,shown:targets});
 }
-function stellaLaarPrepare(p,source,done){
-  if(!stellaStageSlot(players[p],source)||!stellaStage(p).every(stellaAlly)){done();return}
-  stellaConfirm(p,"ラール・山札の上から1枚を控え室に置く？",use=>{
-    if(!use){done();return}
-    botRevealTop(p,card=>{
-      card.faceUp=true;
-      players[p].waiting.push(card);
-      const definition=botDefinition(card);
-      if(definition?.type==="character"&&botEffectCard(card).level<=2)(source.gainedAbilities??=[]).push("laar-retreat");
-      autoRuleLog("ラール・"+stellaName(card)+"を控え室へ");
-    },done);
-  });
-}
-function stellaLaarRetreat(p,source,done){
-  const board=players[p],slot=stellaStageSlot(board,source);
-  if(!slot||!source.gainedAbilities?.includes("laar-retreat")){done();return}
-  stellaConfirm(p,"ラールを手札に戻す？",use=>{
-    if(use)stellaMove(board,slot,source,"hand");
-    done();
-  });
-}
 function stellaCoronisStock(p,source,done){
   const board=players[p];
   stellaRevealTop(p,top=>{
@@ -1107,7 +1086,7 @@ const stellaActions={
   "shia-recover-entry":stellaShiaRecover,"shia-recover-leave":stellaShiaRecover,
   "otoha-backup-soul":stellaOtohaBackup,
   "kohaku-deploy":stellaKohakuDeploy,"kohaku-swap":stellaKohakuSwap,
-  "laar-prepare":stellaLaarPrepare,
+  "laar-prepare":(p,source,done)=>autoRulePrepareFrontRetreat(p,source,done,stellaAlly),
   "coronis-stock":stellaCoronisStock,"coronis-reveal":stellaCoronisReveal,
   "firen-holiday":stellaFirenHoliday,
   "t03-entry":stellaT03,"t03-attack":stellaT03Attack,"reis-cx":stellaReis,

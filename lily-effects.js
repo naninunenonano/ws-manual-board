@@ -14,6 +14,7 @@ function lilyPower(p,card){
   let power=ownTurn?1000*others.filter(card=>lilyIs(card,"S127-005")||lilyIs(card,"S76-040")).length:0;
   power+=500*others.filter(card=>lilyIs(card,"S76-P13")).length;
   if(lilyIs(card,"S127-012")&&others.length)power+=1500;
+  if(lilyIs(card,"S127-013")&&ownTurn)power+=1000;
   if(lilyIs(card,"S90-050")&&stellaStage(p).every(lilyAlly))power+=1000;
   if(lilyIs(card,"S127-034")&&ownTurn)power+=4000;
   if(lilyIs(card,"S127-002")&&others.length>=2)power+=5000;
@@ -475,6 +476,7 @@ const lilyActions={
   },
   "lily-akari-buff":(p,source,done)=>sfnBuffOne(p,lilyAlly,1500,done),
   "lily-akari-retreat":lilyAkariRetreat,
+  "lily-seren-prepare":(p,source,done)=>autoRulePrepareFrontRetreat(p,source,done,lilyAlly),
   "lily-green-shenlin-combo":(p,source,done)=>lilyOthers(p,source).length?
     sfnPay(p,"1ストックを払い山札を5枚まで見る",1,0,()=>true,()=>lilyShenlinLook(p,done),done):done(),
   "lily-riri-yuyu-search":(p,source,done)=>lilyClockFromWaiting(p,1,done,()=>

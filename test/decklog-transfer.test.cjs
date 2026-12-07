@@ -6844,3 +6844,47 @@ test("叶星と梨璃＆夢結を4枚にしたアサルトリリィ8扉50枚でB
   `);
   assert.equal(result,"mulligan,true");
 });
+
+test("聖恋の自ターン補正と相手のフロントアタック時の手札戻し",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const seren=lily("S127-013S","seren");
+    own.front0.push(seren);
+    own.deck.push(lily("S127-001","reserve"),lily("S127-069","cancel",true),lily("S127-043","milled"));
+    opponent.front2.push(card("038","attacker"));
+    opponent.deck.push(card("016","reserve"),card("016","trigger"));
+    match.turn.player=0;
+  `);
+  assert.equal(page.run("botDefinition(seren).catalogOnly"),undefined);
+  assert.equal(page.run("botStats(0,seren).power"),2500);
+  page.run('match.turn.player=1;setTurnPhase("attack")');
+  assert.equal(page.run("botStats(0,seren).power"),1500);
+  ruleButton(page,"使う");
+  assert.equal(page.run("own.waiting.at(-1).uid"),"milled");
+  page.run('autoRuleAttack(1,"front2","attacker","front")');
+  ruleButton(page,"使う");
+  assert.equal(page.run("own.hand.at(-1).uid"),"seren");
+  assert.equal(page.run("own.front0.length"),0);
+  assert.equal(page.run('own.waiting.some(c=>c.uid==="cancel")'),true);
+});
+
+test("聖恋は《リリィ》以外がいると山を削らず、CXやレベル3を落としても手札戻しを得ない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const seren=lily("S127-013","seren");
+    opponent.front0.push(seren);
+    opponent.back0.push(card("038","foreign"));
+    opponent.deck.push(lily("S127-001","reserve"),lily("S127-052","lv3"),lily("S127-069","cx",true));
+    match.turn.player=0;
+    setTurnPhase("attack");
+  `);
+  assert.equal(page.run("opponent.deck.at(-1).uid"),"cx");
+  page.run('opponent.back0.pop();autoRuleAttackStart(()=>{})');
+  assert.equal(page.run("opponent.waiting.at(-1).uid"),"cx");
+  assert.equal(page.run("seren.gainedAbilities"),undefined);
+  page.run('autoRuleAttackStart(()=>{})');
+  assert.equal(page.run("opponent.waiting.at(-1).uid"),"lv3");
+  assert.equal(page.run("seren.gainedAbilities"),undefined);
+});

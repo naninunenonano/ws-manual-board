@@ -616,6 +616,29 @@ function autoRuleAttackStart(done){
   autoRuleDispatchBoard(turn,"at_attack_start",()=>
     autoRuleDispatchBoard(1-turn,"at_opponent_attack_start",()=>autoRuleResolveWaiting(done)));
 }
+function autoRulePrepareFrontRetreat(p,source,done,isAlly){
+  if(!stellaStage(p).includes(source)||!stellaStage(p).every(isAlly)){done();return}
+  const name=stellaName(source);
+  stellaConfirm(p,name+"・山札の上から1枚を控え室に置く？",use=>{
+    if(!use){done();return}
+    frierenMill(p,1,false,([card])=>{
+      if(card){
+        if(sfnCharacter(card)&&botEffectCard(card).level<=2)(source.gainedAbilities??=[]).push("front-retreat");
+        autoRuleLog(name+"・"+stellaName(card)+"を控え室へ");
+      }
+      done();
+    });
+  });
+}
+function autoRuleSelfFrontRetreat(p,source,done){
+  const board=players[p],slot=stellaStageSlot(board,source);
+  // Keep the effect on a saved board from before the common ability was added.
+  if(!slot||!source.gainedAbilities?.some(ability=>ability==="front-retreat"||ability==="laar-retreat")){done();return}
+  stellaConfirm(p,stellaName(source)+"を手札に戻す？",use=>{
+    if(use)stellaMove(board,slot,source,"hand");
+    done();
+  });
+}
 function autoRuleDraw(p){
   match.turn.drawPending=true;
   runRuleOperation(done=>autoRuleDispatchBoard(1-p,"at_opponent_draw_start",()=>autoRuleDispatchBoard(p,"at_draw_start",()=>{
@@ -1185,7 +1208,7 @@ function autoRuleAttack(p,zone,uid,type){
       const cover=()=>{
         if(!defender()){afterAttackAbilities();return}
         oshiMeltCover(1-p,defender(),()=>oshiAquaCover(1-p,defender(),()=>{
-        if(defender())stellaLaarRetreat(1-p,defender(),()=>defender()?prdFrontRetreat(1-p,defender(),()=>thpRetreat(1-p,defender(),afterAttackAbilities)):afterAttackAbilities());
+        if(defender())autoRuleSelfFrontRetreat(1-p,defender(),()=>defender()?prdFrontRetreat(1-p,defender(),()=>thpRetreat(1-p,defender(),afterAttackAbilities)):afterAttackAbilities());
         else afterAttackAbilities();
         }));
       };
