@@ -741,7 +741,7 @@ function frierenExpansionHandEncore(p,card){
   return frierenIs(card,"S108-081")&&frierenOther(p,card).length>=2?hand.filter(sfnEventOrCx):[];
 }
 function frierenExpansionLeave(p,card,from,to){
-  if(to!=="waiting"||!sfnActive(card,"freeEncore")||personaEncoreLocked(card))return;
+  if(to!=="waiting"||!sfnActive(card,"freeEncore")||autoRuleEncoreLocked(p,card))return;
   waitingAbilities.push({p,card,run:done=>{
     const board=players[p];
     if(!board.waiting.includes(card)){done();return}

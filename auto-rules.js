@@ -1430,6 +1430,7 @@ function autoRuleBotHasResourceCombo(p,climax){
     if(sbyIs(source,"W136-002"))return board.deck.length>0&&sbyAllies(p).length>=4;
     if(lilyIs(source,"S127-002"))return canSalvage(lilyAlly);
     if(lilyIs(source,"S127-007"))return lilyOthers(p,source).length>=2&&canSalvage(lilyAlly);
+    if(lilyIs(source,"S90-050"))return lilyOthers(p,source).length>0&&canSalvage(lilyAlly);
     if(!board.deck.length)return false;
     if(stellaIs(source,"036")||stellaIs(source,"059"))return true;
     if(stellaIs(source,"095"))return Boolean(autoRuleBotAttackPlan(p,slot)?.wins);
@@ -1731,11 +1732,14 @@ function autoRuleBotMain(p,done){
   }
   playNext();
 }
+function autoRuleEncoreLocked(p,card){
+  return isAutoRules()&&(Boolean(match.bot.uses["lily-encore-lock:"+p])||personaEncoreLocked(card));
+}
 function autoRuleBotEncore(p,candidates){
   const board=players[p],alreadyKept=stellaStage(p).some(card=>match.encorePrivate[p].done.includes(card.uid));
   const stockCost=purpleStockEncoreCost(p);
   if(board.stock.length<stockCost||alreadyKept)return null;
-  const eligible=candidates.filter(({card})=>!personaEncoreLocked(card));
+  const eligible=candidates.filter(({card})=>!autoRuleEncoreLocked(p,card));
   const front=eligible.filter(({zone,card})=>zone.startsWith("front")&&!botDefinition(card)?.cannotAttack);
   const choice=cards=>[...cards].sort((a,b)=>botStats(p,b.card).power-botStats(p,a.card).power)[0];
   if(board.stock.length>=3&&board.deck.length>0&&board.deck.length<=3){
@@ -1907,7 +1911,7 @@ function autoRuleBotStep(){
       if(!candidate){encoreAction("done");break}
       runRuleOperation(done=>{
         const {zone,card,index}=candidate;
-        const handCost=personaEncoreLocked(card)?null:autoRuleHandEncoreCards(p,card).find(cost=>!autoRuleBotKeepsCombo(p,cost));
+        const handCost=autoRuleEncoreLocked(p,card)?null:autoRuleHandEncoreCards(p,card).find(cost=>!autoRuleBotKeepsCombo(p,cost));
         if(stockEncore){
           const {cost}=stockEncore;
           const paid=board.stock.slice(-cost);
