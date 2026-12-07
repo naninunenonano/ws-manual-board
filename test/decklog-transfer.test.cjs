@@ -6765,3 +6765,82 @@ test("梅の助太刀は追加2ストックで助太刀本体と支払いを含�
   assert.equal(page.run("own.stock.length+','+own.waiting.length"),"0,0");
   assert.equal(page.run("own.deck.map(entry=>entry.uid).sort().join()"),"backup,deck,door,pay0,pay1,pay2");
 });
+
+test("パジャマ梨璃の扉連動は前列2面でそれぞれ回収し、他のキャラを強化する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid,cx=false)=>({...card("",uid,cx),id:"ALL/"+n});
+    const left=lily("S90-050","left"),right=lily("S90-050SSP","right");
+    const rear=lily("S90-050","rear"),kaede=lily("S127-058","kaede");
+    opponent.front0.push(left);opponent.front1.push(right);opponent.front2.push(kaede);
+    opponent.back0.push(rear);
+    opponent.waiting.push(lily("S127-001","first"),card("040","foreign"),lily("S127-027","second"));
+    opponent.deck.push(lily("S127-001","deck"));own.deck.push(card("040","own-deck"));
+    opponent.hand.push(lily("S90-076OFR","door",true));
+    match.turn.player=1;match.turn.phase="climax";
+    autoRuleResolvePlay(1,0,"cx",()=>{});
+  `);
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"first,second");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"foreign");
+  assert.equal(page.run("[left,right,rear,kaede].map(c=>botStats(1,c).power).join()"),"7000,7000,8000,7500");
+});
+
+test("高貴な楓はマーカーのない前列のパジャマ梨璃を選び、山から1枚ずつ手札と控え室へ置く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid)=>({...card("",uid),id:"ALL/"+n});
+    const kaede=lily("S127-058","kaede"),host=lily("S90-050","host");
+    const occupied=lily("S90-050","occupied");
+    occupied.markers=[{card:lily("S127-058","old-marker"),faceUp:true}];
+    opponent.front0.push(kaede);opponent.front1.push(occupied);opponent.front2.push(host);
+    opponent.deck.push(lily("S127-001","take"),lily("S127-027","mill"),{...card("032","cx",true)});
+    own.front0.push(lily("S76-014","defender"));
+    match.turn.player=1;match.turn.phase="main";
+    botStageEntry(1,kaede,"hand",()=>{});
+  `);
+  assert.equal(page.run("botStats(1,kaede).power"),6500);
+  page.run('match.turn.phase="attack";autoRuleResolveReversals(botBattle(1,"front0","kaede","defender"),()=>{})');
+  assert.equal(page.run("host.markers.map(m=>m.card.uid+':'+m.faceUp).join()"),"kaede:true");
+  assert.equal(page.run("opponent.front0.length+':'+occupied.markers.length"),"0:1");
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"take");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"mill");
+  assert.equal(page.run("opponent.deck.map(c=>c.uid).join()"),"cx");
+});
+
+test("司令塔の閑は手札を任意でストックに置き、バトルでリバースすると自分全体のアンコールを封じる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const lily=(n,uid)=>({...card("",uid),id:"ALL/"+n});
+    const shizuka=lily("S76-014","shizuka"),ally=lily("S127-001","ally");
+    own.front0.push(shizuka);own.front2.push(ally);
+    own.hand.push(lily("S127-001","stock-card"));
+    opponent.front0.push(lily("S90-050","riri"));
+    botStageEntry(0,shizuka,"hand",()=>{});
+  `);
+  ruleButton(page,"1．純白に輝くリリィ 叶星");
+  assert.equal(page.run("own.stock.at(-1).uid"),"stock-card");
+  page.run('match.turn.player=1;match.turn.phase="attack";autoRuleResolveReversals(botBattle(1,"front0","riri","shizuka"),()=>{})');
+  assert.equal(page.run("shizuka.orientation"),180);
+  assert.equal(page.run("autoRuleEncoreLocked(0,ally)"),true);
+  assert.equal(page.run("autoRuleEncoreLocked(1,opponent.front0[0])"),false);
+  page.run("botEndTurn(1)");
+  assert.equal(page.run("autoRuleEncoreLocked(0,ally)"),false);
+});
+
+test("叶星と梨璃＆夢結を4枚にしたアサルトリリィ8扉50枚でBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.settle();
+  const result=page.run(`
+    const cards=[
+      ["S76-003",1],["S127-037",1],["S127-052",4],["S127-055",1],["S90-067",2],
+      ["S127-058",4],["S90-050",4],["S127-001",4],["S127-012",2],["S76-001",4],
+      ["S127-027",2],["S76-014",1],["S127-051",4],["S127-050",4],["S90-068",1],
+      ["S90-079",3],["S90-076",4,true],["S127-069",4,true]
+    ].map(([number,num,cx=false])=>({id:"ALL/"+number,num,cx}));
+    const deck={title:"アサルトリリィ 8扉",cards};
+    if(cards.some(card=>!botDefinition(card)||botDefinition(card).catalogOnly))throw new Error(cards.filter(card=>!botDefinition(card)||botDefinition(card).catalogOnly).map(card=>card.id).join());
+    startBotMatch(deck,stellaCustomScenario,deck);
+    [match.phase,players.every(board=>board.hand.length===5&&board.deck.length===45)].join()
+  `);
+  assert.equal(result,"mulligan,true");
+});

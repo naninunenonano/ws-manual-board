@@ -14,6 +14,7 @@ function lilyPower(p,card){
   let power=ownTurn?1000*others.filter(card=>lilyIs(card,"S127-005")||lilyIs(card,"S76-040")).length:0;
   power+=500*others.filter(card=>lilyIs(card,"S76-P13")).length;
   if(lilyIs(card,"S127-012")&&others.length)power+=1500;
+  if(lilyIs(card,"S90-050")&&stellaStage(p).every(lilyAlly))power+=1000;
   if(lilyIs(card,"S127-034")&&ownTurn)power+=4000;
   if(lilyIs(card,"S127-002")&&others.length>=2)power+=5000;
   if(lilyIs(card,"S127-043")&&others.length>=4)power+=7500;
@@ -204,6 +205,25 @@ function lilyPlaceMarker(p,source,host){
   recordBotBattleAction(stellaName(source)+"を"+stellaName(host)+"の表向きマーカーにする",p,[source,host]);
   return true;
 }
+function lilyNobleKaedeSearch(p,source,done){
+  const board=players[p];
+  if(!stellaStageSlot(board,source)){done();return}
+  const hosts=lilyOthers(p,source).filter(card=>lilyIs(card,"S90-050")&&
+    sfnFront(p,card)&&!card.markers?.length);
+  stellaChoose(p,"楓を表向きのマーカーにする前列の梨璃",hosts,host=>{
+    if(!host||!lilyPlaceMarker(p,source,host)){done();return}
+    const candidates=autoRuleBotOrderOpening(p,board.deck.filter(sfnCharacter));
+    sfnChooseMany(p,"山札から公開するキャラ",candidates,2,picks=>{
+      stellaShow(p,"山札から選んだカードを公開",picks,()=>{
+        stellaChoose(p,"手札に加えるキャラ",picks,keep=>{
+          for(const card of picks)stellaMove(board,"deck",card,card===keep?"hand":"waiting");
+          shuffle(board.deck);
+          resolveBoardRules(p,done);
+        });
+      });
+    });
+  },{optional:true});
+}
 function lilyCounterLock(p,done){
   stellaChoose(p,"手札からのカウンターを封じる相手キャラ",stellaStage(1-p).filter(stellaCanTarget),card=>{
     if(card)sfnApply(card,"lilyCounterLock");
@@ -312,6 +332,33 @@ function lilyMumeBackupRefill(p,done){
 }
 
 const lilyActions={
+  "lily-pajama-riri-combo":(p,source,done)=>{
+    if(!sfnFront(p,source)||!lilyOthers(p,source).length){done();return}
+    lilyRecover(p,1,()=>{
+      for(const ally of stellaStage(p))if(ally!==source)autoRuleAddTurnStat(ally,"power",1000);
+      done();
+    });
+  },
+  "lily-noble-kaede-entry":(p,source,done)=>{
+    if(lilyOthers(p,source).length)autoRuleAddTurnStat(source,"power",2000);
+    done();
+  },
+  "lily-noble-kaede-search":lilyNobleKaedeSearch,
+  "lily-shizuka-stock":(p,_source,done)=>{
+    const board=players[p];
+    const candidates=p===1?board.hand.filter(card=>!card.cx&&!autoRuleBotKeepsCombo(p,card)&&
+      (botDefinition(card)?.stats.level??0)>board.level.length):board.hand;
+    if(p===1&&board.hand.length<=4){done();return}
+    stellaChoose(p,"ストックに置く手札",candidates,card=>{
+      if(card)stellaMove(board,"hand",card,"stock");
+      done();
+    },{optional:true});
+  },
+  "lily-shizuka-encore-lock":(p,source,done)=>{
+    match.bot.uses["lily-encore-lock:"+p]=true;
+    autoRuleLog(stellaName(source)+"の効果でアンコールを使えない");
+    done();
+  },
   "lily-hijiri-shiori-trigger":(p,_source,done,context)=>{
     if(!context.setTriggerChecks||context.hasDoubleTrigger?.()){done();return}
     lilyClockFromWaiting(p,0,done,()=>{context.setTriggerChecks?.(2);done()});
