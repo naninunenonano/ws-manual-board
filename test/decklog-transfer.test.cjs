@@ -6982,3 +6982,30 @@ test("心に刻んだ禁忌で攻撃開始時にCXを交換し、ヒロの連動
   page.run("botMove(opponent,'front0',0,'waiting');autoRuleResolveWaiting(()=>{})");
   assert.equal(page.run("opponent.stock.at(-1).uid"),"reserve");
 });
+
+test("魔法少女ノ魔女裁判をデッキ作成で選び、50枚のデッキでBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("clearBotDeck");
+  const filter=page.get("builderTitleFilter");
+  filter.value="MJS";
+  filter.onchange();
+  const rows=page.get("botDeckCardRows").children;
+  assert.equal(rows.length,20);
+  const add=(row,count)=>{
+    const plus=row.children[1].children[2];
+    assert.equal(plus.disabled,false);
+    for(let i=0;i<count;i++)plus.onclick();
+  };
+  const characters=rows.filter(row=>row.children[0].textContent!=="心に刻んだ禁忌").slice(0,11);
+  characters.forEach((row,i)=>add(row,i===10?2:4));
+  for(const name of ["この世の悪を排す","最悪の物語"]){
+    add(rows.find(row=>row.children[0].textContent===name),4);
+  }
+  assert.match(page.get("botDeckTotals").textContent,/自分 50\/50枚（CX 8\/8枚）/);
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("startEditedBotBattle");
+  const [deck]=snapshot(page).decks;
+  assert.equal(deck.cards.reduce((total,card)=>total+card.num,0),50);
+  assert.ok(deck.cards.every(card=>card.id.startsWith("MJS/")));
+});
