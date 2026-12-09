@@ -449,6 +449,7 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
   if(navelIs(card,"013")&&stellaStage(p).some(c=>sfnNamed(c,"杉村北斗")))return "杉村北斗がいる間はプレイできません";
   if(type==="event"&&stellaStage(p).some(c=>navelIs(c,"062")))return "柳ヶ瀬湊がいる間はイベントをプレイできません";
   if(navelIs(card,"015")&&!stellaStage(p).some(c=>navelIs(c,"012")))return "七つの大罪全制覇 ブリュエットが舞台に必要です";
+  if(def.mjsEvent&&stellaStage(p).filter(mjsMagic).length<2)return "舞台に《魔法》のキャラが2枚以上必要です";
   if(def.sakuraEvent)return sakuraEventError(p,def);
   if(def.prdEvent==="rosetta"&&!stellaStage(p).some(prdLand))return "舞台に《ランドソル》のキャラが必要です";
   if(def.oshiEvent)return oshiEventError(p,def);
@@ -510,6 +511,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.mjsEvent)return mjsEvent;
   if(definition?.sakuraEvent)return sakuraEvent;
   if(definition?.prdEvent)return prdEvent;
   if(definition?.gbfEvent)return gbfEvent;
@@ -613,8 +615,10 @@ function autoRuleDispatchBoard(p,timing,done){
 }
 function autoRuleAttackStart(done){
   const turn=match.turn.player;
-  autoRuleDispatchBoard(turn,"at_attack_start",()=>
-    autoRuleDispatchBoard(1-turn,"at_opponent_attack_start",()=>autoRuleResolveWaiting(done)));
+  const actions=players[turn].memory.filter(card=>card.faceUp&&mjsIs(card,"T08"))
+    .flatMap(card=>botTriggeredActions(turn,card,"mjs_memory_attack_start"));
+  autoRuleDispatchBoard(turn,"at_attack_start",()=>botResolveTriggered(turn,actions,()=>
+    autoRuleDispatchBoard(1-turn,"at_opponent_attack_start",()=>autoRuleResolveWaiting(done))));
 }
 function autoRulePrepareFrontRetreat(p,source,done,isAlly){
   if(!stellaStage(p).includes(source)||!stellaStage(p).every(isAlly)){done();return}
@@ -684,7 +688,7 @@ function autoRuleAttackAllowed(p,zone,card){
 function autoRuleAttackTypes(card,target,forcedFront=false){
   if(!target)return ["direct"];
   const noSide=stellaStage(match.turn.player).some(source=>navelIs(source,"014"));
-  return forcedFront||noSide||botDefinition(card)?.cannotSideAttack?["front"]:["front","side"];
+  return forcedFront||noSide||mjsIs(target,"T17")||botDefinition(card)?.cannotSideAttack?["front"]:["front","side"];
 }
 function autoRuleAskAttack(p,zone,index){
   const card=players[p][zone][index];
@@ -709,6 +713,8 @@ function autoRuleStageChange(card,from,to,owner){
     }
     delete card.lilyShenlinGifts;
     if(isAutoRules()&&owner>=0)frierenExpansionLeave(owner,card,from,to);
+    if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"mjs-hiro-stock"))
+      waitingAbilities.push({p:owner,card,run:done=>mjsActions["mjs-hiro-stock"](owner,card,done)});
     delete card.frierenUntil;
     delete card.stellaEntryTurn;
     delete card.stellaTemporaryTurn;
@@ -757,7 +763,7 @@ function autoRuleEntryBattleBuff(card){
 }
 function autoRuleCounter(p,attacker,target,done){
   const board=players[p];
-  if(navelProtectedMeryl(1-p,attacker)||sfnActive(attacker,"purpleArrivalCounter")||attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||sfnActive(attacker,"sbyCounter")||sfnActive(target,"sbyCounter")||sfnActive(target,"lilyCounterLock")||
+  if(sfnActive(attacker,"mjs-alisa-lock")||navelProtectedMeryl(1-p,attacker)||sfnActive(attacker,"purpleArrivalCounter")||attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||sfnActive(attacker,"sbyCounter")||sfnActive(target,"sbyCounter")||sfnActive(target,"lilyCounterLock")||
      oshiIs(attacker,"S121-009")&&oshiExperience(1-p)>=6){done();return}
   const candidates=board.hand.filter(card=>{
     const def=botDefinition(card);
@@ -943,7 +949,7 @@ function autoRuleResolveReversals(reversals,done){
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
       ...gbfAngelReverse(1-owner,target),
-      ...(/^(CCS|PRD|THP|GBF)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
+      ...(/^(CCS|PRD|THP|GBF|MJS)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
@@ -1462,6 +1468,7 @@ function autoRuleBotHasResourceCombo(p,climax){
     if(lilyIs(source,"S127-002"))return canSalvage(lilyAlly);
     if(lilyIs(source,"S127-007"))return lilyOthers(p,source).length>=2&&canSalvage(lilyAlly);
     if(lilyIs(source,"S90-050"))return lilyOthers(p,source).length>0&&canSalvage(lilyAlly);
+    if(mjsIs(source,"T15"))return mjsOthers(p,source).length>=2&&sfnFront(p,source);
     if(thpIs(source,"P32"))return board.deck.length>0&&thpOthers(p,source).length>0;
     if(!board.deck.length)return false;
     if(stellaIs(source,"036")||stellaIs(source,"059"))return true;
@@ -1743,6 +1750,7 @@ function autoRuleBotMain(p,done){
     const hasRear=["back0","back1"].some(slot=>board[slot].length);
     const index=board.hand.findIndex(card=>{
       if(!autoRuleEventEffect(botDefinition(card))||autoRuleLegalPlay(p,card,"main","event"))return false;
+      if(botDefinition(card)?.mjsEvent)return board.memory.length<=2&&board.waiting.some(entry=>entry.cx);
       if(botDefinition(card)?.sakuraEvent)return board.hand.length<=6;
       if(botDefinition(card)?.prdEvent||botDefinition(card)?.thpEvent||botDefinition(card)?.gbfEvent==="story")return board.hand.length<=5;
       if(oshiAuditionCard(card))return stellaStage(p).every(oshiAlly)&&board.hand.length<6;

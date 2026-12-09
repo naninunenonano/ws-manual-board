@@ -786,7 +786,7 @@ Object.assign(frierenExpansionActions,{
 });
 
 function autoRuleHandEncoreCards(p,card){
-  return [...new Set([...oshiEncoreHand(p,card),...frierenExpansionHandEncore(p,card),...purpleHandEncore(p,card),...navelHandEncore(p,card)])];
+  return [...new Set([...oshiEncoreHand(p,card),...frierenExpansionHandEncore(p,card),...purpleHandEncore(p,card),...navelHandEncore(p,card),...(mjsIs(card,"T05")?players[p].hand.filter(mjsMagic):[])])];
 }
 function frierenExpansionBotEvent(p,card){
   const board=players[p],rival=players[1-p];

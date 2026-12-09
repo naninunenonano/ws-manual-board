@@ -199,7 +199,7 @@ function botEffectCard(card){
   const traits=owner>=0?navelTraits(owner,card,def?.traits):def?.traits??null;
   const level=card.botLevel??def?.stats?.level??null;
   return {uid:card.uid,cardNumber:card.id,faceUp:card.faceUp,orientation:card.orientation,name:def?.name??null,type:def?.type??(card.cx?"climax":null),
-    level:level==null?null:level+Number(sfnActive(card,"sakuraLevel")),cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
+    level:level==null?null:level+Number(sfnActive(card,"sakuraLevel"))-(mjsIs(card,"T17")&&players.some(board=>stellaStageSlot(board,card))?3:0),cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
     soul:card.botSoul??def?.stats?.soul??null,turnLevelBonus:card.turnLevelBonus??0,
     traits:sfnActive(card,"sakuraMonster")?[...new Set([...(traits??[]),"怪獣"])]:traits,keywords:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
 }
@@ -289,10 +289,10 @@ function botStats(p,card){
       }
     }
   }
-  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card);
+  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
-    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
+    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
 }
@@ -346,6 +346,9 @@ function botStageEntry(p,card,from,done){
   if(from==="hand")card.stellaEntryTurn=match.turn.number;
   const timing={hand:"from_hand_to_stage",marker:"from_marker_to_stage",memory:"from_memory_to_stage"}[from];
   const actions=timing?botTriggeredActions(p,card,timing):[];
+  if(from==="hand"&&mjsMagic(card))for(const source of stellaStage(p)){
+    if(source!==card&&mjsIs(source,"T02"))actions.push(...botTriggeredActions(p,source,"mjs_ally_entry"));
+  }
   if(from==="waiting"&&card.prdYuniFromChieru)actions.push(...botTriggeredActions(p,card,"prd_chieru_entry"));
   if(botDefinition(card)?.type==="character"&&!card.markers?.length&&
     players[p].memory.some(entry=>botMarkerAbility(entry,"own_character_enter_stage"))){
@@ -432,6 +435,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(prdActions,effect.id))prdActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(effect.reorderTop)autoRuleReorderTop(p,resume);
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
@@ -1303,6 +1307,7 @@ function openBotAbility(){
     if(Object.hasOwn(prdActions,ability.id)){runRuleOperation(done=>prdActions[ability.id](0,card,done));return}
     if(Object.hasOwn(gbfActions,ability.id)){runRuleOperation(done=>gbfActions[ability.id](0,card,done));return}
     if(Object.hasOwn(thpActions,ability.id)){runRuleOperation(done=>thpActions[ability.id](0,card,done));return}
+    if(Object.hasOwn(mjsActions,ability.id)){runRuleOperation(done=>mjsActions[ability.id](0,card,done));return}
     runRuleOperation(done=>botGuide(card,ability,done));
   });
 }
