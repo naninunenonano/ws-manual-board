@@ -5,6 +5,7 @@ const thpAlly=card=>sfnCharacter(card)&&botDefinition(card).traits?.includes("�
 const thpOthers=(p,source)=>stellaStage(p).filter(card=>card!==source&&thpAlly(card));
 const thpCx=(p,no)=>players[p].cx.find(card=>thpIs(card,no));
 const thpAll=p=>stellaStage(p).every(thpAlly);
+const thpChichibuCx=p=>players[p].cx.some(card=>botDefinition(card)?.copyLimitGroup==="thp-chichibu");
 
 function thpPower(p,card){
   if(!card?.id.startsWith("THP/")||!card.faceUp||!stellaStageSlot(players[p],card))return 0;
@@ -12,6 +13,7 @@ function thpPower(p,card){
   let bonus=thpAlly(card)?500*thpOthers(p,card).filter(c=>thpIs(c,"T14")||own&&thpIs(c,"T12")).length:0;
   if(thpIs(card,"T03")&&players[p].stock.length<=3)bonus+=2000;
   if(thpIs(card,"T07")&&own)bonus+=3000;
+  if(thpIs(card,"P32")&&own&&thpOthers(p,card).length)bonus+=3000;
   if(thpAll(p)){
     if(thpIs(card,"T06")||thpIs(card,"061"))bonus+=own?4000:0;
     if(thpIs(card,"007"))bonus+=own?2000:0;
@@ -249,6 +251,13 @@ const thpActions=Object.freeze({
     });
   },
   "thp-heal":stellaHealOnPlay,
+  "thp-chichibu-reimu":(p,source,done)=>{
+    if(!thpChichibuCx(p)||thpOthers(p,source).length<2){done();return}
+    sfnPay(p,"1ストックと手札1枚で3ダメージ",1,1,()=>true,()=>
+      botAbilityDamage(1-p,3,done,source),done);
+  },
+  "thp-chichibu-marisa":(p,source,done)=>thpChichibuCx(p)&&thpOthers(p,source).length?
+    sfnLook(p,4,1,thpAlly,done):done(),
   "thp-sakuya-burn":(p,source,done)=>{
     if(source.orientation!==0||!stellaStage(p).includes(source)){done();return}
     sfnPay(p,"控え室に置く手札2枚",2,2,()=>true,()=>{

@@ -354,12 +354,12 @@ test("プリコネの初弾、Season 2、TD、PR、2026セットを版ごとの�
 test("東方Projectはブースター・TD・PRと再録版を同じカード定義に結びつける",()=>{
   const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
   const cards=catalog.cards.filter(card=>card.title==="東方Project");
-  assert.equal(cards.length,161);
-  assert.equal(cards.filter(card=>!card.catalogOnly).length,49);
-  assert.equal(cards.filter(card=>card.type==="climax"&&!card.catalogOnly).length,20);
+  assert.equal(cards.length,168);
+  assert.equal(cards.filter(card=>!card.catalogOnly).length,56);
+  assert.equal(cards.filter(card=>card.type==="climax"&&!card.catalogOnly).length,25);
   const numbers=cards.flatMap(C.cardNumbers);
-  assert.equal(new Set(numbers).size,387);
-  assert.equal(new Set(numbers.map(cardImageUrl)).size,387);
+  assert.equal(new Set(numbers).size,394);
+  assert.equal(new Set(numbers.map(cardImageUrl)).size,394);
   for(const card of cards){
     for(const id of C.cardNumbers(card))assert.equal(isKnownClimaxImage(id),card.type==="climax",id);
   }
