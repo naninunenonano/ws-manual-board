@@ -1281,6 +1281,12 @@ function autoRuleArrangeBotFront(p){
   autoRuleLog("Botは前列を入れ替えて有利な対面を作った");
 }
 
+function autoRuleBotMatchesCombo(cardNumber,comboNumber){
+  if(sameBotCardNumber(cardNumber,comboNumber))return true;
+  const combo=findBotCard(comboNumber);
+  return Boolean(combo?.type==="climax"&&combo.copyLimitGroup&&
+    findBotCard(cardNumber)?.copyLimitGroup===combo.copyLimitGroup);
+}
 function autoRuleBotComboCx(card){
   const def=botDefinition(card);
   return def?.preferredCx??def?.lookOnAttack?.cxId??def?.millOnAttack?.cxId??
@@ -1289,7 +1295,7 @@ function autoRuleBotComboCx(card){
 }
 function autoRuleBotHasCombo(card,hand){
   const cx=autoRuleBotComboCx(card);
-  return Boolean(cx&&hand.some(entry=>sameBotCardNumber(entry.id,cx)));
+  return Boolean(cx&&hand.some(entry=>autoRuleBotMatchesCombo(entry.id,cx)));
 }
 function autoRuleBotOpeningPlan(deck,visible){
   const options=deck?.cards??[];
@@ -1297,13 +1303,15 @@ function autoRuleBotOpeningPlan(deck,visible){
   for(const card of options){
     const def=botDefinition(card);
     if(def?.type!=="character"||def.stats.level!==1)continue;
-    const cx=autoRuleBotComboCx(card),cxDef=botDefinition(cx?{id:cx}:null);
-    const cxCopies=options.reduce((n,entry)=>n+(sameBotCardNumber(entry.id,cx)?entry.num:0),0);
+    const cx=autoRuleBotComboCx(card);
+    const matches=entry=>autoRuleBotMatchesCombo(entry.id,cx);
+    const cxDef=botDefinition(visible.find(matches)??options.find(matches));
+    const cxCopies=options.reduce((n,entry)=>n+(matches(entry)?entry.num:0),0);
     if(!cxCopies)continue;
     const character=def.cardNumber??card.id;
     const characterCopies=options.reduce((n,entry)=>n+(sameBotCardNumber(entry.id,character)?entry.num:0),0);
     const prepared=visible.some(entry=>sameBotCardNumber(entry.id,character))+
-      visible.some(entry=>sameBotCardNumber(entry.id,cx));
+      visible.some(matches);
     const score=prepared*50+Math.min(characterCopies,cxCopies)*5+characterCopies+cxCopies;
     if(score>bestScore){
       best={character,cx,colors:[...new Set([def.color,cxDef?.color].filter(Boolean))]};
@@ -1320,9 +1328,9 @@ function autoRuleBotOrderOpening(p,cards){
   if(p!==1||!isDeckMirror(match.bot.scenario))return cards;
   const plan=autoRuleBotEarlyPlan(p);
   const visible=players[p].hand.concat(stellaStage(p));
-  const needed=plan?[plan.character,plan.cx].filter(number=>!visible.some(card=>sameBotCardNumber(card.id,number))):[];
+  const needed=plan?[plan.character,plan.cx].filter(number=>!visible.some(card=>autoRuleBotMatchesCombo(card.id,number))):[];
   const frierenCards=cards.every(card=>card.id.startsWith("SFN/"));
-  const priority=card=>Number(needed.some(number=>sameBotCardNumber(card.id,number)))*10+
+  const priority=card=>Number(needed.some(number=>autoRuleBotMatchesCombo(card.id,number)))*10+
     (frierenCards?autoRuleBotRecoveryPriority(p,card):0)+
     (card.id.startsWith("PRS/")?personaRecoveryPriority(p,card):0);
   return [...cards].sort((a,b)=>priority(b)-priority(a));
@@ -1332,7 +1340,7 @@ function autoRuleBotMulligan(p){
   const plan=autoRuleBotOpeningPlan(match.decks[p],hand);
   const keep=new Set();
   for(const number of [plan?.character,plan?.cx]){
-    const index=hand.findIndex(card=>sameBotCardNumber(card.id,number));
+    const index=hand.findIndex(card=>autoRuleBotMatchesCombo(card.id,number));
     if(index>=0)keep.add(index);
   }
   if(hand.some(card=>personaIs(card,"096"))||personaCopies(hand,"073")>=2){
@@ -1349,9 +1357,9 @@ function autoRuleBotMulligan(p){
 function autoRuleBotKeepsCombo(p,card){
   const hand=players[p].hand,plan=autoRuleBotEarlyPlan(p);
   return card.id.startsWith("PRS/")&&personaBotKeep(p,card)||
-    sameBotCardNumber(card.id,plan?.character)||sameBotCardNumber(card.id,plan?.cx)||
+    sameBotCardNumber(card.id,plan?.character)||autoRuleBotMatchesCombo(card.id,plan?.cx)||
     autoRuleBotHasCombo(card,hand)||
-    stellaStage(p).concat(hand).some(source=>sameBotCardNumber(autoRuleBotComboCx(source),card.id));
+    stellaStage(p).concat(hand).some(source=>autoRuleBotMatchesCombo(card.id,autoRuleBotComboCx(source)));
 }
 function autoRuleBotRecoveryPriority(p,card){
   const board=players[p],def=botDefinition(card);
@@ -1441,7 +1449,7 @@ function autoRuleBotHasResourceCombo(p,climax){
   const canSalvage=filter=>board.waiting.some(card=>botDefinition(card)?.type==="character"&&filter(card));
   return stage.some(source=>{
     const number=autoRuleBotComboCx(source);
-    if(!number||!(climax?[climax]:board.hand).some(card=>sameBotCardNumber(card.id,number)&&
+    if(!number||!(climax?[climax]:board.hand).some(card=>autoRuleBotMatchesCombo(card.id,number)&&
       !autoRuleLegalPlay(p,card,"climax","climax",{planning:true})))return false;
     if(stellaIs(source,"005"))return true;
     const slot=stellaStageSlot(board,source);
@@ -1454,6 +1462,7 @@ function autoRuleBotHasResourceCombo(p,climax){
     if(lilyIs(source,"S127-002"))return canSalvage(lilyAlly);
     if(lilyIs(source,"S127-007"))return lilyOthers(p,source).length>=2&&canSalvage(lilyAlly);
     if(lilyIs(source,"S90-050"))return lilyOthers(p,source).length>0&&canSalvage(lilyAlly);
+    if(thpIs(source,"P32"))return board.deck.length>0&&thpOthers(p,source).length>0;
     if(!board.deck.length)return false;
     if(stellaIs(source,"036")||stellaIs(source,"059"))return true;
     if(stellaIs(source,"095"))return Boolean(autoRuleBotAttackPlan(p,slot)?.wins);
@@ -1809,8 +1818,8 @@ function autoRuleBotStep(){
         const plan=autoRuleBotEarlyPlan(p);
         const colors=new Set([...board.level,...board.clock].map(card=>botDefinition(card)?.color));
         const needsColors=[...combos.map(card=>botDefinition(card).color),...(plan?.colors??[])].filter(color=>!colors.has(color));
-        const keep=card=>card.id.startsWith("PRS/")&&personaBotKeep(p,card)||sameBotCardNumber(card.id,plan?.character)||sameBotCardNumber(card.id,plan?.cx)||
-          combos.includes(card)||combos.some(source=>sameBotCardNumber(card.id,autoRuleBotComboCx(source)));
+        const keep=card=>card.id.startsWith("PRS/")&&personaBotKeep(p,card)||sameBotCardNumber(card.id,plan?.character)||autoRuleBotMatchesCombo(card.id,plan?.cx)||
+          combos.includes(card)||combos.some(source=>autoRuleBotMatchesCombo(card.id,autoRuleBotComboCx(source)));
         const comboColor=board.level.length||board.clock.length>=3?
           board.hand.findIndex(card=>!keep(card)&&needsColors.includes(botDefinition(card)?.color)&&
             (board.level.length>0||!playable(card)||available>autoRuleAttackLimit(p))):-1;
@@ -1820,7 +1829,7 @@ function autoRuleBotStep(){
           .map(card=>autoRulePlayCost(p,botDefinition(card))).sort((a,b)=>a-b);
         const missing=Math.max(0,autoRuleAttackLimit(p)-readyOnStage);
         const canFillFront=costs.length>=missing&&costs.slice(0,missing).reduce((sum,cost)=>sum+cost,0)<=board.stock.length;
-        const hasOpeningPair=plan&&[plan.character,plan.cx].every(number=>inPlay.some(card=>sameBotCardNumber(card.id,number)));
+        const hasOpeningPair=plan&&[plan.character,plan.cx].every(number=>inPlay.some(card=>autoRuleBotMatchesCombo(card.id,number)));
         const canDrawForCombo=plan&&!hasOpeningPair&&spare>=0;
         const breaksLevelZeroStop=board.clock.length===5&&frierenBotCanPayVow(p)&&
           board.deck.length>=3&&board.hand.some(card=>frierenIs(card,"S136-002"));
@@ -1888,7 +1897,7 @@ function autoRuleBotStep(){
         .map(source=>({cx:autoRuleBotComboCx(source),level:botDefinition(source).stats.level}));
       const choices=board.hand.map((card,index)=>({card,index})).filter(({card})=>!autoRuleLegalPlay(p,card,"climax","climax"));
       const score=card=>{
-        const combo=combos.reduce((sum,{cx,level})=>sum+(sameBotCardNumber(cx,card.id)?(level===1?4:1):0),0);
+        const combo=combos.reduce((sum,{cx,level})=>sum+(autoRuleBotMatchesCombo(card.id,cx)?(level===1?4:1):0),0);
         const standby=botTriggerIcons(p,card).includes("スタンバイ")&&
           botSlots.some(slot=>!board[slot].length)&&board.waiting.some(entry=>
             botDefinition(entry)?.type==="character"&&oshiLevel(entry)<=board.level.length+1);
@@ -1899,7 +1908,7 @@ function autoRuleBotStep(){
       const plan=autoRuleBotEarlyPlan(p);
       const choice=choices.find(({card})=>score(card)>0||isStellaDeck(match.bot.scenario)&&attackers.length&&
         !(card.id.startsWith("PRS/")&&personaBotKeep(p,card))&&
-        (!sameBotCardNumber(card.id,plan?.cx)||board.hand.filter(entry=>sameBotCardNumber(entry.id,plan.cx)).length>1));
+        (!autoRuleBotMatchesCombo(card.id,plan?.cx)||board.hand.filter(entry=>autoRuleBotMatchesCombo(entry.id,plan.cx)).length>1));
       const index=choice?.index??-1;
       if(!isDeckMirror(match.bot.scenario)||index<0||board.cx.length){setTurnPhase("attack");break}
       runRuleOperation(done=>autoRuleResolvePlay(p,index,"cx",()=>{

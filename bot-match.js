@@ -1129,6 +1129,20 @@ function botTriggerEffect(p,trigger,done){
     stellaConfirm(p,"ドローのトリガーで1枚引く？",use=>use?stellaDraw(p,1,stock):stock());
     return;
   }
+  if(botTriggerIcons(p,trigger).includes("ディスカバリー")){
+    sfnNumber(p,"ディスカバリー・公開する枚数",Math.min(3,board.deck.length),count=>{
+      if(!count){stock();return}
+      const cards=board.deck.slice(-count).reverse();
+      stellaShow(p,"ディスカバリー・公開した山札",cards,()=>{
+        const candidates=autoRuleBotOrderOpening(p,cards.filter(sfnCharacter));
+        stellaChoose(p,"手札に加えるキャラ",candidates,pick=>{
+          for(const card of cards)stellaMove(board,"deck",card,card===pick?"hand":"waiting");
+          resolveBoardRules(p,stock);
+        },{optional:true});
+      });
+    },stock);
+    return;
+  }
   if(isAutoRules()){stock();return}
   const body=showResolution("トリガーチェック",[trigger]);
   deckButton(body,"ストックに置く",()=>{closeResolution();stock()});

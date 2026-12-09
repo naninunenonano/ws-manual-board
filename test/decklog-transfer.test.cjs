@@ -6888,3 +6888,49 @@ test("聖恋は《リリィ》以外がいると山を削らず、CXやレベル
   assert.equal(page.run("opponent.waiting.at(-1).uid"),"lv3");
   assert.equal(page.run("seren.gainedAbilities"),undefined);
 });
+
+test("秩父の同名CX5種で両キャラの連動が成立する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const thp=(n,uid,cx=false)=>({...card("",uid,cx),id:"THP/S130-"+n});
+    const reimu=thp("P31","reimu"),marisa=thp("P32","marisa");
+    const climaxes=[33,34,35,36,37].map(n=>thp("P"+n,"cx"+n,true));
+    opponent.front0.push(reimu);
+    opponent.front1.push(marisa);
+    opponent.back0.push(thp("T05","ally"));
+    match.turn.player=1;
+  `);
+  assert.equal(page.run('climaxes.every(cx=>[reimu,marisa].every(c=>autoRuleBotHasCombo(c,[cx])))'),true);
+  assert.equal(page.run('botStats(1,marisa).power'),7000);
+  page.run(`
+    opponent.cx.push(climaxes[4]);
+    opponent.deck.push(thp("T05","reserve"),thp("P33","extra-cx",true),
+      thp("P15","event"),thp("P24","not-gensokyo"),thp("P31","take"));
+    botDispatch(marisa,"on_attack",()=>{},1);
+  `);
+  assert.equal(page.run('opponent.hand.map(c=>c.uid).join()'),"take");
+  assert.equal(page.run('opponent.waiting.some(c=>c.uid==="not-gensokyo")'),true);
+  page.run(`
+    opponent.hand.push(thp("T05","discard"));
+    opponent.stock.push(thp("T05","pay"));
+    own.deck.push(...["reserve","hit1","hit2","hit3"].map(uid=>thp("T05",uid)));
+    botDispatch(reimu,"on_attack",()=>{},1);
+  `);
+  assert.equal(page.run('opponent.stock.length'),0);
+  assert.equal(page.run('own.clock.length'),3);
+});
+
+test("秩父CXのディスカバリーは3枚公開し、キャラ1枚を手札へ、残りを控え室へ置く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const thp=(n,uid,cx=false)=>({...card("",uid,cx),id:"THP/S130-"+n});
+    const discovery=thp("P37","trigger",true);
+    opponent.deck.push(thp("T05","reserve"),thp("P35","cx",true),
+      thp("P15","event"),thp("P32","character"));
+    botResolveAttackTrigger(1,discovery,()=>null,()=>{});
+  `);
+  assert.equal(page.run('opponent.hand.map(c=>c.uid).join()'),"character");
+  assert.equal(page.run('opponent.waiting.map(c=>c.uid).sort().join()'),"cx,event");
+  assert.equal(page.run('opponent.stock.at(-1).uid'),"trigger");
+  assert.equal(page.run('opponent.deck.at(-1).uid'),"reserve");
+});
