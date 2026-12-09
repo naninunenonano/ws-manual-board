@@ -90,6 +90,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("sakura-effects.js"),context);
   vm.runInContext(read("prd-effects.js"),context);
   vm.runInContext(read("thp-effects.js"),context);
+  vm.runInContext(read("mjs-effects.js"),context);
   vm.runInContext(read("gbf-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
@@ -6933,4 +6934,78 @@ test("秩父CXのディスカバリーは3枚公開し、キャラ1枚を手札�
   assert.equal(page.run('opponent.waiting.map(c=>c.uid).sort().join()'),"cx,event");
   assert.equal(page.run('opponent.stock.at(-1).uid'),"trigger");
   assert.equal(page.run('opponent.deck.at(-1).uid'),"reserve");
+});
+
+test("魔法少女ノ魔女裁判の桜羽エマはCXフェイズにレベル2からヒロへ交代できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const mjs=(n,uid,cx=false)=>({...card("",uid,cx),id:"MJS/S137-"+n});
+    const emma=mjs("T15","emma");
+    opponent.front0.push(emma);
+    opponent.back0.push(mjs("T02","noa"));
+    opponent.back1.push(mjs("T03","hanna"));
+    opponent.hand.push(mjs("T06S","hiro"));
+    opponent.stock.push(mjs("T04","stock"));
+    opponent.deck.push(mjs("T03","reserve"));
+    opponent.level.push(mjs("T03","blue"),mjs("T03","blue2"));
+    opponent.cx.push(mjs("T18","gate",true));
+    match.turn.player=1;
+    setTurnPhase("climax");
+    botDispatch(emma,"own_cx_placed",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.front0.at(-1).uid"),"hiro");
+  assert.equal(page.run("opponent.waiting.some(c=>c.uid==='emma')"),true);
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("botStats(1,opponent.front0[0]).power"),16500);
+});
+
+test("心に刻んだ禁忌で攻撃開始時にCXを交換し、ヒロの連動が退場時の能力を付与する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const mjs=(n,uid,cx=false)=>({...card("",uid,cx),id:"MJS/S137-"+n});
+    const hiro=mjs("T06","hiro"),event=mjs("T08","event");
+    opponent.front0.push(hiro);
+    opponent.back0.push(mjs("T02","ally"));
+    opponent.memory.push(event);
+    opponent.cx.push(mjs("T18","old",true));
+    opponent.hand.push(mjs("T09","new",true));
+    own.deck.push(...["reserve","hit1","hit2"].map(uid=>mjs("T03",uid)));
+    opponent.deck.push(mjs("T03","stocked"),mjs("T03","reserve"));
+    match.turn.player=1;
+    setTurnPhase("attack");
+    autoRuleAttackStart(()=>{});
+    botDispatch(hiro,"on_attack_end",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.cx.at(-1).uid"),"new");
+  assert.equal(page.run("event.faceUp"),false);
+  assert.equal(page.run("own.clock.length"),2);
+  page.run("botMove(opponent,'front0',0,'waiting');autoRuleResolveWaiting(()=>{})");
+  assert.equal(page.run("opponent.stock.at(-1).uid"),"reserve");
+});
+
+test("魔法少女ノ魔女裁判をデッキ作成で選び、50枚のデッキでBot戦を開始できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("clearBotDeck");
+  const filter=page.get("builderTitleFilter");
+  filter.value="MJS";
+  filter.onchange();
+  const rows=page.get("botDeckCardRows").children;
+  assert.equal(rows.length,20);
+  const add=(row,count)=>{
+    const plus=row.children[1].children[2];
+    assert.equal(plus.disabled,false);
+    for(let i=0;i<count;i++)plus.onclick();
+  };
+  const characters=rows.filter(row=>row.children[0].textContent!=="心に刻んだ禁忌").slice(0,11);
+  characters.forEach((row,i)=>add(row,i===10?2:4));
+  for(const name of ["この世の悪を排す","最悪の物語"]){
+    add(rows.find(row=>row.children[0].textContent===name),4);
+  }
+  assert.match(page.get("botDeckTotals").textContent,/自分 50\/50枚（CX 8\/8枚）/);
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  page.click("startEditedBotBattle");
+  const [deck]=snapshot(page).decks;
+  assert.equal(deck.cards.reduce((total,card)=>total+card.num,0),50);
+  assert.ok(deck.cards.every(card=>card.id.startsWith("MJS/")));
 });

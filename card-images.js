@@ -641,6 +641,47 @@ function cardLaboImageUrl(id){
 
 // Exact scans for printings with special filenames or alternate sources.
 const alternateImageUrls=Object.freeze({
+  "MJS/S137-P01S":"https://img.colekana.com/h2vgykdc5j.jpg?v=1793770392",
+  "MJS/S137-T01":"https://img.colekana.com/vr4bpgm8dy.jpg?v=1796742782",
+  "MJS/S137-T01S":"https://img.colekana.com/r92b7tkkjx.jpg?v=1796742746",
+  "MJS/S137-T01SP":"https://img.colekana.com/37bu2r5a5e.jpg?v=1796742615",
+  "MJS/S137-T02":"https://img.colekana.com/t5wra8zhfj.jpg?v=1796742765",
+  "MJS/S137-T02S":"https://img.colekana.com/3q3kiic455.jpg?v=1796742619",
+  "MJS/S137-T03":"https://img.colekana.com/jayv35d4jz.jpg?v=1796742721",
+  "MJS/S137-T03S":"https://img.colekana.com/ug4wdjgr4f.jpg?v=1796742774",
+  "MJS/S137-T04":"https://img.colekana.com/ynyvp7uaxt.jpg?v=1796742805",
+  "MJS/S137-T04S":"https://img.colekana.com/9ynrgs8z4g.jpg?v=1796742681",
+  "MJS/S137-T05":"https://img.colekana.com/zdje7i8a9n.jpg?v=1796742814",
+  "MJS/S137-T05S":"https://img.colekana.com/z2r3cah2k2.jpg?v=1796742810",
+  "MJS/S137-T06":"https://img.colekana.com/ide8idryyw.jpg?v=1796742717",
+  "MJS/S137-T06S":"https://img.colekana.com/s755pqa9jb.jpg?v=1796742755",
+  "MJS/S137-T06SP":"https://img.colekana.com/ewdfn29m3b.jpg?v=1796742702",
+  "MJS/S137-T07":"https://img.colekana.com/e38p8mu5b5.jpg?v=1796742697",
+  "MJS/S137-T07S":"https://img.colekana.com/nh2w5i6m9f.jpg?v=1796742727",
+  "MJS/S137-T08":"https://img.colekana.com/56upzyt95e.jpg?v=1796742624",
+  "MJS/S137-T08S":"https://img.colekana.com/3329m4gmbd.jpg?v=1796742608",
+  "MJS/S137-T09":"https://img.colekana.com/cait4h29rc.jpg?v=1796742690",
+  "MJS/S137-T09S":"https://img.colekana.com/qaqajhkw22.jpg?v=1796742742",
+  "MJS/S137-T10":"https://img.colekana.com/yixzhevren.jpg?v=1796742800",
+  "MJS/S137-T10S":"https://img.colekana.com/q2bz8gimye.jpg?v=1796742737",
+  "MJS/S137-T11":"https://img.colekana.com/zh4f2k6txy.jpg?v=1796742818",
+  "MJS/S137-T11S":"https://img.colekana.com/5ntjis3b94.jpg?v=1796742629",
+  "MJS/S137-T12":"https://img.colekana.com/fj5tpaydpa.jpg?v=1796742707",
+  "MJS/S137-T12S":"https://img.colekana.com/wbys3i48u9.jpg?v=1796742787",
+  "MJS/S137-T13":"https://img.colekana.com/6b2a8yik53.jpg?v=1796742662",
+  "MJS/S137-T13S":"https://img.colekana.com/pfnfaq2qzm.jpg?v=1796742732",
+  "MJS/S137-T14":"https://img.colekana.com/8rt4bu55kr.jpg?v=1796742674",
+  "MJS/S137-T14S":"https://img.colekana.com/rcfdunsg83.jpg?v=1796742751",
+  "MJS/S137-T15":"https://img.colekana.com/i96nixmff3.jpg?v=1796742712",
+  "MJS/S137-T15S":"https://img.colekana.com/5zwa9seb3q.jpg?v=1796742634",
+  "MJS/S137-T16":"https://img.colekana.com/2ebeiwwc6x.jpg?v=1796742594",
+  "MJS/S137-T16S":"https://img.colekana.com/uxphvq9q46.jpg?v=1796742778",
+  "MJS/S137-T17":"https://img.colekana.com/89kz7efedi.jpg?v=1796742667",
+  "MJS/S137-T17S":"https://img.colekana.com/sw6wnv7jbd.jpg?v=1796742761",
+  "MJS/S137-T18":"https://img.colekana.com/u4e3t2zwb5.jpg?v=1796742769",
+  "MJS/S137-T18S":"https://img.colekana.com/b9583rrny3.jpg?v=1796742685",
+  "MJS/S137-T19":"https://img.colekana.com/2wdy6i2vj6.jpg?v=1796742599",
+  "MJS/S137-T19S":"https://img.colekana.com/wzzpibazqn.jpg?v=1796742796",
   "GBF/S134-133S":"https://www.tcg-dayya.com/html/upload/save_image/category/ws/granblue/S134-133S.jpg",
   "GBF/S134-137S":"https://weis.fukufukutoreka.com/html/upload/save_image/0908163805_6a9fbb5d587bb.jpg",
   "GBF/S134-141S":"https://www.tcg-dayya.com/html/upload/save_image/category/ws/granblue/S134-141S.jpg",
@@ -1139,7 +1180,7 @@ function personaDigitalImageUrl(id){
 }
 
 function isKnownClimaxImage(id){
-  return /^(?:GBF\/S134-(?:021|022|023|024|051|052|053|054|084|085|086|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|128|129|130|131|132|T14|T15)|THP\/S130-(?:025|026|027|028|056|057|058|083|084|085|086|087|088|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|P06|P16|P3[3-7]|T11|T22)|PRD\/W100-(?:022|023|024|053|054|055|078|079|107|108|109|110)|PRD\/W84-(?:025|026|027|051|052|053|054|080|081|082|108|109|110|T11|T12|T20)|CCS\/W113-(?:023|024|025|047|048|049|071|072|073|098|099|100)|CCS\/W66-(?:023|024|025|050|051|052|072|073|074|098|099|100|T10|T19|T20)|OS11\/R11-(?:02[5-7]|049|05[01]|07[5-7]|09[89]|100)|OS10\/R10-(?:02[4-7]|04[7-9]|07[4-6]|099|10[01]|P0[3-7]S)|ALL\/S127-(?:02[46]|069)|SBY\/W136-02[23]|PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T(?:09|10|20)|S(?:108|128)-(?:02[2-4]|04[45]|06[7-9]|070|10[89]|11[01])|S136-(?:02[2-5]|049|050|07[45]|09[7-9]|100))|OSK\/(?:S107-(?:03[0-3]|06[2-5]|09[7-9]|100|T11|T12|T20)|S121-(?:02[3-6]|06[1-4]|09[7-9]|10[01])|S133-(?:02[3-6]|05[7-9]|060|09[7-9]|100|10[5-8]))|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
+  return /^(?:MJS\/S137-T(?:09|18|19)|GBF\/S134-(?:021|022|023|024|051|052|053|054|084|085|086|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|128|129|130|131|132|T14|T15)|THP\/S130-(?:025|026|027|028|056|057|058|083|084|085|086|087|088|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|P06|P16|P3[3-7]|T11|T22)|PRD\/W100-(?:022|023|024|053|054|055|078|079|107|108|109|110)|PRD\/W84-(?:025|026|027|051|052|053|054|080|081|082|108|109|110|T11|T12|T20)|CCS\/W113-(?:023|024|025|047|048|049|071|072|073|098|099|100)|CCS\/W66-(?:023|024|025|050|051|052|072|073|074|098|099|100|T10|T19|T20)|OS11\/R11-(?:02[5-7]|049|05[01]|07[5-7]|09[89]|100)|OS10\/R10-(?:02[4-7]|04[7-9]|07[4-6]|099|10[01]|P0[3-7]S)|ALL\/S127-(?:02[46]|069)|SBY\/W136-02[23]|PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T(?:09|10|20)|S(?:108|128)-(?:02[2-4]|04[45]|06[7-9]|070|10[89]|11[01])|S136-(?:02[2-5]|049|050|07[45]|09[7-9]|100))|OSK\/(?:S107-(?:03[0-3]|06[2-5]|09[7-9]|100|T11|T12|T20)|S121-(?:02[3-6]|06[1-4]|09[7-9]|10[01])|S133-(?:02[3-6]|05[7-9]|060|09[7-9]|100|10[5-8]))|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
 }
 
 function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){

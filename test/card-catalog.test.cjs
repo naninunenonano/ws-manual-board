@@ -19,7 +19,7 @@ test("card numbers normalize and use the existing image URL convention",()=>{
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
-    if(/^(?:OS1[01]|CCS|PRD|THP|GBF)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
+    if(/^(?:OS1[01]|CCS|PRD|THP|GBF|MJS)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
       const url=effectChoiceImageUrl(cardNumber);
       if(cardNumber.startsWith("THP/")&&url===officialImageUrl(cardNumber))continue;
       assert.match(url,/^https:\/\/(?:www\.c-labo-online\.jp|tcgrepublic\.com|img\.colekana\.com|cdn\.suruga-ya\.jp|weis\.fukufukutoreka\.com)\//);
@@ -388,4 +388,18 @@ test("グラブルの通常版、TD、大会PR、箔押しを識別できる",()
   assert.equal(C.findCard(cards,"GBF/S134-P02EX"),C.findCard(cards,"GBF/S134-P02S"));
   assert.equal(C.findCard(cards,"GBF/S134-P03S").copyLimitGroup,C.findCard(cards,"GBF/S134-001").copyLimitGroup);
   assert.equal(C.findCard(cards,"GBF/S134-P02S").copyLimitGroup,C.findCard(cards,"GBF/S134-026").copyLimitGroup);
+});
+
+test("魔法少女ノ魔女裁判はTD19種とPR、パラレル版を区別する",()=>{
+  const catalog=C.checked(require("../card-data/catalog.json"),{formal:true});
+  const cards=catalog.cards.filter(card=>card.title==="魔法少女ノ魔女裁判");
+  assert.equal(cards.length,20);
+  assert.equal(cards.filter(card=>card.type==="climax").length,3);
+  assert.ok(cards.every(card=>!card.catalogOnly));
+  const numbers=cards.flatMap(C.cardNumbers);
+  assert.equal(new Set(numbers.map(cardImageUrl)).size,41);
+  for(const card of cards){
+    for(const number of C.cardNumbers(card))assert.equal(isKnownClimaxImage(number),card.type==="climax",number);
+  }
+  assert.equal(C.findCard(cards,"MJS/S137-T06SP"),C.findCard(cards,"MJS/S137-T06"));
 });
