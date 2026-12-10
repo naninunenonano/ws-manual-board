@@ -59,7 +59,7 @@ function gbfAngelMarkers(p,source){
   if(!gbfIs(source,"002"))return [];
   const board=players[p];
   return board.memory.filter(card=>card.faceUp&&gbfAngelTarget(card)).map(card=>({
-    label:stellaName(card)+"・サンダルフォンのマーカー",
+    location:botActionLocation(p,card),label:stellaName(card)+"・サンダルフォンのマーカー",
     run:done=>stellaConfirm(p,"このカードを表向きのマーカーにする？",use=>{
       const i=board.memory.indexOf(card);
       if(use&&i>=0&&stellaStage(p).includes(source)){

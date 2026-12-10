@@ -26,12 +26,14 @@ function stellaChoose(p,title,cards,done,{optional=false,shown=[]}={}){
   }
   if(p===1){done(cards[0]);return}
   const body=showResolution(title,[]);
-  for(const card of shown.length?shown:cards){
-    const index=cards.indexOf(card);
-    const button=effectCardButton(body,card,index<0?stellaName(card):(index+1)+"．"+stellaName(card),()=>{
+  for(const [index,card] of (shown.length?shown:cards).entries()){
+    const eligible=cards.includes(card);
+    const name=stageChoiceLabel(p,card,cards);
+    const label=(index+1)+"．"+name+(eligible?"":"（対象外）");
+    const button=effectCardButton(body,card,label,()=>{
       closeResolution();done(card);
     });
-    button.disabled=index<0;
+    button.disabled=!eligible;
   }
   if(optional)deckButton(body,"選ばない",()=>{closeResolution();done(null)});
 }
@@ -193,7 +195,7 @@ function stellaMemoryActions(p){
   const board=players[p];
   if(!board.hand.some(card=>card.cx))return [];
   return board.memory.filter(card=>stellaIs(card,"030")).map(card=>({
-    label:stellaName(card)+"・記憶でキャラを回収",
+    location:botActionLocation(p,card),label:stellaName(card)+"・記憶でキャラを回収",
     run:done=>{
       if(!board.hand.some(entry=>entry.cx)){done();return}
       stellaConfirm(p,"記憶・手札のCX1枚を控え室に置いてキャラを回収する？",use=>{
@@ -685,7 +687,7 @@ function stellaNanohaDeploy(p,source,done){
 function stellaEndActions(p){
   const board=players[p];
   return stellaStage(p).filter(card=>card.stellaTemporaryTurn===match.turn.number).map(card=>({
-    label:stellaName(card)+"・ターン終了時に控え室へ",
+    location:botActionLocation(p,card),label:stellaName(card)+"・ターン終了時に控え室へ",
     run:next=>{
       const slot=stellaStageSlot(board,card),live=slot&&board[slot].find(entry=>entry.uid===card.uid);
       if(live?.stellaTemporaryTurn===match.turn.number)stellaMove(board,slot,live,"waiting");

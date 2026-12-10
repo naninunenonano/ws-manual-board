@@ -74,6 +74,18 @@ async function main() {
     assert.equal(await page.locator("#onlineControls summary").isVisible(),true);
     await page.locator("#startBattle").evaluate(button=>{button.parentElement.hidden=false});
     await page.locator("#startBattle").click();
+    const mulliganCard=page.locator("#mulliganCards .mulligan-choice").first();
+    await mulliganCard.scrollIntoViewIfNeeded();
+    const cardBounds=await mulliganCard.boundingBox();
+    const cdp=await page.context().newCDPSession(page);
+    const point={x:cardBounds.x+cardBounds.width/2,y:cardBounds.y+cardBounds.height/2};
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[point]});
+    await page.locator("#holdZoom").waitFor();
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    assert.equal(await page.locator("#holdZoom").isVisible(),true);
+    await page.locator("#holdZoomBody").tap();
+    await page.locator("#holdZoom").waitFor({state:"hidden"});
+    assert.equal(await mulliganCard.getAttribute("aria-pressed"),"false");
     await page.locator("#confirmMulligan").click();
     await page.locator("#confirmMulligan").click();
     await page.locator("#boards .board").first().waitFor();
@@ -228,17 +240,13 @@ async function main() {
     await page.getByRole("button",{name:"縦向き",exact:true}).click();
     assert.equal(await front.getAttribute("data-orientation"),"0");
     const clockZone = lowerMat.locator('[data-z="clock"]');
-    const firstClock = clockZone.locator('[data-clock-index="0"]');
-    const secondClock = clockZone.locator('[data-clock-index="1"]');
     const beforeClock = await page.evaluate(()=>players[side].clock.map(card=>card.uid));
-    await firstClock.tap({position:{x:5,y:20}});
-    assert.equal(await firstClock.getAttribute("aria-pressed"),"true");
-    await secondClock.tap({position:{x:5,y:20}});
-    assert.equal(await firstClock.getAttribute("aria-pressed"),"false");
-    assert.equal(await secondClock.getAttribute("aria-pressed"),"true");
-    await secondClock.tap({position:{x:5,y:20}});
-    assert.equal(await secondClock.getAttribute("aria-pressed"),"false");
-    await clockZone.getByRole("button",{name:"一覧",exact:true}).tap();
+    for(const [zone,count] of [["waiting",1],["level",3],["memory",2],["clock",5]]){
+      const preview = lowerMat.locator('[data-z="'+zone+'"] .'+(["clock","level"].includes(zone)?"zone-fan-card":"zone-preview")).last();
+      await preview.tap();
+      assert.equal(await page.locator("#dialogBody .modal-card").count(),count);
+      if(zone!=="clock")await page.locator("#close").tap();
+    }
     await page.locator("#dialogBody").getByRole("button",{name:/クロック 3枚目 /}).tap();
     await clockZone.locator('[data-clock-index="2"][aria-pressed="true"]').waitFor();
     await clockZone.getByRole("button",{name:"移動先",exact:true}).tap();
@@ -649,7 +657,7 @@ async function checkPracticeMulligan(browser,url){
   });
   const clock=page.locator('#boards .zone[data-p="1"][data-z="clock"]');
   assert.equal(await clock.locator(".practice-card-face").count(),2);
-  await clock.locator(".clock-actions").getByRole("button",{name:"一覧"}).tap();
+  await clock.getByRole("button",{name:"一覧",exact:true}).tap();
   assert.equal(await page.locator("#dialogBody .practice-card-face").count(),2);
   await page.locator("#close").tap();
   await page.locator('#boards .zone[data-p="0"][data-z="front0"]').tap({position:{x:14,y:10}});

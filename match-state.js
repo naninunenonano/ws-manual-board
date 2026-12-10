@@ -245,6 +245,7 @@ function renderMulligan(){
     const entry=document.createElement("div");
     entry.className="mulligan-card-entry";
     entry.append(button);
+    bindCardHold(button,card);
     addInspectionZoom(entry,card);
     root.append(entry);
   });
