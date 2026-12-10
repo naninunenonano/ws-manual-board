@@ -338,7 +338,7 @@ const oshiAdditionalActions={
 function oshiReverseActions(owner,source,target){
   const actions=[];
   if(oshiIs(source,"S133-082"))actions.push({
-    label:"隠してきた激情 ルビー・共鳴",run:done=>oshiHandCost(owner,0,()=>true,paid=>{
+    location:botActionLocation(owner,source),label:"隠してきた激情 ルビー・共鳴",run:done=>oshiHandCost(owner,0,()=>true,paid=>{
       if(!paid){done();return}
       const board=players[owner];
       stellaChoose(owner,"手札に戻す《芸能界》",board.waiting.filter(oshiAlly),hand=>{
@@ -352,14 +352,14 @@ function oshiReverseActions(owner,source,target){
     },{resonance:true})
   });
   for(const support of stellaStage(owner).filter(card=>card!==source&&oshiIs(card,"S133-P01"))){
-    actions.push({label:stellaName(support)+"・パワー＋500",run:done=>
+    actions.push({location:botActionLocation(owner,support),label:stellaName(support)+"・パワー＋500",run:done=>
       stellaChoose(owner,"パワーを上げる《芸能界》のキャラ",stellaStage(owner).filter(oshiAlly),card=>{
         if(card)autoRuleAddTurnStat(card,"power",500);
         done();
       })});
   }
   if(oshiIs(target,"S121-027")&&oshiLevel(source)<=0&&source.orientation!==180){
-    actions.push({owner:1-owner,label:"聖夜の待ち合わせ アイ・相打ち",run:done=>{
+    actions.push({owner:1-owner,location:botActionLocation(1-owner,target),label:"聖夜の待ち合わせ アイ・相打ち",run:done=>{
       stellaConfirm(1-owner,"レベル0以下のバトル相手をリバースする？",use=>{
         if(!use||source.orientation===180||!stellaStage(owner).includes(source)){done();return}
         source.orientation=180;
@@ -438,12 +438,11 @@ function oshiKanaLookTwo(p,done){
     }
     function choose(){
       const candidates=viewed.filter(card=>oshiAlly(card)&&!chosen.includes(card));
-      if(!candidates.length){finish();return}
       stellaChoose(p,"手札に加える《芸能界》",candidates,card=>{
         if(!card){finish();return}
         chosen.push(card);
         choose();
-      },{optional:true});
+      },{optional:true,shown:viewed.filter(card=>!chosen.includes(card))});
     }
     choose();
   });
@@ -558,7 +557,7 @@ function oshiTournamentReversals(owner,source,target){
   if(sfnActive(source,"oshiPieyonSalvage"))actions.push({owner,label:"バトル相手のリバース・回収",
     run:done=>oshiOptionalSalvage(owner,oshiIsCharacter,done)});
   for(const support of stellaStage(owner).filter(card=>card!==source&&oshiIs(card,"S107-038")))
-    actions.push({owner,label:stellaName(support)+"・パワー＋1500",run:done=>sfnBuffOne(owner,oshiAlly,1500,done)});
+    actions.push({owner,location:botActionLocation(owner,support),label:stellaName(support)+"・パワー＋1500",run:done=>sfnBuffOne(owner,oshiAlly,1500,done)});
   if(sfnActive(source,"oshiVisitSearch"))actions.push({owner,label:"観劇デート 黒川あかね・サーチ",
     run:done=>frierenSearch(owner,"山札から選ぶ《芸能界》",oshiAlly,done)});
   if(sfnActive(source,"oshiSpringRecover"))actions.push({owner,label:"Happy Spring Day MEMちょ・回収",run:done=>
@@ -575,7 +574,7 @@ function oshiTournamentReversals(owner,source,target){
       })
   });
   if(oshiIs(target,"S107-034"))actions.push({
-    owner:1-owner,label:stellaName(target)+"・思い出と山札サーチ",run:done=>{
+    owner:1-owner,location:botActionLocation(1-owner,target),label:stellaName(target)+"・思い出と山札サーチ",run:done=>{
       const p=1-owner,board=players[p];
       const slot=stellaStageSlot(board,target);
       if(!slot){done();return}
@@ -592,7 +591,7 @@ function oshiMeltCover(p,target,done){
   const board=players[p];
   if(!oshiAlly(target)){done();return}
   const actions=oshiOther(p,target).filter(card=>oshiIs(card,"S107-095")).map(card=>({
-    label:stellaName(card)+"・バトル中のキャラを＋3000",run:next=>{
+    location:botActionLocation(p,card),label:stellaName(card)+"・バトル中のキャラを＋3000",run:next=>{
       if(!stellaStage(p).includes(target)){next();return}
       stellaConfirm(p,"メルトを控え室に置いてバトル中のキャラを強化する？",use=>{
         if(use&&oshiRemoveSource(p,card))autoRuleAddTurnStat(target,"power",3000);
@@ -626,7 +625,7 @@ function oshiLookActors(p,max,limit,filter,done){
         for(const card of viewed)stellaMove(board,"deck",card,picks.includes(card)?"hand":"waiting");
         resolveBoardRules(p,()=>done(picks));
       });
-    });
+    },{shown:viewed});
   });
 }
 
@@ -1482,9 +1481,9 @@ function oshiReplaceSelf(p,source,targetNumber,destination,stock,done,onEntry){
 function oshiRareAttackActions(p,attacker){
   const actions=[];
   for(const source of stellaStage(p).filter(card=>card!==attacker&&oshiIs(card,"S107-040")&&oshiNameHas(attacker,"ルビー","有馬かな","MEMちょ"))){
-    actions.push({label:stellaName(source)+"・攻撃時強化",run:done=>oshiBuffAny(p,1000,done)});
+    actions.push({location:botActionLocation(p,source),label:stellaName(source)+"・攻撃時強化",run:done=>oshiBuffAny(p,1000,done)});
     if(players[p].front1.includes(attacker)&&oshiNameHas(attacker,"“B小町”有馬かな"))
-      actions.push({label:"山札の上か下に置く",run:done=>oshiTopToEither(p,1-p,done)});
+      actions.push({location:botActionLocation(p,source),label:"山札の上か下に置く",run:done=>oshiTopToEither(p,1-p,done)});
   }
   return actions;
 }
@@ -1501,7 +1500,7 @@ function oshiTopToEither(p,owner,done){
 }
 function oshiRareTriggerActions(p,attacker,trigger){
   const board=players[p],actions=stellaStage(p).filter(card=>oshiIs(card,"S107-071")&&(card.markers?.length??0)<=2).map(source=>({
-    label:"お仕事デート 黒川あかね・マーカー",
+    location:botActionLocation(p,source),label:"お仕事デート 黒川あかね・マーカー",
     run:next=>stellaConfirm(p,"山札の上を確認して裏向きマーカーにする？",use=>{
       const card=board.deck.at(-1);
       if(!use||!card){next();return}
@@ -1519,7 +1518,7 @@ function oshiRareTriggerActions(p,attacker,trigger){
   if(botTriggerIcons(p,trigger).includes("カムバック")){
     for(const source of stellaStage(p).filter(card=>oshiIs(card,"S133-047"))){
       actions.push({
-        label:stellaName(source)+"・ストック補充と手札交換",
+        location:botActionLocation(p,source),label:stellaName(source)+"・ストック補充と手札交換",
         run:next=>sfnPay(p,"モデル撮影 ルビー・1ストックを払う？",1,0,()=>true,()=>
           sfnStockTop(p,1,()=>stellaConfirm(p,"1枚引いて手札を交換する？",use=>
             use?stellaDraw(p,1,()=>stellaDiscard(p,next)):next())),next)
@@ -1527,7 +1526,7 @@ function oshiRareTriggerActions(p,attacker,trigger){
     }
   }
   for(let i=0;i<(sfnActive(attacker,"oshiAkaneTrigger")?attacker.oshiAkaneTriggerCount:0);i++)
-    actions.push({label:"CXを捨てて《芸能界》を回収",run:next=>oshiSalvageAfterCost(p,0,card=>card.cx,oshiAlly,next)});
+    actions.push({location:botActionLocation(p,attacker),label:"CXを捨てて《芸能界》を回収",run:next=>oshiSalvageAfterCost(p,0,card=>card.cx,oshiAlly,next)});
   return actions;
 }
 function oshiRareMainReady(p,card,id){

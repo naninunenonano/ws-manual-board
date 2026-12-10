@@ -449,7 +449,7 @@ function navelFrontDefence(p,source,arrived){
 
 function navelEncStart(p){
   return stellaStage(p).flatMap(card=>Array.from({length:card.navelMarkerEncores??0},()=>({
-    label:"ベントゥー・フォー・ユー・アンコール開始時能力",run:done=>sfnPay(p,"控え室に置く同OSの手札",0,1,navelAlly,()=>{
+    location:botActionLocation(p,card),label:"ベントゥー・フォー・ユー・アンコール開始時能力",run:done=>sfnPay(p,"控え室に置く同OSの手札",0,1,navelAlly,()=>{
       card.orientation=90;
       done();
     },done)

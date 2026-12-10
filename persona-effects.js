@@ -201,7 +201,7 @@ function personaReverseActions(owner,source,target,slot,sourceSlot){
     const p=1-owner,board=players[owner];
     const limit=personaIs(target,"073")?1:players[p].waiting.filter(card=>personaIs(card,"069")).length;
     if(personaLevel(source)<=limit&&source.orientation!==180)actions.push({
-      owner:p,label:stellaName(target)+"・相手をリバース",
+      owner:p,location:labels[slot],label:stellaName(target)+"・相手をリバース",
       run:next=>{
         const card=board[sourceSlot].find(card=>card.uid===source.uid);
         if(!card||card.orientation===180){next();return}

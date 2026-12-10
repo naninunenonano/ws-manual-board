@@ -329,9 +329,10 @@ function autoRuleResolveWaiting(done){
   if(!waitingAbilities.length||!isMatchActive()){done();return}
   const batch=waitingAbilities.splice(0);
   const turn=match.turn.player;
-  const actions=p=>batch.filter(entry=>entry.p===p).map(({card,timing,run})=>({
+  const actions=p=>batch.filter(entry=>entry.p===p).map(({card,timing,run,location=botActionLocation(p,card)})=>({
+    location,
     label:stellaName(card)+(run?"・誘発効果":"・控え室に置かれた時"),
-    run:run??(next=>resolveBoardRules(p,()=>botDispatch(card,timing,next,p)))
+    run:run??(next=>resolveBoardRules(p,()=>botDispatch(card,timing,next,p,{sourceLocation:location})))
   }));
   botResolveTriggered(turn,actions(turn),()=>botResolveTriggered(1-turn,actions(1-turn),
     ()=>autoRuleResolveWaiting(done)));
@@ -597,7 +598,9 @@ function autoRuleBoardActions(p,timing){
     ...players[p].waiting.flatMap(card=>botTriggeredActions(p,card,"waiting_own_encore_start")));
   if(timing==="at_opponent_draw_start"){
     const center=players[p].front1.at(-1);
-    if(center&&stellaStage(p).some(card=>card!==center&&oshiIs(card,"S121-031")))actions.push({
+    const sources=stellaStage(p).filter(card=>card!==center&&oshiIs(card,"S121-031"));
+    if(center&&sources.length)actions.push({
+      location:sources.map(card=>botActionLocation(p,card)).join("・"),
       label:"謹賀新年 有馬かな・中央のキャラを戻す",
       run:done=>stellaRevealTop(p,top=>{
         if(!top||oshiLevel(top)<2){done();return}
@@ -709,12 +712,12 @@ function autoRuleStageChange(card,from,to,owner){
   }
   if(isStageZone(from)&&!isStageZone(to)){
     if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"lilyShenlinGift")){
-      for(let i=0;i<(card.lilyShenlinGifts??0);i++)waitingAbilities.push({p:owner,card,run:done=>lilyWaitingGift(owner,card,done)});
+      for(let i=0;i<(card.lilyShenlinGifts??0);i++)waitingAbilities.push({p:owner,card,location:labels[from],run:done=>lilyWaitingGift(owner,card,done)});
     }
     delete card.lilyShenlinGifts;
     if(isAutoRules()&&owner>=0)frierenExpansionLeave(owner,card,from,to);
     if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"mjs-hiro-stock"))
-      waitingAbilities.push({p:owner,card,run:done=>mjsActions["mjs-hiro-stock"](owner,card,done)});
+      waitingAbilities.push({p:owner,card,location:labels[from],run:done=>mjsActions["mjs-hiro-stock"](owner,card,done)});
     delete card.frierenUntil;
     delete card.stellaEntryTurn;
     delete card.stellaTemporaryTurn;
@@ -749,7 +752,7 @@ function autoRuleStageChange(card,from,to,owner){
     });
   }
   if(isStageZone(from)&&to==="waiting"&&definition?.effects?.some(effect=>effect.timing==="from_stage_to_waiting")){
-    waitingAbilities.push({p:owner,card,timing:"from_stage_to_waiting"});
+    waitingAbilities.push({p:owner,card,location:labels[from],timing:"from_stage_to_waiting"});
   }
   const buff=isStageZone(to)&&definition?.entryBattleBuff;
   if(buff){
@@ -863,7 +866,7 @@ function autoRuleLookTop(p,max,label,targetLabel,matches,done){
     const result=showResolution(label+"・"+targetLabel+"を1枚まで選ぶ",[]);
     for(const [index,card] of viewed.entries()){
       const eligible=matches(card);
-      const button=effectCardButton(result,card,(index+1)+"．"+(botCardInfo(card)?.name??card.id)+(eligible?"を手札へ":""),()=>{closeResolution();finish(card)});
+      const button=effectCardButton(result,card,(index+1)+"．"+(botCardInfo(card)?.name??card.id)+(eligible?"を手札へ":"（対象外）"),()=>{closeResolution();finish(card)});
       button.disabled=!eligible;
     }
     deckButton(result,"加えない",()=>{closeResolution();finish(null)});
@@ -1028,6 +1031,7 @@ function autoRuleResolveReversals(reversals,done){
   }
   const turn=match.turn.player;
   const actions=p=>pending.filter(effect=>effect.owner===p).map(effect=>({
+    location:effect.location??botActionLocation(p,effect.source),
     label:effect.label??(effect.oshiReturn?stellaName(effect.source)+"・手札に戻す":effect.methode?"猛攻 メトーデ・相手の山札下5枚":effect.frierenRetreat?"仲間を後列へ移動":effect.retreat?stellaName(effect.source)+"・後列へ移動":
       stellaName(effect.target)+"を"+(effect.position==="bottom"?"山札の下":labels[effect.clockSwap||effect.clockTopSwap?"clock":effect.zone])+"へ"),
     run:next=>resolve(effect,next)
@@ -1177,11 +1181,11 @@ function autoRuleAttack(p,zone,uid,type){
     const context={opposingUid:targetUid,attackType:type,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
       splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
-    for(let i=0;i<(attacker.purpleAkaneOrders??0);i++)attackActions.push({label:"共鳴・山札の上を並べ替える",run:next=>autoRuleReorderTop(p,next,true)});
+    for(let i=0;i<(attacker.purpleAkaneOrders??0);i++)attackActions.push({location:botActionLocation(p,attacker),label:"共鳴・山札の上を並べ替える",run:next=>autoRuleReorderTop(p,next,true)});
     if(purpleAlly(attacker))attackActions.push(...purpleOthers(p,attacker).flatMap(card=>botTriggeredActions(p,card,"own_other_attack")));
     attackActions.push(...navelAttackGifts(p,attacker),...prdAttackGifts(p,attacker,context));
     for(let i=0;i<(attacker.navelDoubleGrants??0);i++)attackActions.push({
-      label:"大蔵りそな・トリガーチェック2回",run:next=>navelDouble(p,attacker,next,context)
+      location:botActionLocation(p,attacker),label:"大蔵りそな・トリガーチェック2回",run:next=>navelDouble(p,attacker,next,context)
     });
     if(navelAlly(attacker)){
       for(const ally of navelOthers(p,attacker)){
@@ -1189,7 +1193,7 @@ function autoRuleAttack(p,zone,uid,type){
       }
     }
     if(sfnActive(attacker,"fernStarkDouble")||sfnActive(attacker,"sbyDouble"))attackActions.push({
-      label:sfnActive(attacker,"sbyDouble")?"卯月・トリガーチェック2回":"フェルン＆シュタルク・トリガーチェック2回",
+      location:botActionLocation(p,attacker),label:sfnActive(attacker,"sbyDouble")?"卯月・トリガーチェック2回":"フェルン＆シュタルク・トリガーチェック2回",
       run:next=>{context.setTriggerChecks(2);next()}
     });
     attackActions.push(...purpleKotodamaAttack(p,attacker,context),...botAttackTriggeredActions(p,attacker,context),...frierenHeiterAttackActions(p,attacker,context));

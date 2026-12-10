@@ -182,7 +182,7 @@ function frierenTopMove(actor,owner,canMill,done){
 function frierenHimmelMemoryActions(p,attacker){
   if(!frierenIs(attacker,"S128-003")||frierenStatues(p)<4)return [];
   const action={
-    label:"記憶・アイゼンの効果で相手の山札の上を確認",
+    location:labels.memory,label:"記憶・アイゼンの効果で相手の山札の上を確認",
     run:done=>frierenTopMove(p,1-p,false,done)
   };
   return Array(frierenEisenCount(p)).fill(action);
@@ -325,8 +325,8 @@ function frierenRetreat(p,source,done){
 }
 function frierenTriggerActions(p,trigger,attacker){
   if(!trigger.cx&&!frierenIs(trigger,"S136-001"))return [];
-  return stellaStage(p).filter(card=>frierenIs(card,"S136-001")).map(()=>({
-    label:"ハロウィンの魔法・パワー＋1000とリバース時の思い出送り",
+  return stellaStage(p).filter(card=>frierenIs(card,"S136-001")).map(card=>({
+    location:botActionLocation(p,card),label:"ハロウィンの魔法・パワー＋1000とリバース時の思い出送り",
     run:done=>{
       const targets=stellaStage(p).filter(frierenAlly);
       const preferred=attacker();
@@ -337,8 +337,8 @@ function frierenTriggerActions(p,trigger,attacker){
 }
 function frierenHeiterAttackActions(p,attacker,context){
   if(!frierenIs(attacker,"S108-T04")||match.turn.player!==p)return [];
-  return frierenOther(p,attacker).filter(card=>frierenIs(card,"S136-005")).map(()=>({
-    label:"旅の日常 ハイター・トリガーチェック2回",
+  return frierenOther(p,attacker).filter(card=>frierenIs(card,"S136-005")).map(card=>({
+    location:botActionLocation(p,card),label:"旅の日常 ハイター・トリガーチェック2回",
     run:done=>{
       if(p===1&&context.hasDoubleTrigger?.()){done();return}
       autoRuleTriggerCount(p,1,count=>{if(count===2)context.setTriggerChecks?.(count);done()});
@@ -379,7 +379,7 @@ function frierenEisenActions(p,cx){
   const triggered=board.waiting.filter(card=>frierenIs(card,"S136-006")).map(card=>card.uid);
   if(!triggered.length)return [];
   return [{
-    label:"旅の日常 アイゼン・控え室から思い出へ（"+triggered.length+"枚）",
+    location:labels.waiting,label:"旅の日常 アイゼン・控え室から思い出へ（"+triggered.length+"枚）",
     run:done=>{
       // Each copy met the condition when the CX was placed. Moving one does not cancel the others.
       const copies=triggered.map(uid=>board.waiting.find(card=>card.uid===uid)).filter(Boolean);

@@ -180,10 +180,13 @@ async function main() {
     await a.locator("#boards .card.selected").waitFor();
     await clockA.tap();
     await clockB.locator(".zone-fan-card").waitFor();
-    assert.equal(await clockB.getByRole("button",{name:"一覧",exact:true}).count(),0);
+    await clockB.getByRole("button",{name:"一覧",exact:true}).tap();
+    assert.equal(await b.locator("#dialogBody .modal-card").count(),1);
+    await $(b,"close").tap();
     const clockCard=clockA.locator('[data-clock-index="0"]');
     await clockCard.tap();
-    assert.equal(await clockCard.getAttribute("aria-pressed"),"true");
+    await a.locator("#dialogBody").getByRole("button",{name:/クロック 1枚目 /}).tap();
+    await clockA.locator('[data-clock-index="0"][aria-pressed="true"]').waitFor();
     await clockA.getByRole("button",{name:"移動先",exact:true}).tap();
     await a.locator("#dialogBody select").first().selectOption("hand");
     await a.getByRole("button",{name:"移動する",exact:true}).tap();

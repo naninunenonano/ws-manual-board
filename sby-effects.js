@@ -211,7 +211,7 @@ const sbyActions={
 
 function sbyTriggerActions(p){
   return stellaStage(p).filter(card=>sbyIs(card,"W114-001")).map(card=>({
-    label:stellaName(card)+"・山札上の確認と強化",
+    location:botActionLocation(p,card),label:stellaName(card)+"・山札上の確認と強化",
     run:done=>sfnSortTop(p,p,1,()=>stellaAllyPower(p,done,1000,()=>true))
   }));
 }

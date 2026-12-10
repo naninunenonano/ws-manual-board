@@ -2142,7 +2142,7 @@ test("ヴェルジュは1枚を手札、1枚をストックに置き、解決後
   ruleButton(page,"次の1枚を見る");
   ruleButton(page,"ここでやめる");
   ruleButton(page,"1．弾む小雨 シーミャオ");
-  ruleButton(page,"1．森のうっかりさん テレサ");
+  ruleButton(page,"2．森のうっかりさん テレサ");
   ruleButton(page,"確認して進む");
   assert.equal(page.run("sb.hand[0].uid"),"hand");
   assert.equal(page.run("sb.stock[0].uid"),"stock");
@@ -2302,6 +2302,9 @@ test("同時に発動した回想と魔王ちゃんの解決順を選べる",asy
   assert.equal(page.get("dialogTitle").textContent,"次に解決する効果を選ぶ");
   const marker=page.get("dialogBody").children.find(el=>el.textContent.startsWith("1．カリスマ教師の気苦労 カナーチェ"));
   assert.ok(marker);
+  assert.equal(marker.children[0].textContent,"発動元 前列①のマーカー 1枚目");
+  const maou=page.get("dialogBody").children.find(el=>el.textContent.includes("魔王ちゃん"));
+  assert.equal(maou.children[0].textContent,"発動元 後列①");
   marker.onclick();
   ruleButton(page,"1枚見る");
   ruleButton(page,"次の1枚を見る");
@@ -6549,12 +6552,18 @@ test("小さな勇気 雨嘉は前列の神琳のマーカーとなり、別の�
     own.front0.push(yujia);
     own.front1.push(host);
     own.back0.push(gifted);
+    own.back1.push(lily("S127-028","unmarked"));
     own.deck.push(lily("S127-001","own-deck"));
     match.turn.player=0;
     runRuleOperation(done=>botDispatch(yujia,"on_attack_end",done,0));
   `);
   ruleButton(page,"1．誇り高き矜持 神琳");
-  ruleButton(page,"2．誇り高き矜持 神琳");
+  assert.deepEqual(page.get("dialogBody").children
+    .filter(el=>el.className?.includes("effect-card-choice")).map(el=>el.textContent),[
+    "1．前列② · 誇り高き矜持 神琳",
+    "2．後列① · 誇り高き矜持 神琳"
+  ]);
+  ruleButton(page,"2．後列① · 誇り高き矜持 神琳");
   assert.equal(page.run("host.markers[0].card.uid"),"yujia");
   assert.equal(page.run("own.front0.length"),0);
   assert.equal(page.run("botStats(0,gifted).soul"),2);
@@ -7008,4 +7017,47 @@ test("魔法少女ノ魔女裁判をデッキ作成で選び、50枚のデッキ
   const [deck]=snapshot(page).decks;
   assert.equal(deck.cards.reduce((total,card)=>total+card.num,0),50);
   assert.ok(deck.cards.every(card=>card.id.startsWith("MJS/")));
+});
+
+test("Happy Valentines Day 黒川あかねの同名コストを舞台の枠で選べる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const akane=(uid)=>({...card("",uid),id:"OSK/S133-061"});
+    own.front0.push(akane("attacker"));
+    own.front2.push(akane("front"));
+    own.back0.push(akane("back"));
+    let paid=false;
+    oshiStageCost(0,own.front0[0],value=>{paid=value});
+  `);
+  const choices=page.get("dialogBody").children.map(el=>el.textContent);
+  assert.ok(choices.includes("1．前列③ · Happy Valentines Day 黒川あかね"));
+  assert.ok(choices.includes("2．後列① · Happy Valentines Day 黒川あかね"));
+  ruleButton(page,"2．後列① · Happy Valentines Day 黒川あかね");
+  assert.equal(page.run('paid && own.front2[0].uid==="front" && own.waiting[0].uid==="back"'),true);
+});
+
+test("聖夜の待ち合わせ アイは選べない4枚目も山札の確認結果に表示する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ai={...card("","ai"),id:"OSK/S121-027"};
+    const ruby={...card("","ruby"),id:"OSK/S121-045"};
+    own.memory.push(...["m1","m2","m3"].map(uid=>card("016",uid)));
+    own.hand.push(ruby);
+    own.deck.push(card("016","reserve"),{...ai,uid:"target-miss"},card("016","third"),card("016","second"),{...ruby,uid:"target-hit"});
+    let resolved=false;
+    botDispatch(ai,"from_stage_to_waiting",()=>{resolved=true});
+  `);
+  ruleButton(page,"1．近況報告 ルビー");
+  ruleButton(page,"1枚見る");
+  for(let n=1;n<4;n++)ruleButton(page,"次の1枚を見る");
+  const choices=page.get("dialogBody").children.filter(el=>el.className?.includes("effect-card-choice"));
+  assert.equal(choices.length,4);
+  assert.equal(choices[3].textContent,"4．聖夜の待ち合わせ アイ（対象外）");
+  assert.equal(choices[3].disabled,true);
+  page.click("resolutionInspectCards");
+  assert.equal(page.get("inspectionBody").children[0].children.length,4);
+  page.click("inspectionBack");
+  ruleButton(page,"1．近況報告 ルビー");
+  ruleButton(page,"確認して進む");
+  assert.equal(page.run('resolved && own.hand[0].uid==="target-hit" && own.waiting.at(-1).uid==="target-miss"'),true);
 });

@@ -12,14 +12,14 @@ const sfnFreeEvent=(p,card,done)=>autoRuleResolveEvent(p,players[p].hand.indexOf
   autoRuleEventEffect(botDefinition(card)),done,{free:true});
 const sfnOwnEncore=p=>match.turn.player===p;
 
-function sfnChooseMany(p,title,candidates,limit,done,{optional=true}={}){
+function sfnChooseMany(p,title,candidates,limit,done,{optional=true,shown=[]}={}){
   const picks=[];
   function next(){
     if(picks.length>=limit){done(picks);return}
     stellaChoose(p,title,candidates.filter(card=>!picks.includes(card)),card=>{
       if(!card){done(picks);return}
       picks.push(card);next();
-    },{optional});
+    },{optional,shown:shown.filter(card=>!picks.includes(card))});
   }
   next();
 }
@@ -86,7 +86,7 @@ function sfnLook(p,max,limit,eligible,done,{stock=false,reveal=true}={}){
       const options=[["手札へ",()=>finish("hand")],["ストックへ",()=>finish("stock")]];
       if(p===1&&board.hand.length>=5)options.reverse();
       sfnChoice(p,"選んだカードの行き先",options,done);
-    });
+    },{shown:viewed});
   });
 }
 function sfnSortTop(actor,owner,max,done,{mill=true,limit=max}={}){
@@ -232,10 +232,10 @@ function frierenExpansionEvent(p,finish,card,{attacker,target}={}){
         }else done();
       });
     },
-    dispel:()=>botLookUpTo(p,4,viewed=>select("相手の控え室へ置くCX",viewed.filter(c=>c.cx),chosen=>{
+    dispel:()=>botLookUpTo(p,4,viewed=>stellaChoose(p,"相手の控え室へ置くCX",viewed.filter(c=>c.cx),chosen=>{
       if(chosen)stellaMove(rival,"deck",chosen,"waiting");
       shuffle(rival.deck);resolveBoardRules(1-p,done);
-    }),{owner:1-p}),
+    },{optional:true,shown:viewed}),{owner:1-p}),
     wing:()=>select("魔法をマーカーにするキャラ",stage.filter(c=>!stellaHasMarker(c)),chosen=>{
       if(!chosen){done();return}
       autoRuleAddTurnStat(chosen,"power",2000);

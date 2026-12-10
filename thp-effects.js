@@ -154,7 +154,7 @@ function thpRetreat(p,target,done){
 function thpTriggerActions(p,trigger){
   if(!botTriggerIcons(p,trigger).includes("ソウル"))return [];
   return stellaStage(p).filter(c=>thpIs(c,"T09")).map(c=>({
-    label:stellaName(c)+"・パワー＋2000",run:done=>sfnBuffOne(p,thpAlly,2000,done)
+    location:botActionLocation(p,c),label:stellaName(c)+"・パワー＋2000",run:done=>sfnBuffOne(p,thpAlly,2000,done)
   }));
 }
 function thpShrine(p,done){

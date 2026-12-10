@@ -19,7 +19,7 @@ function sakuraYueSupports(p,card){
 function sakuraEncoreActions(p){
   const front=botSlots.slice(0,3).flatMap(zone=>players[p][zone].filter(card=>card.faceUp));
   return front.flatMap(card=>sakuraYueSupports(p,card).map(()=>({
-    label:stellaName(card)+"・1ストックでレスト",
+    location:botActionLocation(p,card),label:stellaName(card)+"・1ストックでレスト",
     run:done=>{
       if(!front.some(entry=>entry.uid===card.uid&&stellaStageSlot(players[p],entry))||
         botSlots.slice(0,3).some(zone=>players[p][zone].some(ally=>ally.faceUp&&ally!==card&&ally.orientation===90))){

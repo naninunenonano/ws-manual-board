@@ -325,6 +325,22 @@ function botResolveRecall(p,entrant,done){
   }));
   deckButton(body,"マーカーにしない",()=>{closeResolution();done()});
 }
+function botActionLocation(p,card){
+  if(!card)return "";
+  const board=players[p];
+  const slot=stellaStageSlot(board,card);
+  if(slot)return labels[slot];
+  for(const zone of ["waiting","memory","clock","level","cx","stock","hand"]){
+    const index=board[zone].findIndex(entry=>entry.uid===card.uid);
+    if(index>=0)return labels[zone]+(zone==="cx"?"":" "+(index+1)+"枚目");
+  }
+  for(const slot of botSlots){
+    const markers=board[slot].at(-1)?.markers??[];
+    const index=markers.findIndex(marker=>marker.card.uid===card.uid);
+    if(index>=0)return labels[slot]+"のマーカー "+(index+1)+"枚目";
+  }
+  return "";
+}
 function botResolveTriggered(p,actions,done,collect){
   const pending=[...actions];
   function next(){
@@ -336,9 +352,17 @@ function botResolveTriggered(p,actions,done,collect){
     }
     if(p===1||pending.every(action=>action===pending[0])){resolve(0);return}
     const body=showResolution("次に解決する効果を選ぶ",[]);
-    for(const [index,action] of pending.entries())deckButton(body,(index+1)+"．"+action.label,()=>{
-      closeResolution();resolve(index);
-    });
+    for(const [index,action] of pending.entries()){
+      const button=deckButton(body,(index+1)+"．"+action.label,()=>{
+        closeResolution();resolve(index);
+      });
+      if(action.location){
+        const location=document.createElement("small");
+        location.className="trigger-source";
+        location.textContent="発動元 "+action.location;
+        button.append(location);
+      }
+    }
   }
   next();
 }
@@ -352,7 +376,7 @@ function botStageEntry(p,card,from,done){
   if(from==="waiting"&&card.prdYuniFromChieru)actions.push(...botTriggeredActions(p,card,"prd_chieru_entry"));
   if(botDefinition(card)?.type==="character"&&!card.markers?.length&&
     players[p].memory.some(entry=>botMarkerAbility(entry,"own_character_enter_stage"))){
-    actions.push({label:"回想・マーカーを置く",run:next=>botResolveRecall(p,card,next)});
+    actions.push({location:labels.memory,label:"回想・マーカーを置く",run:next=>botResolveRecall(p,card,next)});
   }
   botResolveTriggered(p,actions,done);
 }
@@ -363,17 +387,17 @@ function botAttackTriggeredActions(p,attacker,context={}){
   delete attacker.oshiFirstStageCount;
   delete attacker.frierenUntil?.oshiFirstStage;
   for(let i=0;i<firstStageCount;i++)actions.push({
-    label:"ファーストステージ・3ダメージ",
+    location:botActionLocation(p,attacker),label:"ファーストステージ・3ダメージ",
     run:done=>stellaConfirm(p,"相手に3ダメージを与える？",use=>
       use?botAbilityDamage(1-p,3,done,attacker):done())
   });
   if(oshiAlly(attacker))for(const ruby of oshiFrontRuby(p))actions.push({
-    label:stellaName(ruby)+"・山札上を確認",run:next=>oshiRubyTop(p,next)
+    location:botActionLocation(p,ruby),label:stellaName(ruby)+"・山札上を確認",run:next=>oshiRubyTop(p,next)
   });
   if(["巡遊者","魔王"].some(trait=>matchesPracticeTrait(attacker,trait))){
     for(const marker of attacker.markers??[]){
       const effect=marker.faceUp&&botMarkerAbility(marker.card,"marker_host_attack");
-      if(effect)actions.push({label:stellaName(marker.card)+"・"+effect.category,
+      if(effect)actions.push({location:botActionLocation(p,marker.card),label:stellaName(marker.card)+"・"+effect.category,
         run:next=>stellaMarkerAttack(p,attacker,marker.card,next,context)});
     }
   }
@@ -383,7 +407,7 @@ function botAttackTriggeredActions(p,attacker,context={}){
     if(!effect)continue;
     const key=source.uid+":"+effect.id;
     if((match.bot.uses[key]??0)>=effect.limit.perTurn)continue;
-    actions.push({label:stellaName(source)+"・"+effect.category,run:next=>{
+    actions.push({location:labels[slot],label:stellaName(source)+"・"+effect.category,run:next=>{
       const current=botSlots.flatMap(zone=>board[zone]).find(card=>card.uid===attacker.uid);
       if(!current){next();return}
       function apply(use){
@@ -419,7 +443,7 @@ function botTriggeredActions(p,card,timing,context={}){
     &&(item.id!=="t03-attack"||card.gainedAbilities?.includes("STS/W140-T03:loot"))
     &&(!item.conditions?.length||WSEffects.triggerConditionsMet(item,botEffectBoard(p),
       {...context,sourceUid:card.uid},findBotCard)))??[];
-  return effects.map(effect=>({label:stellaName(card)+"・"+(effect.category??effect.id),run:resume=>{
+  return effects.map(effect=>({location:context.sourceLocation??botActionLocation(p,card),label:stellaName(card)+"・"+(effect.category??effect.id),run:resume=>{
     if(Object.hasOwn(personaActions,effect.id))personaActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(stellaActions,effect.id))stellaActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(frierenActions,effect.id))frierenActions[effect.id](p,card,resume);
@@ -502,7 +526,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
     const frieren=[...frierenTriggerActions(p,trigger,attacker),...thpTriggerActions(p,trigger)];
     if(trigger.cx!==true){
       if(frierenIs(trigger,"S136-073")&&players[p].stock.length)frieren.push({
-        label:"穏やかな時間・ストックの上を手札へ",
+        location:"トリガーしたカード",label:"穏やかな時間・ストックの上を手札へ",
         run:next=>stellaConfirm(p,"ストックの上のカードを手札に戻す？",use=>{
           if(use)botMove(players[p],"stock",players[p].stock.length-1,"hand");
           next();
@@ -513,11 +537,11 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
     const actions=source?botTriggeredActions(p,source,"on_own_climax_trigger",{triggerClimax:true,trigger}):[];
     actions.push(...purpleTriggerActions(p,source,trigger));
     if(source&&sfnActive(source,"elderSisterTrigger"))actions.push({
-      label:"年上のお姉さん・トリガー時の能力",
+      location:botActionLocation(p,source),label:"年上のお姉さん・トリガー時の能力",
       run:next=>botStockAndLootTrigger(p,next)
     });
     for(let i=0;i<(source?.navelLunaTriggers??0);i++)actions.push({
-      label:"桜屋敷の主・トリガー時の能力",
+      location:botActionLocation(p,source),label:"桜屋敷の主・トリガー時の能力",
       run:next=>botStockAndLootTrigger(p,next)
     });
     botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source,trigger),...sbyTriggerActions(p),...stellaMemoryActions(p),...frieren],done);
@@ -536,7 +560,7 @@ function botShowLookStep(prompt,respond){
   const prefix=prompt.side==="opponent"?"相手の":"";
   const edge=prompt.bottom?"下":"上";
   const label=seen?prefix+"山札の"+edge+"から"+seen+"枚目（上限"+prompt.max+"枚）":prefix+"山札を"+edge+"から1枚ずつ見る（上限"+prompt.max+"枚）";
-  const visible=prompt.cards.slice(-1).map(card=>card.id?card:{id:card.cardNumber});
+  const visible=prompt.cards.map(card=>card.id?card:{id:card.cardNumber});
   const body=showResolution(label,visible,effectChoiceImageUrl);
   function choose(text,more){deckButton(body,text,()=>{closeResolution();respond(more)})}
   if(prompt.canContinue)choose(seen?"次の1枚を見る":"1枚見る",true);
@@ -789,19 +813,19 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
       }
       const picks=new Set(),orderButtons=[];
       let confirm;
-      for(const [candidateIndex,entry] of prompt.candidates.entries()){
-        const actual={id:entry.cardNumber};
-        const label=((prompt.topOrder||prompt.privateLook)?(candidateIndex+1)+"．":"")+(botCardInfo(actual)?.name??entry.cardNumber);
+      const candidates=prompt.candidates.map(entry=>({id:entry.cardNumber,uid:entry.uid}));
+      for(const [candidateIndex,actual] of candidates.entries()){
+        const label=((prompt.topOrder||prompt.privateLook)?(candidateIndex+1)+"．":"")+stageChoiceLabel(p,actual,candidates);
         const choose=()=>{
           if(pickImmediately){
             if((simpleReis||firenDuplicate||discardPicker)&&prompt.phase==="costs")abortable=false;
             closeResolution();
-            step([entry.uid]);
+            step([actual.uid]);
             return;
           }
-          if(picks.has(entry.uid))picks.delete(entry.uid);
-          else if(picks.size<prompt.max)picks.add(entry.uid);
-          b.setAttribute("aria-pressed",String(picks.has(entry.uid)));
+          if(picks.has(actual.uid))picks.delete(actual.uid);
+          else if(picks.size<prompt.max)picks.add(actual.uid);
+          b.setAttribute("aria-pressed",String(picks.has(actual.uid)));
           if(prompt.topOrder){
             const ordered=[...picks];
             for(const [uid,button,label] of orderButtons){
@@ -811,12 +835,12 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
               button.setAttribute("aria-label",orderedLabel);
             }
           }
-          b.style.outline=picks.has(entry.uid)?"2px solid #f4cf73":"";
+          b.style.outline=picks.has(actual.uid)?"2px solid #f4cf73":"";
           confirm.disabled=picks.size<prompt.min;
         };
         const b=effectCardButton(body,actual,label,choose);
         if(!pickImmediately)b.setAttribute("aria-pressed","false");
-        if(prompt.topOrder)orderButtons.push([entry.uid,b,label]);
+        if(prompt.topOrder)orderButtons.push([actual.uid,b,label]);
       }
       if(!pickImmediately){confirm=add("選択を確定",()=>step([...picks]));confirm.disabled=prompt.min>0}
       if(prompt.min===0)respond("選ばず進む",[]);

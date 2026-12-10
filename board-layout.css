@@ -131,7 +131,7 @@ button.zone-fan-card[data-clock-index] {
   border-radius: inherit;
   pointer-events: none;
 }
-.clock-actions {
+.zone-list-actions {
   position: absolute;
   right: 1px;
   bottom: 1px;
@@ -148,7 +148,7 @@ button.zone-fan-card[data-clock-index] {
   font-size: 10px;
 }
 
-.zone .clock-actions .zone-zoom { position: static; }
+.zone .zone-list-actions .zone-zoom { position: static; }
 
 /* Rotation changes the card presentation while leaving the playmat slots in place. */
 .board .zone.stage { overflow: visible; }
@@ -292,6 +292,11 @@ button.zone-fan-card[data-clock-index] {
   overflow-wrap: anywhere;
   font-size: 12px;
 }
+#dialogBody .effect-card-choice:disabled {
+  opacity: 1;
+  color: #c0cede;
+  border-style: dashed;
+}
 #dialogBody .effect-card-choice :is(img, .practice-card-face) {
   width: 100%;
   aspect-ratio: 0.71;
@@ -371,4 +376,21 @@ button.zone-fan-card[data-clock-index] {
 button.bot-deck-card-preview {
   padding: 0;
   cursor: zoom-in;
+}
+
+.hold-to-zoom {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#holdZoom {
+  width: min(96vw, 720px);
+  max-height: 94dvh;
+  overflow: auto;
+}
+#holdZoomTitle { font-size: 14px; }
+.trigger-source {
+  display: block;
+  color: #c0cede;
+  font-size: 11px;
 }

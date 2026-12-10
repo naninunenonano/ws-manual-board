@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>WS Manual Board v0.167</title>
-<link rel="stylesheet" href="board-layout.css?v=0.99">
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>WS Manual Board v0.168</title>
+<link rel="stylesheet" href="board-layout.css?v=0.168">
 <style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#edf1f8;background:#101827}*{box-sizing:border-box}body{margin:0}header{padding:12px 14px;background:#1a2840;display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:17px;margin:0}button,select{background:#263e61;color:white;border:1px solid #6581a5;border-radius:8px;padding:9px;font:inherit}button:disabled{opacity:.4}.shell{max-width:680px;margin:auto;padding:10px}.player{border:1px solid #49617e;border-radius:14px;margin:8px 0;padding:9px;background:#18243a}.player.active{border-color:#83b8ff}.player h2{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between}.modalcards .modal-card{display:flex;flex-direction:column;align-items:center;gap:4px;width:90px;min-height:128px;padding:5px;font-size:10px;overflow-wrap:anywhere}.modal-card img{height:100px;max-width:74px;object-fit:contain}.modal-card .card-back{height:100px;width:70px;background:repeating-linear-gradient(45deg,#385b8e,#385b8e 6px,#223d65 6px,#223d65 12px)}.zone.selected{outline:3px solid #f4cf73}.zone.empty{visibility:hidden}.stage{background:#30435e}.hand{display:flex;overflow-x:auto;gap:5px;padding:8px 0;min-height:80px}.card{flex:0 0 46px;height:66px;border:1px solid #9db3cc;border-radius:5px;background:#e4eaf1;color:#19273d;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:grab;user-select:none}.card.back{background:repeating-linear-gradient(45deg,#385b8e,#385b8e 6px,#223d65 6px,#223d65 12px);color:#fff}.card.selected{outline:3px solid #f4cf73}.card img{width:100%;height:100%;object-fit:contain;border-radius:4px;-webkit-touch-callout:none;-webkit-user-select:none}.card .cardlabel{font-size:9px;overflow-wrap:anywhere;padding:2px}.carddetail{display:grid;grid-template-columns:1fr;gap:7px;font-size:13px}.carddetail img{display:block;width:100%;max-width:100%;max-height:none;object-fit:contain;height:auto;-webkit-touch-callout:none;-webkit-user-select:none}.carddetail{max-width:100%}.carddetail .zoom-actions{display:flex;gap:8px;flex-wrap:wrap}.modalcards .modal-card img{object-fit:contain}#dialog{max-height:94dvh;overflow:auto}#dialog.zoom-mode{width:min(96vw,720px)}#dialog.zoom-mode .carddetail img{max-height:none}#dialog.zoom-mode{padding:8px}#dialog.zoom-mode #dialogTitle{font-size:14px;margin:2px 0 8px}.zone-zoom{border:0;background:#35557b;padding:2px 4px;font-size:10px;line-height:1.2;border-radius:4px;margin-top:2px}.card-zoom{position:absolute;right:0;bottom:0;background:#183453e8;border:0;border-radius:4px;padding:1px 3px;font-size:12px;line-height:1.4;color:white}.card{position:relative}.carddetail strong{color:#e7f0ff}.controls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.controls button{font-size:12px}.notice{font-size:12px;color:#d3dfed;min-height:35px}.toolbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.toolbar label{font-size:12px}dialog{background:#1a2840;color:white;border:1px solid #7191ba;border-radius:12px;max-width:95vw;width:420px}dialog::backdrop{background:#0009}.modalcards{display:flex;flex-wrap:wrap;gap:5px;max-height:50vh;overflow:auto}.muted{opacity:.7;font-size:11px}.count{font-size:11px;color:#bbd2f4}
 .card img.landscape-card{transform:rotate(90deg) scale(1.4)}
@@ -46,7 +46,7 @@ body:has(#battleScreen:not([hidden])) #dialog:not(.zoom-mode){margin:auto auto m
 .mulligan-card-entry .inspect-zoom { margin:0!important; }
 #battleLogText { width:100%; min-height:min(52dvh,420px); resize:vertical; font:inherit; }
 </style><style>.bot-power{position:absolute;z-index:4;top:2px;left:2px;padding:2px 4px;border-radius:4px;background:#091426;color:white;font-size:.68rem;pointer-events:none}</style>
-</head><body><header><h1>WS 手動盤面 <small>Ver.0.167</small></h1></header>
+</head><body><header><h1>WS 手動盤面 <small>Ver.0.168</small></h1></header>
 <main class="shell"><p id="storageWarning" role="status" hidden></p><section id="setupScreen">
 <div class="screen-actions"><button id="openBotDeckEditor" type="button">デッキ作成・管理・Bot戦</button></div>
 <details id="botSetup"><summary>Bot戦・確認パターン</summary>
@@ -181,9 +181,10 @@ body:has(#battleScreen:not([hidden])) #dialog:not(.zoom-mode){margin:auto auto m
   <p id="botStatus" role="status"></p>
   <div id="botRecovery" hidden></div>
   <button id="botBattleLog" type="button">全ログを見る</button>
-</details></div><p id="manualBattleHint" class="muted">カード画像は縦横比を維持して表示します。手札の🔍、盤面や一覧の「拡大」で公式画像を大きく確認できます。カード能力は手動で処理します。レベルアップはクロック下から7枚を対象とします。</p></section><section id="resultScreen" hidden><h2>対戦終了</h2><p id="battleResult" role="status"></p><button id="resultBattleLog" type="button" hidden>対戦ログ</button><button id="nextBattle">次の対戦へ</button></section></main>
+</details></div><p id="manualBattleHint" class="muted">カード画像は縦横比を維持して表示します。カードを長押しで拡大し、拡大画面をタップすると戻れます。カード能力は手動で処理します。レベルアップはクロック下から7枚を対象とします。</p></section><section id="resultScreen" hidden><h2>対戦終了</h2><p id="battleResult" role="status"></p><button id="resultBattleLog" type="button" hidden>対戦ログ</button><button id="nextBattle">次の対戦へ</button></section></main>
 <dialog id="dialog"><h3 id="dialogTitle"></h3><div id="resolutionInspectTools" class="toolbar" hidden><button id="resolutionInspectBoard" type="button">盤面・公開カード</button><button id="resolutionInspectCards" type="button" hidden>候補カードを拡大</button></div><div id="dialogBody"></div><div class="controls"><button id="close">閉じる</button></div></dialog>
 <dialog id="inspectionDialog" aria-labelledby="inspectionTitle"><div class="inspection-header"><h3 id="inspectionTitle"></h3><button id="inspectionBack" type="button">選択に戻る</button></div><div id="inspectionBody"></div></dialog>
+<dialog id="holdZoom" aria-labelledby="holdZoomTitle"><h3 id="holdZoomTitle"></h3><div id="holdZoomBody"></div><div class="controls"><button type="button">閉じる</button></div></dialog>
 <script src="card-images.js?v=0.167"></script>
 <script>
 "use strict";
@@ -209,6 +210,43 @@ function addCardImage(parent,card,alt,imageUrl=cardImageUrl,onMissing,loading="l
 }
 function cardInfo(card){return match?.bot?botCardInfo(card):cardCatalog[card.id]||null}
 function cardLabel(card){const m=cardInfo(card);return m?m.name+" / Lv"+(m.level??"不明"):card.id+" / Lv不明"}
+const holdZoom=document.getElementById("holdZoom");
+let suppressHoldClick=false;
+window.addEventListener("pointerdown",()=>{suppressHoldClick=false},true);
+window.addEventListener("click",event=>{
+  if(!suppressHoldClick||event.detail===0)return;
+  suppressHoldClick=false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+},true);
+holdZoom.onclick=()=>holdZoom.close();
+
+function bindCardHold(element,card){
+  element.classList.add("hold-to-zoom");
+  let timer,startX,startY;
+  function cancel(){clearTimeout(timer)}
+  element.onpointerdown=event=>{
+    if(!event.isPrimary||event.button!==0||event.target.closest(".zone-zoom,.card-zoom,.inspect-zoom"))return;
+    cancel();
+    startX=event.clientX;
+    startY=event.clientY;
+    timer=setTimeout(()=>{
+      if(!element.isConnected||holdZoom.open)return;
+      suppressHoldClick=true;
+      const body=document.getElementById("holdZoomBody");
+      document.getElementById("holdZoomTitle").textContent=botCardDetails(card)?.name??card.id;
+      body.replaceChildren();
+      renderCardDetail(body,card);
+      holdZoom.showModal();
+    },450);
+  };
+  element.onpointermove=event=>{
+    if(Math.hypot(event.clientX-startX,event.clientY-startY)>10)cancel();
+  };
+  element.onpointerup=element.onpointercancel=element.onpointerleave=cancel;
+  element.addEventListener("dragstart",cancel);
+  element.oncontextmenu=event=>event.preventDefault();
+}
 function showCardDetail(card,name){
   const dialog=document.getElementById("dialog"),body=document.getElementById("dialogBody");
   document.getElementById("resolutionInspectTools").hidden=true;
@@ -399,17 +437,20 @@ function manualDestination(p,from,index,markerOwner){
 function move(p,from,index,to){if(p!==side){message("操作するプレイヤーを切り替えてください");return}manualTransfer(p,from,index,to)}
 function takeTop(p,from,to,n=1){const a=players[p][from],b=players[p][to];const k=Math.min(n,a.length);for(let i=0;i<k;i++){const c=a.pop();c.faceUp=!["deck","stock"].includes(to);b.push(c)}if(k)updateBoard();return k}
 const sidewaysZones = new Set(["stock", "memory", "cx", "level"]);
+const listOnTapZones = new Set(["waiting", "clock", "level", "memory"]);
 const unnamedZones = new Set(["stock", "memory", "deck", "waiting"]);
 
 function appendZonePreview(zone, card, z, p) {
   if (!card) return;
   const preview = document.createElement("div");
   preview.className = "zone-preview " + (sidewaysZones.has(z) ? "sideways" : "portrait");
-  if (z === "deck" || z === "stock" || (!card.faceUp && (z === "memory" || p !== side))) {
+  const hidden=z==="deck"||z==="stock"||(!card.faceUp&&(z==="memory"||p!==side));
+  if (hidden) {
     preview.classList.add("card-back");
   } else if (!addCardImage(preview, card, card.id,cardImageUrl,undefined,"eager") && !appendPracticeCardFace(preview,card)) {
     preview.textContent = isAutoRules()?botCardInfo(card)?.name??card.id:card.id;
   }
+  if(!hidden)bindCardHold(preview,card);
   zone.append(preview);
 }
 
@@ -437,14 +478,8 @@ function appendZoneFan(zone, cards, z, p) {
     } else {
       if (!addCardImage(slot, card, card.id,cardImageUrl,undefined,"eager") && !appendPracticeCardFace(slot,card)) slot.textContent = card.id;
       slot.title = cardLabel(card);
+      bindCardHold(slot,card);
     }
-    slot.onclick = event => {
-      if (selected && selected.p === p && selected.z !== z) return;
-      event.stopPropagation();
-      if (ownClock) {
-        if (players[p].clock[cardIndex]===card) cardClick(p,z,cardIndex);
-      } else if (p === side || card.faceUp) showCardDetail(card);
-    };
     fan.append(slot);
   });
   zone.append(fan);
@@ -526,13 +561,13 @@ function renderZone(p, z, cards) {
     button.onclick=e=>{e.stopPropagation();openStageMarkers(p,z)};el.append(button);
   }
   if (selected?.p === p && selected.z === z) el.classList.add("selected");
-  if(stage||z==="waiting"||z==="memory"){
+  if(stage){
     bindCardTaps(el,()=>zoneClick(p,z),()=>{if(cards.length){if(p===side)openList(p,z);else if(match?.online||match?.bot)openOnlinePublicList(p,z)}});
   }else el.onclick=()=>zoneClick(p,z);
   let actionContainer = el;
-  if (z === "clock" && cards.length && (p === side || match?.bot)) {
+  if (listOnTapZones.has(z) && cards.length) {
     actionContainer = document.createElement("div");
-    actionContainer.className = "clock-actions";
+    actionContainer.className = "zone-list-actions";
     const action = (label, handler) => {
       const button=document.createElement("button");
       button.type="button";
@@ -542,18 +577,17 @@ function renderZone(p, z, cards) {
       actionContainer.append(button);
     };
     action("一覧",()=>p===side?openList(p,z):openOnlinePublicList(p,z));
-    if (!match?.bot && p===side && selected?.p===p && selected.z===z && cards[selected.index]) {
+    if (z==="clock" && !match?.bot && p===side && selected?.p===p && selected.z===z && cards[selected.index]) {
       action("移動先",()=>manualDestination(p,z,selected.index));
     }
     el.append(actionContainer);
-  }
-  if (!["deck", "stock"].includes(z) && (cards.at(-1)?.faceUp || (cards.length && p === side))) {
+  } else if (!["deck", "stock"].includes(z) && (cards.at(-1)?.faceUp || (cards.length && p === side))) {
     const zoom = document.createElement("button");
     zoom.className = "zone-zoom";
-    zoom.textContent = z==="memory"&&!cards.at(-1)?.faceUp?"裏向き確認":"拡大";
+    zoom.textContent = "拡大";
     zoom.onclick = event => {
       event.stopPropagation();
-      const card = z==="clock" && selected?.p===p && selected.z===z ? cards[selected.index] : cards.at(-1);
+      const card = cards.at(-1);
       if(card)showCardDetail(card);
     };
     actionContainer.append(zoom);
@@ -577,13 +611,14 @@ function makeZoneCardButton(card,p,z,index,onChoose){
   else if(!addCardImage(b,card,card.id)&&!appendPracticeCardFace(b,card)){const span=document.createElement("span");span.textContent=card.id;b.append(span)}
   const text=document.createElement("span");text.textContent=faceDown?"裏向き":botCardDetails(card)?.shortName??card.id;b.append(text);
   if(hidden){b.disabled=true;return b}
+  bindCardHold(b,card);
   if(onChoose){b.onclick=onChoose;return b}
   bindCardTaps(b,()=>{
     const dialog=document.getElementById("dialog");
     if(!dialog.open)return;
     dialog.close();cardClick(p,z,index);
   },()=>{document.getElementById("dialog").close();manualDestination(p,z,index)});
-  const zoom=document.createElement("span");zoom.textContent="拡大";zoom.style.cssText="text-decoration:underline;font-size:11px";zoom.onclick=e=>{e.stopPropagation();document.getElementById("dialog").close();showCardDetail(card)};b.append(zoom);
+  const zoom=document.createElement("span");zoom.textContent="拡大";zoom.style.cssText="text-decoration:underline;font-size:11px";zoom.onclick=e=>{e.stopPropagation();inspectCard(card)};b.append(zoom);
   return b;
 }
 function renderHandCardFace(el,card){
@@ -611,7 +646,7 @@ if(match?.bot)el.onclick=()=>cardClick(p,"hand",i);
 else{
   el.ondragstart=()=>{selected={p,z:"hand",index:i}};
   bindCardTaps(el,()=>cardClick(p,"hand",i),()=>{if(p===side)manualDestination(p,"hand",i)});
-}if(p===side){const zb=document.createElement("button");zb.className="card-zoom";zb.textContent="🔍";zb.onclick=e=>{e.stopPropagation();showCardDetail(c)};el.append(zb)}hand.append(el)}hand.ondragover=e=>{if(p===side)e.preventDefault()};hand.ondrop=e=>{e.preventDefault();if(selected&&selected.p===p&&!match?.bot)move(p,selected.z,selected.index,"hand")};section.append(hand);if(section.dataset.player==="1")section.insertBefore(hand,board);sections.push(section)}root.replaceChildren(...sections);sections.find(section=>section.className.includes(" active"))?.append(actions)}
+}if(p===side){bindCardHold(el,c);const zb=document.createElement("button");zb.className="card-zoom";zb.textContent="🔍";zb.onclick=e=>{e.stopPropagation();showCardDetail(c)};el.append(zb)}hand.append(el)}hand.ondragover=e=>{if(p===side)e.preventDefault()};hand.ondrop=e=>{e.preventDefault();if(selected&&selected.p===p&&!match?.bot)move(p,selected.z,selected.index,"hand")};section.append(hand);if(section.dataset.player==="1")section.insertBefore(hand,board);sections.push(section)}root.replaceChildren(...sections);sections.find(section=>section.className.includes(" active"))?.append(actions)}
 function canPlayClimax(p,z,index){
  return isMatchActive() && match.turn?.phase==="climax" && match.turn.player===p &&
  z==="hand" && players[p].hand[index]?.cx===true;
@@ -685,7 +720,7 @@ function zoneClick(p,z){
    return;
  }
  if(p!==side){
-   if(match?.online||match?.bot)openOnlinePublicList(p,z);
+   if(listOnTapZones.has(z)||match?.online||match?.bot)openOnlinePublicList(p,z);
    else message("相手のカードは操作できません");
    return;
  }
@@ -701,13 +736,13 @@ function zoneClick(p,z){
  }
  if(selected?.p===p&&selected.z===z){
    clearCardSelection();
-   if(z==="waiting"||z==="memory")openList(p,z);
+   if(listOnTapZones.has(z))openList(p,z);
    return;
  }
  const cards=players[p][z];
  if(!cards.length&&z!=="deck"){message(labels[z]+"は空です");return}
  if(z==="deck"||z==="stock"){openActions(p,z);return}
- if(!isStageZone(z)&&(match?.bot||!["waiting","memory"].includes(z))){openList(p,z);return}
+ if(!isStageZone(z)){openList(p,z);return}
  selected={p,z,index:cards.length-1};
  render();
  renderTurnControls();
@@ -1049,12 +1084,22 @@ function appendResolutionCards(body,cards,imageUrl,{zoom=false}={}){
    if(addCardImage(item,card,card.id,imageUrl)&&item.firstElementChild)item.firstElementChild.style.cssText="width:100%;aspect-ratio:0.71;object-fit:contain";
    else appendPracticeCardFace(item,card);
    const label=document.createElement("span");
-   label.textContent=(index+1)+"．"+(match?.bot?botCardInfo(card)?.name??card.id:card.id);
+   label.textContent=card.choiceLabel??((index+1)+"．"+(match?.bot?botCardInfo(card)?.name??card.id:card.id));
    item.append(label);
+   bindCardHold(item,card);
    if(zoom)addInspectionZoom(item,card);
    list.append(item);
  }
  body.append(list);
+}
+
+function stageChoiceLabel(p,card,candidates){
+ const name=botCardInfo(card)?.name??card.id;
+ if(!card.uid||!candidates.some(other=>other.uid!==card.uid&&(botCardInfo(other)?.name??other.id)===name))return name;
+ const ownSlot=stellaStageSlot(players[p],card);
+ if(ownSlot)return labels[ownSlot]+" · "+name;
+ const opposingSlot=stellaStageSlot(players[1-p],card);
+ return opposingSlot?"相手の"+labels[opposingSlot]+" · "+name:name;
 }
 
 function effectCardButton(body,card,label,action){
@@ -1063,8 +1108,9 @@ function effectCardButton(body,card,label,action){
  button.setAttribute("aria-label",label);
  button.style.margin="";
  if(!addCardImage(button,card,label,effectChoiceImageUrl))appendPracticeCardFace(button,card);
+ bindCardHold(button,card);
  if(body===document.getElementById("dialogBody")&&!document.getElementById("resolutionInspectTools").hidden){
-   resolutionCards.set(card.uid??card.id,card);
+   resolutionCards.set(card.uid??card.id,{...card,choiceLabel:label});
    document.getElementById("resolutionInspectCards").hidden=false;
  }
  return button;
@@ -1355,20 +1401,13 @@ function openOnlinePublicList(p,z){
  if(["deck","stock","hand"].includes(z))return;
  const dialog=document.getElementById("dialog"),body=document.getElementById("dialogBody");
  dialog.classList.remove("zoom-mode");
- document.getElementById("dialogTitle").textContent="相手の"+labels[z];
+ const cards=players[p][z];
+ document.getElementById("dialogTitle").textContent="相手の"+labels[z]+" ("+cards.length+"枚)";
  body.replaceChildren();
- if(!match?.bot){
-   for(const card of players[p][z]){
-     if(card.faceUp)deckButton(body,card.id,()=>{dialog.close();showCardDetail(card)});
-     else{const hidden=document.createElement("p");hidden.textContent="裏向き";body.append(hidden)}
-   }
-   dialog.showModal();
-   return;
- }
  const list=document.createElement("div");
  list.className="modalcards";
- players[p][z].forEach((card,index)=>{
-   list.append(makeZoneCardButton(card,p,z,index,()=>{dialog.close();showCardDetail(card)}));
+ cards.forEach((card,index)=>{
+   list.append(makeZoneCardButton(card,p,z,index,()=>inspectCard(card)));
  });
  body.append(list);
  dialog.showModal();
@@ -1382,7 +1421,7 @@ function openList(p,z){
   const list=document.createElement("div");
   list.className="modalcards";
   cards.forEach((card,index)=>{
-    const preview=makeZoneCardButton(card,p,z,index,match?.bot?()=>{dialog.close();showCardDetail(card)}:undefined);
+    const preview=makeZoneCardButton(card,p,z,index,match?.bot?()=>inspectCard(card):undefined);
     const item=document.createElement("div");
     item.className="stage-card-actions";
     item.append(preview);
@@ -1980,23 +2019,23 @@ document.getElementById("clockSkip").onclick=()=>{if(match?.turn?.phase==="clock
 <script src="card-catalog.js?v=5"></script>
 <script src="effects/engine.js?v=stepwise-look-1"></script>
 <script src="card-data/load.js?v=2"></script>
-<script src="match-state.js?v=0.133"></script>
-<script src="auto-rules.js?v=0.167"></script>
-<script src="stella-effects.js?v=0.164"></script>
-<script src="persona-effects.js?v=0.121"></script>
-<script src="frieren-effects.js?v=0.153"></script>
-<script src="frieren-expansion.js?v=0.167"></script>
-<script src="oshi-effects.js?v=0.152"></script>
-<script src="sby-effects.js?v=0.138"></script>
+<script src="match-state.js?v=0.168"></script>
+<script src="auto-rules.js?v=0.168"></script>
+<script src="stella-effects.js?v=0.168"></script>
+<script src="persona-effects.js?v=0.168"></script>
+<script src="frieren-effects.js?v=0.168"></script>
+<script src="frieren-expansion.js?v=0.168"></script>
+<script src="oshi-effects.js?v=0.168"></script>
+<script src="sby-effects.js?v=0.168"></script>
 <script src="lily-effects.js?v=0.164"></script>
-<script src="navel-effects.js?v=0.152"></script>
+<script src="navel-effects.js?v=0.168"></script>
 <script src="purple-effects.js?v=0.152"></script>
-<script src="sakura-effects.js?v=0.156"></script>
+<script src="sakura-effects.js?v=0.168"></script>
 <script src="prd-effects.js?v=0.152"></script>
-<script src="thp-effects.js?v=0.166"></script>
+<script src="thp-effects.js?v=0.168"></script>
 <script src="mjs-effects.js?v=0.167"></script>
-<script src="gbf-effects.js?v=0.152"></script>
-<script src="bot-match.js?v=0.167"></script>
+<script src="gbf-effects.js?v=0.168"></script>
+<script src="bot-match.js?v=0.168"></script>
 <script src="bot-deck-editor.js?v=0.167"></script>
 <script src="cloud-decks.js?v=0.52"></script>
 <script src="online-match.js?v=0.133"></script>
