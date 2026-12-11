@@ -1309,7 +1309,6 @@ function openBotAbility(){
   if(!abilities.length)return;
   const details=botCardDetails(card);
   const body=showResolution(details?details.name+"・起動能力":"起動能力",details?[]:[card]);
-  if(details)appendBotCardDetails(body,details);
   setRuleModal(false);
   for(const ability of abilities)deckButton(body,ability.category??ability.id,()=>{
     closeResolution();
@@ -1334,6 +1333,7 @@ function openBotAbility(){
     if(Object.hasOwn(mjsActions,ability.id)){runRuleOperation(done=>mjsActions[ability.id](0,card,done));return}
     runRuleOperation(done=>botGuide(card,ability,done));
   });
+  if(details)appendBotCardDetails(body,details);
 }
 document.getElementById("botAbility").onclick=openBotAbility;
 

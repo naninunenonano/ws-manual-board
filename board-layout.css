@@ -394,3 +394,36 @@ button.bot-deck-card-preview {
   color: #c0cede;
   font-size: 11px;
 }
+
+.bot-soul {
+  display: block;
+  color: #ffe392;
+  font-size: .62rem;
+}
+#dialogBody:has(> .level-up-card) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#dialogBody:has(> .level-up-card) > p {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+}
+.level-up-card {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.level-up-card img,
+.level-up-card .practice-card-face {
+  width: 100%;
+  height: auto;
+  max-width: 74px;
+  max-height: 92px;
+  object-fit: contain;
+}
+.level-up-meta { color: #ddedff; }
