@@ -276,7 +276,10 @@ async function main() {
     await page.keyboard.press("Escape");
     assert.match(await compulsory.innerText(),/強制レベルアップ/);
     assert.equal(await page.locator("#dialog").isVisible(),true);
-    await page.locator("#dialogBody .modal-card").first().click();
+    const levelChoices=page.locator("#dialogBody .level-up-card");
+    assert.equal(await levelChoices.count(),7);
+    assert.match(await levelChoices.first().getAttribute("aria-label"),/^1枚目 /);
+    await levelChoices.first().click();
     await page.locator("#dialog").waitFor({state:"hidden"});
     const forced=await page.evaluate(()=>({
       clock:players[side].clock.length,level:players[side].level.length,
@@ -515,16 +518,15 @@ async function checkAutoRules(browser,url){
   assert.equal(await page.locator(".stage-placement-target").count(),0);
   await hand.locator('.card[title^="2コストの仮キャラ"]').first().tap({position:{x:8,y:10}});
   await center.getByRole("button",{name:"前列②に置く",exact:true}).tap();
-  assert.equal(await center.locator(".bot-power").innerText(),"4500");
-  await center.tap({position:{x:14,y:10}});
+  assert.match(await center.locator(".bot-power").getAttribute("aria-label"),/^パワー 4500、ソウル -?\d+$/);
+  await center.getByRole("button",{name:"前列②の起動能力",exact:true}).tap();
   await button("起動・ストック1枚でパワー＋500").tap();
   await button("使わない").tap();
   await page.locator("#nextPhase").tap();
   await hand.locator('.card[title^="仮CX"]').tap({position:{x:8,y:10}});
-  assert.equal(await center.locator(".bot-power").innerText(),"5500");
+  assert.match(await center.locator(".bot-power").getAttribute("aria-label"),/^パワー 5500、ソウル -?\d+$/);
   await page.locator("#nextPhase").tap();
-  await center.tap({position:{x:14,y:10}});
-  await page.locator("#autoAttack").tap();
+  await center.getByRole("button",{name:"前列②でアタック",exact:true}).tap();
   await button("フロントアタック").tap();
   assert.match(await readBotStatus(page),/CXコンボ.*トリガー.*仮カウンター.*ソウル 4.*バトル/);
   assert.equal(await center.getAttribute("data-orientation"),"180");
@@ -555,7 +557,7 @@ async function checkPracticeCards(browser,url){
   await page.locator("#botSetup summary").tap();
   await page.locator("#botScenario").selectOption("practice-cards");
   await page.locator("#startBotBattle").tap();
-  assert.equal(await zone("front0").locator(".bot-power").innerText(),"3500");
+  assert.match(await zone("front0").locator(".bot-power").getAttribute("aria-label"),/^パワー 3500、ソウル -?\d+$/);
   await tapZone("back1");
   await button("集中（1ストック・自身レスト）").tap();
   assert.match(await page.locator("#dialogTitle").innerText(),/最大2枚/);
