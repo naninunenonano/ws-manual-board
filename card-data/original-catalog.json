@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "cards": [
+    {
+      "cardNumber": "ORG/S01-002",
+      "name": "オリカお試しCX",
+      "title": "オリジナル",
+      "type": "climax",
+      "color": "緑",
+      "rarity": "CR",
+      "stats": {},
+      "traits": [],
+      "triggers": ["リカバリー"],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "abilityText": ["【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"],
+      "effects": [
+        {
+          "id": "org-cx-buff",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {"handler": "continuousCxBuff", "params": {"side": "self", "power": 1000, "soul": 1}}
+          ]
+        }
+      ]
+    }
+  ]
+}

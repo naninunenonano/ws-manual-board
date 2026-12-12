@@ -1159,6 +1159,8 @@ function retailImageUrl(id){
 }
 
 function cardImageUrl(id){
+  const number=String(id).trim().toUpperCase();
+  if(/^ORG\/[A-Z0-9]+-[A-Z0-9]+$/.test(number))return "original-card/"+number.replace("/","-")+".png";
   if(isPersonaImage(id))return officialImageUrl(id);
   return retailImageUrl(id)??officialImageUrl(id);
 }

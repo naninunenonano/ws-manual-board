@@ -75,7 +75,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   if(botFixture){
     vm.runInContext(read("effects/engine.js"),context);
     vm.runInContext(read("card-data/load.js"),context);
-    context.fetch=async()=>({ok:true,text:async()=>read("card-data/catalog.json")});
+    context.fetch=async url=>({ok:true,text:async()=>read(url)});
   }
   vm.runInContext(read("auto-rules.js"),context);
   vm.runInContext(read("stella-effects.js"),context);
@@ -2838,7 +2838,7 @@ test("チョイスでハイターが許可したイベントを回収し、ト�
     const trigger=fri("S128-022OFR","choice",true);
     own.back0.push(fri("S136-005","heiter"));
     own.waiting.push(fri("S128-021","event"),fri("S136-076","noSoul"));
-    runRuleOperation(done=>botTriggerEffect(0,trigger,done));
+    runRuleOperation(done=>botResolveTriggerIcons(0,trigger,done));
   `);
   assert.equal(page.get("dialogBody").children.some(el=>el.textContent.includes("フェルン")),false);
   ruleButton(page,"1．銅像の錆を綺麗に取る魔法");
@@ -4377,8 +4377,10 @@ test("ミネルバ・コハク・TDセイナはアタック宣言時にそれぞ
       opponent.front0.push(card("${source}","source"));
       opponent.back0.push(card("001","ally"));
       opponent.cx.push(card("${cx}","combo",true));
-      opponent.deck.push(card("031","reserve",true),card("001","trigger"),card("031","filler",true));
-      if("${source}"==="036")for(let i=0;i<3;i++)opponent.deck.push(card("031","extra"+i,true));
+      // The attack abilities inspect CX cards, but this fixture needs no trigger effect.
+      const plainCx=uid=>({...card("031",uid,true),id:"BOT/W000-012"});
+      opponent.deck.push(plainCx("reserve"),card("001","trigger"),plainCx("filler"));
+      if("${source}"==="036")for(let i=0;i<3;i++)opponent.deck.push(plainCx("extra"+i));
       opponent.deck.push(
         card("${top[1]}","${top[1]==="001"?"character":"miss"}",${top[1]==="033"}),
         card("${top[0]}","${top[0]==="030"?"event":"miss-first"}",${top[0]==="033"}));
@@ -7064,4 +7066,81 @@ test("聖夜の待ち合わせ アイは選べない4枚目も山札の確認結
   ruleButton(page,"1．近況報告 ルビー");
   ruleButton(page,"確認して進む");
   assert.equal(page.run('resolved && own.hand[0].uid==="target-hit" && own.waiting.at(-1).uid==="target-miss"'),true);
+});
+
+test("試作CXは通常どおりプレイでき、カード固有のトリガー定義なしでリカバリーが動く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const sample=uid=>({...card("",uid,true),id:"ORG/S01-002"});
+    own.front0.push(card("001","ally"));
+    own.clock.push(card("001","green"));
+    own.hand.push(sample("play"));
+    own.deck.push(card("001","reserve"));
+    setTurnPhase("climax");
+    autoRulePlace(0,"play","cx");
+  `);
+  assert.equal(page.run('own.cx.at(-1)?.uid'),"play");
+  assert.equal(page.run('botStats(0,own.front0[0]).power-botDefinition(own.front0[0]).stats.power'),1000);
+  assert.equal(page.run('botStats(0,own.front0[0]).soul-botDefinition(own.front0[0]).stats.soul'),1);
+  assert.equal(page.run('cardImageUrl("ORG/S01-002")'),"original-card/ORG-S01-002.png");
+  page.run(`
+    own.clock.push(card("001","top"));
+    own.waiting.push(card("001","zero"));
+    runRuleOperation(done=>botResolveAttackTrigger(0,sample("trigger"),()=>own.front0[0],done));
+  `);
+  ruleButton(page,"クロックの一番下を控え室へ");
+  assert.equal(page.run('own.clock.map(c=>c.uid).join()'),"top");
+  assert.equal(page.run('own.waiting.at(-1).uid'),"green");
+  assert.equal(page.run('own.stock.at(-1).uid'),"trigger");
+  page.run('runRuleOperation(done=>botResolveTriggerIcons(0,sample("recover"),done))');
+  ruleButton(page,"コスト0以下のキャラを手札へ");
+  ruleButton(page,"1．黎明の刻 レイス");
+  assert.equal(page.run('own.hand.at(-1)?.uid'),"zero");
+  assert.equal(page.run('own.clock.at(-1)?.uid'),"top");
+  assert.equal(page.run('own.stock.at(-1).uid'),"recover");
+});
+
+test("チャンスはトリガー札を控え室に置き、公開した2枚を選んだ行き先へ移す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const chance=card("031","chance",true);
+    own.deck.push(card("001","reserve"),card("001","hand"),card("001","stock"));
+    runRuleOperation(done=>botResolveTriggerIcons(0,chance,done,{icons:["チャンス"]}));
+  `);
+  assert.equal(page.run('own.waiting.at(-1).uid'),"chance");
+  ruleButton(page,"2枚");
+  ruleButton(page,"確認して進む");
+  ruleButton(page,"1．黎明の刻 レイス");
+  assert.equal(page.run('own.stock.map(c=>c.uid).join()'),"stock");
+  assert.equal(page.run('own.stock[0].faceUp'),false);
+  assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"hand");
+  assert.equal(page.run('own.deck.at(-1).uid'),"reserve");
+});
+
+test("フォーカスは作品に関係なくイベントか 0 コストのキャラだけを回収できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const event={...card("001","event"),id:"SFN/S128-021"};
+    own.waiting.push(event,card("003","paid"),card("031","cx",true));
+    own.deck.push(card("001","reserve"));
+    runRuleOperation(done=>botResolveTriggerIcons(0,card("031","focus",true),done,{icons:["フォーカス"]}));
+  `);
+  assert.doesNotMatch(page.get("dialogBody").children.map(el=>el.textContent).join(),/凱旋歌/);
+  ruleButton(page,"1．銅像の錆を綺麗に取る魔法");
+  assert.equal(page.run('own.hand.at(-1).uid'),"event");
+  assert.equal(page.run('own.stock.at(-1).uid'),"focus");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"paid,cx");
+});
+
+test("カード固有の効果定義がなくても宝は手札へ戻り、ストックを断れる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const treasure={...card("","treasure",true),id:"ORG/S01-002"};
+    own.deck.push(card("001","reserve"));
+    runRuleOperation(done=>botResolveTriggerIcons(0,treasure,done,{icons:["トレジャー"]}));
+  `);
+  assert.equal(page.run('own.hand.at(-1)?.uid'),"treasure");
+  ruleButton(page,"ストックに置かない");
+  assert.equal(page.run('own.deck.at(-1)?.uid'),"reserve");
+  assert.equal(page.run('own.stock.length'),0);
 });

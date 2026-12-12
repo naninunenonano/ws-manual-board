@@ -27,3 +27,5 @@ button:disabled { opacity: .55; }
   .preview { position: static; }
   canvas { width: min(100%, 255px); }
 }
+
+[data-character][hidden] { display: none; }

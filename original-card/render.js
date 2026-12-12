@@ -139,23 +139,23 @@ const OriginalCardArt = (() => {
     return lines;
   }
 
-  function ability(ctx, content) {
+  function ability(ctx, content, {left = 18, right = 382, bottom = 488, maxHeight = 171} = {}) {
     if (!content.trim()) return true;
     let lines;
     let size = 12;
     for (; size >= 10; size--) {
-      lines = wrap(ctx, content, 350, size);
-      if (lines.length * (size + 1.5) <= 171) break;
+      lines = wrap(ctx, content, right - left - 14, size);
+      if (lines.length * (size + 1.5) <= maxHeight) break;
     }
     size = Math.max(10, size);
-    const fits = lines.length * (size + 1.5) <= 171;
-    if (!fits) lines = [...lines.slice(0, 13), [{text: "…", width: size}]];
+    const fits = lines.length * (size + 1.5) <= maxHeight;
+    if (!fits) lines = [...lines.slice(0, Math.floor(maxHeight / (size + 1.5)) - 1), [{text: "…", width: size}]];
     const height = Math.max(34, lines.length * (size + 1.5) + 12);
-    const top = 488 - height;
-    path(ctx, [[18, top+5], [23, top], [376, top], [382, top+6], [382, 488], [18, 488]],
+    const top = bottom - height;
+    path(ctx, [[left, top+5], [left+5, top], [right-6, top], [right, top+6], [right, bottom], [left, bottom]],
       "#f8f6efeb", "#a7bfd1");
     lines.forEach((line, i) => {
-      let x = 25;
+      let x = left + 7;
       const y = top + 7 + (i + .5) * (size + 1.5);
       for (const part of line) {
         if (part.symbol) OriginalCardSymbols.draw(ctx, part.symbol, x + part.width/2, y, size * .96, soul);
@@ -194,18 +194,44 @@ const OriginalCardArt = (() => {
     text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, dark, "center");
   }
 
+  function climaxFace(ctx, card, palette) {
+    const [dark, middle, light] = palette;
+    const paint = gradient(ctx, 350, 400, [[0, light], [.36, middle], [.65, dark], [1, middle]]);
+    path(ctx, [[0, 368], [212, 368], [223, 350], [538, 350], [559, 369], [559, 400], [0, 400]], paint);
+    path(ctx, [[218, 365], [231, 352], [536, 352], [545, 362], [545, 380], [217, 380]],
+      dark, light, 1.5);
+    text(ctx, card.cardNumber + " " + card.rarity, 230, 367, 102, 'bold 9px ' + sans, "#fff");
+    text(ctx, card.name, 339, 367, 199, 'bold 19px ' + serif, "#fff");
+    text(ctx, "ORIGINAL CLIMAX", 378, 391, 148, 'bold 8px ' + sans, "#fff", "center");
+    card.triggers.forEach((label, i) => {
+      ctx.save();
+      ctx.translate(38, 34 + 44 * i);
+      // On a landscape CX the mark is rotated from its portrait orientation.
+      ctx.rotate(-Math.PI / 2);
+      OriginalCardSymbols.draw(ctx, label, 0, 0, 46, soul);
+      ctx.restore();
+    });
+    return ability(ctx, card.sourceText, {left: 13, right: 207, bottom: 383, maxHeight: 210});
+  }
+
   function draw(canvas, card, art) {
+    const climax = card.type === "climax";
+    const width = climax ? 559 : 400;
+    const height = climax ? 400 : 559;
+    if (canvas.width !== width * 2) canvas.width = width * 2;
+    if (canvas.height !== height * 2) canvas.height = height * 2;
     const ctx = canvas.getContext("2d");
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     const palette = colors[card.color];
-    ctx.fillStyle = gradient(ctx, 0, 559, [[0, "#354b60"], [.5, "#253544"], [1, "#111d2a"]]);
-    ctx.fillRect(0, 0, 400, 559);
+    ctx.fillStyle = gradient(ctx, 0, height, [[0, "#354b60"], [.5, "#253544"], [1, "#111d2a"]]);
+    ctx.fillRect(0, 0, width, height);
     if (art) {
-      const scale = Math.max(400 / art.width, 559 / art.height);
-      const width = art.width * scale;
-      const height = art.height * scale;
-      ctx.drawImage(art, (400-width)/2, (559-height)/2, width, height);
+      const scale = Math.max(width / art.width, height / art.height);
+      const artWidth = art.width * scale;
+      const artHeight = art.height * scale;
+      ctx.drawImage(art, (width-artWidth)/2, (height-artHeight)/2, artWidth, artHeight);
     }
+    if (climax) return climaxFace(ctx, card, palette);
     badge(ctx, "LEVEL", card.level, 42, 19, palette[0], 16);
     badge(ctx, "COST", card.cost, 79, 15, "#384657", 101);
     card.triggers.forEach((label, i) => {

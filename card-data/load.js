@@ -2,10 +2,22 @@
 
 const WSFormalCards = (() => {
   const find = (catalog,number) => CardCatalog.findCard(catalog.cards,number);
-  async function load() {
-    const response = await fetch("card-data/catalog.json",{cache:"no-cache"});
-    if (!response.ok) throw Error("正式カードデータを読み込めません（HTTP "+response.status+"）");
+  async function readCatalog(path) {
+    const response = await fetch(path,{cache:"no-cache"});
+    if (!response.ok) throw Error("カードデータを読み込めません（HTTP "+response.status+"）");
     return CardCatalog.checked(CardCatalog.parseJson(await response.text()),{formal:true});
+  }
+  async function load({includeOriginal=false}={}) {
+    if (!includeOriginal) return readCatalog("card-data/catalog.json");
+    const [official,original]=await Promise.all([
+      readCatalog("card-data/catalog.json"),
+      readCatalog("card-data/original-catalog.json")
+    ]);
+    const seen=new Set(official.cards.flatMap(CardCatalog.cardNumbers));
+    if (original.cards.some(card=>CardCatalog.cardNumbers(card).some(number=>seen.has(number)))) {
+      throw Error("オリジナルカード番号が正式カードと重複しています");
+    }
+    return {...official,cards:[...official.cards,...original.cards]};
   }
   function review(effect) {
     if (effect.implementationStatus!=="unimplemented" && (!effect.type || !effect.timing || effect.optional==null || effect.steps==null || ["conditions","costs","choices"].some(key=>effect[key]===null))) {

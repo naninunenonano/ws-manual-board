@@ -716,20 +716,6 @@ function frierenExpansionDamageCancel(target,source,result,done){
   stellaConfirm(target,"メトーデの効果で相手に3ダメージ？",use=>
     use?sfnDamage(target,[3],done,opposite):done());
 }
-function frierenExpansionTrigger(p,trigger,done){
-  const board=players[p],icons=botTriggerIcons(p,trigger);
-  const icon=icons.find(x=>["フォーカス","ドロー","ゲート"].includes(x));
-  const gateEvent=board.waiting.some(c=>frierenIs(c,"S136-095"));
-  if(!icon||!(/^(SFN|OSK)\//.test(trigger.id)||icon==="ゲート"&&gateEvent))return false;
-  if(icon==="ドロー"){
-    stellaConfirm(p,"ドロー・1枚引く？",use=>use?stellaDraw(p,1,done):done());
-    return true;
-  }
-  const filter=icon==="フォーカス"?c=>sfnEvent(c)||sfnCharacter(c)&&botDefinition(c).stats.cost<=0:
-    c=>c.cx||frierenIs(c,"S136-095");
-  stellaSalvage(p,filter,done);
-  return true;
-}
 function frierenExpansionChoiceIcons(p,card,icons){
   if(![ "S128-002","S128-011","S128-010" ].some(n=>frierenIs(card,n))||!frierenNamedCx(p,"S128-023"))return icons;
   const support=stellaStage(p).some(source=>frierenIs(source,"S128-013")&&frierenOther(p,source).length>=2);
