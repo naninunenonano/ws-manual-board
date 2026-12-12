@@ -27,3 +27,19 @@ button:disabled { opacity: .55; }
   .preview { position: static; }
   canvas { width: min(100%, 255px); }
 }
+
+[data-character][hidden] { display: none; }
+
+.trigger-reminder {
+  padding: 10px 12px;
+  border: 1px solid #53647d;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.trigger-reminder output {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

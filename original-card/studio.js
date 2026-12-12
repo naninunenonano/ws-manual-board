@@ -15,6 +15,8 @@ const field = key => form.elements.namedItem(key);
 const triggerFields = ["trigger", "trigger2"];
 const symbolPicker = document.querySelector("#text-symbol");
 const abilityField = field("sourceText");
+const reminder = document.querySelector("#trigger-reminder");
+const reminderText = document.querySelector("#trigger-reminder-text");
 for (const key of triggerFields) {
   for (const label of Object.keys(OriginalCardSymbols.triggers)) field(key).add(new Option(label));
 }
@@ -28,16 +30,17 @@ let request = 0;
 let fits = true;
 
 function readCard() {
+  const type = field("type").value;
   return {
     schemaVersion: 1,
-    type: "character",
+    type,
     cardNumber: field("cardNumber").value.trim().toUpperCase(),
     name: field("name").value.trim(),
     color: field("color").value || "青",
     rarity: field("rarity").value.trim(),
-    stats: Object.fromEntries(Object.keys(stats).map(key => [key, field(key).valueAsNumber])),
+    stats: type === "character" ? Object.fromEntries(Object.keys(stats).map(key => [key, field(key).valueAsNumber])) : {},
     triggers: triggerFields.map(key => field(key).value).filter(Boolean),
-    traits: traitFields.map(key => field(key).value.trim()).filter(Boolean),
+    traits: type === "character" ? traitFields.map(key => field(key).value.trim()).filter(Boolean) : [],
     sourceText: field("sourceText").value,
     artwork: artwork?.data ?? null
   };
@@ -46,8 +49,15 @@ function readCard() {
 function update(message = "") {
   const card = readCard();
   preview.setAttribute("aria-label", card.name || "カードプレビュー");
+  const explanation = OriginalCardSymbols.triggerReminder(card);
+  reminder.hidden = !explanation;
+  if (reminderText.textContent !== explanation) reminderText.textContent = explanation;
   fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image);
   form.querySelectorAll("input, select, textarea").forEach(input => {input.disabled = pending;});
+  form.querySelectorAll("[data-character]").forEach(group => {
+    group.hidden = card.type !== "character";
+    group.querySelectorAll("input").forEach(input => {input.disabled = group.hidden || pending;});
+  });
   remove.disabled = !artwork || pending;
   exportPng.disabled = pending || !fits;
   save.disabled = pending;
@@ -57,9 +67,9 @@ function update(message = "") {
 
 function validate(card) {
   const shortText = (value, limit) => typeof value === "string" && value.length <= limit;
-  const validStats = Object.entries(stats).every(([key, max]) =>
+  const validStats = card?.type === "climax" || Object.entries(stats).every(([key, max]) =>
     Number.isInteger(card?.stats?.[key]) && card.stats[key] >= 0 && card.stats[key] <= max);
-  if (card?.schemaVersion !== 1 || card.type !== "character" ||
+  if (card?.schemaVersion !== 1 || !["character", "climax"].includes(card.type) ||
       !shortText(card.cardNumber, 32) || !/^[A-Z0-9]+\/[A-Z0-9]+-[A-Z0-9]+$/i.test(card.cardNumber) ||
       !shortText(card.name, 100) || !card.name.trim() ||
       !shortText(card.rarity, 12) || !card.rarity.trim() ||
@@ -87,8 +97,8 @@ async function loadCard(card, current) {
   const image = card.artwork ? await decode(card.artwork) : null;
   if (current !== request) return;
   artwork = image ? {image, data: card.artwork} : null;
-  for (const key of ["name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
-  for (const key of Object.keys(stats)) field(key).value = card.stats[key];
+  for (const key of ["type", "name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
+  if (card.type === "character") for (const key of Object.keys(stats)) field(key).value = card.stats[key];
   triggerFields.forEach((key, i) => {field(key).value = card.triggers[i] ?? "";});
   traitFields.forEach((key, i) => {field(key).value = card.traits[i] ?? "";});
   artworkInput.value = "";
@@ -120,15 +130,13 @@ artworkInput.addEventListener("change", () => {
     try {
       const source = await decode(url);
       const canvas = document.createElement("canvas");
-      canvas.width = 800;
-      canvas.height = 1118;
-      const scale = Math.max(canvas.width/source.naturalWidth, canvas.height/source.naturalHeight);
-      const width = source.naturalWidth * scale;
-      const height = source.naturalHeight * scale;
+      const scale = Math.min(1, 1118 / Math.max(source.naturalWidth, source.naturalHeight));
+      canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#253544";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(source, (canvas.width-width)/2, (canvas.height-height)/2, width, height);
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
       const data = canvas.toDataURL("image/jpeg", .92);
       const image = await decode(data);
       if (current === request) artwork = {image, data};

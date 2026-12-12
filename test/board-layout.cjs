@@ -21,7 +21,8 @@ const files = new Map([
   ["/card-images.js",["card-images.js","application/javascript"]],
   ["/online-match.js",["online-match.js","text/javascript"]],
   ...["auto-rules.js","stella-effects.js","persona-effects.js","frieren-effects.js","frieren-expansion.js","oshi-effects.js","sby-effects.js","lily-effects.js","navel-effects.js","purple-effects.js","sakura-effects.js","prd-effects.js","thp-effects.js","mjs-effects.js","gbf-effects.js","bot-match.js","bot-deck-editor.js","card-catalog.js","effects/engine.js","card-data/load.js"].map(file=>["/"+file,[file,"text/javascript"]]),
-  ["/card-data/catalog.json",["card-data/catalog.json","application/json"]]
+  ["/card-data/catalog.json",["card-data/catalog.json","application/json"]],
+  ["/card-data/original-catalog.json",["card-data/original-catalog.json","application/json"]]
 ]);
 
 async function main() {

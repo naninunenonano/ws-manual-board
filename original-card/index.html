@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>オリジナルカード作成</title>
-<link rel="stylesheet" href="studio.css">
-<script src="symbols.js" defer></script>
-<script src="render.js" defer></script>
-<script src="studio.js" defer></script>
+<link rel="stylesheet" href="studio.css?v=0.171.1">
+<script src="symbols.js?v=0.171.1" defer></script>
+<script src="render.js?v=0.171.1" defer></script>
+<script src="studio.js?v=0.171.1" defer></script>
 </head>
 <body>
 <main>
@@ -22,19 +22,20 @@
     <p id="status" role="status"></p>
   </section>
   <form id="card">
+    <label>カード種別<select name="type"><option value="character">キャラ</option><option value="climax">CX</option></select></label>
     <label>カード名<input name="name" maxlength="100" required></label>
     <div class="fields">
       <label>カード番号<input name="cardNumber" maxlength="32" pattern="[A-Za-z0-9]+/[A-Za-z0-9]+-[A-Za-z0-9]+" autocapitalize="characters" spellcheck="false" required></label>
       <label>レアリティ<input name="rarity" maxlength="12" required></label>
       <label>色<select name="color"><option>青</option><option>黄</option><option>緑</option><option>赤</option></select></label>
-      <label>トリガー<select name="trigger"><option value="">なし</option></select></label>
-      <label>トリガー2<select name="trigger2"><option value="">なし</option></select></label>
-      <label>レベル<input name="level" type="number" min="0" max="9" required></label>
-      <label>コスト<input name="cost" type="number" min="0" max="9" required></label>
-      <label>パワー<input name="power" type="number" min="0" max="999999" required></label>
-      <label>ソウル<input name="soul" type="number" min="0" max="9" required></label>
+      <label>トリガー<select id="trigger" name="trigger"><option value="">なし</option></select></label>
+      <label>トリガー2<select id="trigger2" name="trigger2"><option value="">なし</option></select></label>
+      <label data-character>レベル<input name="level" type="number" min="0" max="9" required></label>
+      <label data-character>コスト<input name="cost" type="number" min="0" max="9" required></label>
+      <label data-character>パワー<input name="power" type="number" min="0" max="999999" required></label>
+      <label data-character>ソウル<input name="soul" type="number" min="0" max="9" required></label>
     </div>
-    <fieldset>
+    <fieldset data-character>
       <legend>特徴（空欄は非表示）</legend>
       <div class="traits">
         <label>特徴1<input name="trait1" maxlength="36"></label>
@@ -43,6 +44,10 @@
       </div>
     </fieldset>
     <label>能力テキスト<textarea name="sourceText" rows="5" maxlength="1200"></textarea></label>
+    <section id="trigger-reminder" class="trigger-reminder" aria-labelledby="trigger-reminder-label" hidden>
+      <div id="trigger-reminder-label">自動で入るトリガー説明</div>
+      <output id="trigger-reminder-text" for="trigger trigger2"></output>
+    </section>
     <div class="file-row">
       <label>能力文に挿入<select id="text-symbol"></select></label>
       <button type="button" id="insert-symbol">挿入</button>

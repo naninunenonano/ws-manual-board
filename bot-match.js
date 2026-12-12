@@ -7,7 +7,7 @@ const botDeck={title:"Bot練習デッキ",cards:Array.from({length:13},(_,i)=>({
   id:"BOT/W000-"+String(i+1).padStart(3,"0"),num:i===10?2:4,cx:i>=11
 }))};
 let botCatalog;
-const botCatalogReady=typeof WSFormalCards!=="undefined"?WSFormalCards.load().then(data=>{
+const botCatalogReady=typeof WSFormalCards!=="undefined"?WSFormalCards.load({includeOriginal:true}).then(data=>{
   botCatalog=data;
   if(match?.bot&&isMatchActive())updateBoard();
 }).catch(()=>{}):Promise.resolve();
@@ -510,17 +510,156 @@ function botResolveWind(p,done){
   });
   deckButton(body,"戻さない",()=>{closeResolution();done()});
 }
-function botResolveTriggerIcons(p,trigger,done){
-  const icons=botTriggerIcons(p,trigger);
-  if(!icons.includes("風")){botTriggerEffect(p,trigger,done);return}
-  const windFirst=()=>botResolveWind(p,()=>botTriggerEffect(p,trigger,done));
-  if(p===1||!icons.includes("トレジャー")){windFirst();return}
-  const treasureFirst=()=>botTriggerEffect(p,trigger,()=>botResolveWind(p,done));
-  const body=showResolution("トレジャーと風の解決順を選ぶ",[trigger]);
-  deckButton(body,"風から解決",()=>{closeResolution();windFirst()});
-  deckButton(body,"トレジャーから解決",()=>{closeResolution();treasureFirst()});
+function botRecoverTrigger(p,title,eligible,done){
+  const board=players[p];
+  const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(eligible));
+  stellaChoose(p,title,candidates,card=>{
+    if(card)stellaMove(board,"waiting",card,"hand");
+    done();
+  },{optional:true});
 }
-function botResolveAttackTrigger(p,trigger,attacker,done){
+
+function botTriggerReveal(p,title,max,done,choose){
+  const board=players[p];
+  sfnNumber(p,title+"・公開する枚数",Math.min(max,board.deck.length),count=>{
+    const cards=count?board.deck.slice(-count).reverse():[];
+    stellaShow(p,title+"・公開した山札",cards,()=>{
+      if(cards.length)choose(cards,()=>resolveBoardRules(p,done));
+      else done();
+    });
+  },done);
+}
+
+// The context owns the revealed card until a trigger moves it or it goes to stock.
+function botResolveTriggerIcon(p,icon,context,done){
+  const board=players[p];
+  const costZero=card=>sfnCharacter(card)&&botEffectCard(card).cost===0;
+  switch(icon){
+    case "ソウル":{
+      const source=context.attacker();
+      if(source)autoRuleAddTurnStat(source,"soul",1);
+      done();return;
+    }
+    case "ショット":{
+      const source=context.attacker();
+      if(source)source.pendingShotTriggers=(source.pendingShotTriggers??0)+1;
+      done();return;
+    }
+    case "風":
+    case "リターン":
+      botResolveWind(p,done);return;
+    case "スタンバイ":
+      oshiStandby(p,done);return;
+    case "チョイス":
+      frierenChoiceTrigger(p,done);return;
+    case "カムバック":
+      botRecoverTrigger(p,"カムバック・控え室から手札に戻すキャラ",sfnCharacter,done);return;
+    case "ゲート":
+      botRecoverTrigger(p,"ゲート・控え室から手札に戻すカード",c=>c.cx||frierenIs(c,"S136-095"),done);return;
+    case "プール":
+      stellaConfirm(p,"山札の上を1枚ストックに置く？",use=>use?sfnStockTop(p,1,done):done());return;
+    case "ドロー":
+      stellaConfirm(p,"ドローのトリガーで1枚引く？",use=>use?stellaDraw(p,1,done):done());return;
+    case "トレジャー":{
+      context.moveTrigger("hand");
+      if(p===1){sfnStockTop(p,1,done);return}
+      const body=showResolution("トレジャー・山札の上をストックに置く？",context.trigger?[context.trigger]:[]);
+      if(board.deck.length)deckButton(body,"ストックに置く",()=>{closeResolution();sfnStockTop(p,1,done)});
+      deckButton(body,"ストックに置かない",()=>{closeResolution();done()});
+      return;
+    }
+    case "チャンス":
+      context.moveTrigger("waiting");
+      resolveBoardRules(p,()=>botTriggerReveal(p,"チャンス",2,done,(cards,next)=>{
+        stellaChoose(p,"チャンス・ストックに置くカード",cards,pick=>{
+          for(const card of cards)stellaMove(board,"deck",card,card===pick?"stock":"hand");
+          next();
+        });
+      }));return;
+    case "ディスカバリー":
+      botTriggerReveal(p,"ディスカバリー",3,done,(cards,next)=>{
+        const candidates=autoRuleBotOrderOpening(p,cards.filter(sfnCharacter));
+        stellaChoose(p,"手札に加えるキャラ",candidates,pick=>{
+          for(const card of cards)stellaMove(board,"deck",card,card===pick?"hand":"waiting");
+          next();
+        },{optional:true});
+      });return;
+    case "フォーカス":
+      botRecoverTrigger(p,"フォーカス・控え室から手札に戻すカード",c=>sfnEvent(c)||costZero(c),done);return;
+    case "リカバリー":{
+      const actions=[];
+      if(board.clock.length)actions.push(["クロックの一番下を控え室へ",()=>{
+        botMove(board,"clock",0,"waiting");done();
+      }]);
+      if(board.waiting.some(costZero))actions.push(["コスト0以下のキャラを手札へ",()=>
+        botRecoverTrigger(p,"リカバリー・控え室から手札に戻すキャラ",costZero,done)]);
+      sfnChoice(p,"リカバリー・行う効果を選ぶ",actions,done,{optional:true});
+      return;
+    }
+    default:done();
+  }
+}
+
+function botResolveTriggerIcons(p,trigger,done,{attacker=()=>null,icons=botTriggerIcons(p,trigger)}={}){
+  const board=players[p];
+  let inResolution=true;
+  const context={trigger,attacker,moveTrigger(to){
+    if(!inResolution)return;
+    inResolution=false;
+    trigger.faceUp=to!=="stock";
+    board[to].push(trigger);
+  }};
+  const passive=icons.filter(icon=>icon==="ソウル");
+  const choices=icons.filter(icon=>icon!=="ソウル");
+  for(const icon of passive)botResolveTriggerIcon(p,icon,context,()=>{});
+
+  const definition=botDefinition(trigger);
+  // Existing guided salvage definitions specify their own targeting and UI.
+  const effect=definition?.effects?.find(item=>item.type==="trigger"&&item.timing==="on_trigger"&&item.steps?.length);
+  const programmedTreasure=effect?.steps.some(step=>step.handler==="treasureTrigger");
+  const programmedIcon=programmedTreasure?"トレジャー":effect?.steps.some(step=>step.handler==="selectCards")&&
+    choices.find(icon=>icon==="カムバック"||icon==="ゲート");
+  let usedProgram=false;
+
+  function finish(){
+    context.moveTrigger("stock");
+    resolveBoardRules(p,done);
+  }
+  function next(remaining){
+    if(!remaining.length){finish();return}
+    const resolveAt=index=>{
+      const rest=remaining.slice();
+      const [icon]=rest.splice(index,1);
+      const advance=()=>next(rest);
+      // The Frieren spell is also a legal Gate target for any title.
+      const extraGateTarget=icon==="ゲート"&&board.waiting.some(c=>frierenIs(c,"S136-095"));
+      if(!usedProgram&&icon===programmedIcon&&!extraGateTarget&&(!programmedTreasure||inResolution)){
+        usedProgram=true;
+        if(programmedTreasure)context.moveTrigger("waiting");
+        botGuide(trigger,effect,success=>{
+          if(programmedTreasure&&!success)stellaMove(board,"waiting",trigger,"hand");
+          resolveBoardRules(p,advance);
+        },p);
+      }else botResolveTriggerIcon(p,icon,context,advance);
+    };
+    if(p===1||remaining.every(icon=>icon===remaining[0])){
+      const wind=remaining.indexOf("風");
+      resolveAt(p===1&&wind>=0?wind:0);
+      return;
+    }
+    const treasureWind=remaining.length===2&&remaining.includes("風")&&remaining.includes("トレジャー");
+    const body=showResolution(treasureWind?"トレジャーと風の解決順を選ぶ":"トリガーの解決順を選ぶ",[trigger]);
+    remaining.forEach((icon,index)=>deckButton(body,icon+"から解決",()=>{
+      closeResolution();resolveAt(index);
+    }));
+  }
+  if(!isAutoRules()&&p===0&&choices.every(icon=>icon==="ショット")){
+    const body=showResolution("トリガーチェック",[trigger]);
+    deckButton(body,"ストックに置く",()=>{closeResolution();next(choices)});
+  }else next(choices);
+}
+
+function botResolveAttackTrigger(p,trigger,attacker,done,icons=botTriggerIcons(p,trigger)){
   botResolveTriggerIcons(p,trigger,()=>{
     const source=attacker();
     const frieren=[...frierenTriggerActions(p,trigger,attacker),...thpTriggerActions(p,trigger)];
@@ -545,7 +684,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done){
       run:next=>botStockAndLootTrigger(p,next)
     });
     botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source,trigger),...sbyTriggerActions(p),...stellaMemoryActions(p),...frieren],done);
-  });
+  },{attacker,icons});
 }
 
 function botStockAndLootTrigger(p,done){
@@ -1024,7 +1163,7 @@ function botAbilityDamage(target,amount,done,source){
   }
   botDamage(target,amount,result=>{
     autoRuleCollectDirectDamage(target,source,result);
-    oshiRrDamageCancel(target,source,result,()=>autoRuleResolveShots(target,source,result,()=>done(result)));
+    oshiRrDamageCancel(target,source,result,()=>autoRuleResolveShots(source,result,()=>done(result)));
   });
 }
 function botDamage(target,amount,done){
@@ -1090,20 +1229,19 @@ function botHumanAttack(p,zone,index){
     function afterEffects(){
       const attacker=board[zone].find(c=>c.uid===uid);
       if(!attacker){done();return}
-      let triggerSouls=0;
       function damage(){
         const body=showResolution("ダメージ枚数を決める",[]);
         const current=board[zone].find(card=>card.uid===uid);
         if(!current){closeResolution();done();return}
-        const attack=botStats(p,current),n=(attack.soul??1)+(defender?0:1)+triggerSouls;
+        const attack=botStats(p,current),n=(attack.soul??1)+(defender?0:1);
         const amount=deckSelect(50,n),zero=document.createElement("option");
         zero.value=0;zero.textContent="0枚";amount.prepend(zero);
         body.append(document.createTextNode(defender?"フロントアタック":"ダイレクトアタック"),amount);
         deckButton(body,"ダメージを与える",()=>{
           closeResolution();
-          botDamage(1-p,Number(amount.value),()=>{
+          botDamage(1-p,Number(amount.value),result=>autoRuleResolveShots(current,result,()=>{
             autoRuleResolveReversals(botBattle(p,zone,uid,defender?.uid)??[],done);
-          });
+          }));
         });
       }
       function check(remaining){
@@ -1111,7 +1249,6 @@ function botHumanAttack(p,zone,index){
         let trigger;
         botRevealTop(p,card=>{trigger=card},found=>{
           if(!found){damage();return}
-          if(triggerChecks>1)triggerSouls+=botDefinition(trigger)?.triggers?.filter(icon=>icon==="ソウル").length??0;
           botResolveAttackTrigger(p,trigger,()=>board[zone].find(c=>c.uid===uid),()=>check(remaining-1));
         });
       }
@@ -1121,70 +1258,23 @@ function botHumanAttack(p,zone,index){
   });
 }
 
-function botTriggerEffect(p,trigger,done){
-  const board=players[p];
-  function stock(){trigger.faceUp=false;board.stock.push(trigger);done()}
-  if(frierenExpansionTrigger(p,trigger,stock))return;
-  const effect=botDefinition(trigger)?.effects?.find(item=>item.type==="trigger"&&item.timing==="on_trigger");
-  if(effect?.steps){
-    const includesTrigger=effect.steps.some(step=>step.handler==="treasureTrigger");
-    if(includesTrigger){trigger.faceUp=true;board.waiting.push(trigger)}
-    botGuide(trigger,effect,success=>{
-      if(!includesTrigger){trigger.faceUp=false;board.stock.push(trigger)}
-      else if(!success){
-        const index=board.waiting.findIndex(card=>card.uid===trigger.uid);
-        if(index>=0)botMove(board,"waiting",index,"stock");
-      }
-      resolveBoardRules(p,done);
-    },p);
-    return;
-  }
-  if(botTriggerIcons(p,trigger).includes("カムバック")){
-    const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(sfnCharacter));
-    stellaChoose(p,"カムバック・控え室から手札に戻すキャラ",candidates,card=>{
-      if(card)stellaMove(board,"waiting",card,"hand");
-      stock();
-    },{optional:true});
-    return;
-  }
-  if(botTriggerIcons(p,trigger).includes("スタンバイ")){oshiStandby(p,stock);return}
-  if(botTriggerIcons(p,trigger).includes("チョイス")){frierenChoiceTrigger(p,stock);return}
-  if(botTriggerIcons(p,trigger).includes("プール")){
-    stellaConfirm(p,"山札の上を1枚ストックに置く？",use=>use?sfnStockTop(p,1,stock):stock());
-    return;
-  }
-  if(botTriggerIcons(p,trigger).includes("ドロー")){
-    stellaConfirm(p,"ドローのトリガーで1枚引く？",use=>use?stellaDraw(p,1,stock):stock());
-    return;
-  }
-  if(botTriggerIcons(p,trigger).includes("ディスカバリー")){
-    sfnNumber(p,"ディスカバリー・公開する枚数",Math.min(3,board.deck.length),count=>{
-      if(!count){stock();return}
-      const cards=board.deck.slice(-count).reverse();
-      stellaShow(p,"ディスカバリー・公開した山札",cards,()=>{
-        const candidates=autoRuleBotOrderOpening(p,cards.filter(sfnCharacter));
-        stellaChoose(p,"手札に加えるキャラ",candidates,pick=>{
-          for(const card of cards)stellaMove(board,"deck",card,card===pick?"hand":"waiting");
-          resolveBoardRules(p,stock);
-        },{optional:true});
-      });
-    },stock);
-    return;
-  }
-  if(isAutoRules()){stock();return}
-  const body=showResolution("トリガーチェック",[trigger]);
-  deckButton(body,"ストックに置く",()=>{closeResolution();stock()});
-}
-
 function botAttack(zone){
   const attacker=players[1][zone].at(-1),defender=players[0][zone].at(-1);
+  const current=()=>players[1][zone].find(card=>card.uid===attacker.uid);
   attacker.orientation=90;
   runRuleOperation(done=>{
-    botRevealTop(1,card=>{card.faceUp=false;players[1].stock.push(card)},()=>{
-      const amount=(botStats(1,attacker).soul??1)+(defender?0:1);
-      botDamage(0,amount,()=>{
-        autoRuleResolveReversals(botBattle(1,zone,attacker.uid,defender?.uid)??[],done);
-      });
+    function damage(){
+      const active=current();
+      if(!active){done();return}
+      const amount=(botStats(1,active).soul??1)+(defender?0:1);
+      botDamage(0,amount,result=>autoRuleResolveShots(active,result,()=>{
+        autoRuleResolveReversals(botBattle(1,zone,active.uid,defender?.uid)??[],done);
+      }));
+    }
+    let trigger;
+    botRevealTop(1,card=>{trigger=card},found=>{
+      if(found)botResolveAttackTrigger(1,trigger,current,damage);
+      else damage();
     });
   });
 }

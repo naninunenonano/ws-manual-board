@@ -1048,15 +1048,16 @@ function autoRuleOpposingDamageBlocked(target,source){
 }
 let autoRuleFrontBattle;
 let autoRuleDirectAttack;
-function autoRuleResolveShots(target,source,result,done){
-  const attacker=source&&stellaStage(1-target).find(card=>card.uid===source.uid);
+function autoRuleResolveShots(source,result,done){
+  const owner=source?players.findIndex((_,p)=>stellaStage(p).some(card=>card.uid===source.uid)):-1;
+  const attacker=owner<0?null:stellaStage(owner).find(card=>card.uid===source.uid);
   const count=attacker?.pendingShotTriggers??0;
   if(!count||!result.cards.length){done();return}
   delete attacker.pendingShotTriggers;
   function next(left){
-    if(!left||players[target].level.length>=4||!isMatchActive()){done();return}
+    if(!left||players.some(board=>board.level.length>=4)||!isMatchActive()){done();return}
     autoRuleLog("ショット・1ダメージ");
-    botAbilityDamage(target,1,()=>next(left-1),source);
+    botAbilityDamage(1-owner,1,()=>next(left-1),source);
   }
   next(result.cancelled?count:0);
 }
@@ -1126,7 +1127,7 @@ function autoRuleAttack(p,zone,uid,type){
         botDamage(1-p,amount,result=>{
           uncancelled||=!result.cancelled&&result.cards.length>0;
           autoRuleCollectDirectDamage(1-p,active,result);
-          oshiRrDamageCancel(1-p,active,result,()=>autoRuleResolveShots(1-p,active,result,()=>checkpoint(battle)));
+          oshiRrDamageCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(battle)));
         });
         return;
       }
@@ -1136,7 +1137,7 @@ function autoRuleAttack(p,zone,uid,type){
         botDamage(1-p,1,result=>{
           uncancelled||=!result.cancelled&&result.cards.length>0;
           autoRuleCollectDirectDamage(1-p,active,result);
-          oshiRrDamageCancel(1-p,active,result,()=>autoRuleResolveShots(1-p,active,result,()=>checkpoint(()=>repeat(left-1))));
+          oshiRrDamageCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(()=>repeat(left-1))));
         });
       }
       repeat(amount);
@@ -1158,15 +1159,9 @@ function autoRuleAttack(p,zone,uid,type){
         const icons=botTriggerIcons(p,revealed);
         const souls=icons.filter(icon=>icon==="ソウル").length;
         function resolve(){
-          const active=current();
-          if(active){
-            autoRuleAddTurnStat(active,"soul",souls);
-            const shots=icons.filter(icon=>icon==="ショット").length;
-            if(shots)active.pendingShotTriggers=(active.pendingShotTriggers??0)+shots;
-          }
           recordBotBattleAction("トリガーチェック"+(souls?"・ソウル＋"+souls:""),p,[revealed]);
           autoRuleLog("トリガー "+stellaName(revealed)+(souls?"（ソウル＋"+souls+"）":""),false);
-          botResolveAttackTrigger(p,revealed,current,()=>checkpoint(()=>trigger(remaining-1)));
+          botResolveAttackTrigger(p,revealed,current,()=>checkpoint(()=>trigger(remaining-1)),icons);
         }
         if(!isDeckMirror(match.bot.scenario)){resolve();return}
         const body=showResolution((p===side?"自分":"Bot")+"のトリガーチェック",[revealed]);
