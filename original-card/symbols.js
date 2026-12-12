@@ -50,8 +50,11 @@ const OriginalCardSymbols = (() => {
       ["#a6dffd", "m13 6 3-3 5 1 2 5-4 3z"]
     ],
     フォーカス: [
-      ["#db801f", "M12 1l3 4 5-1-1 5 4 3-4 3 1 5-5-1-3 4-3-4-5 1 1-5-4-3 4-3-1-5 5 1z"],
-      ["#ffdb67", "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"]
+      ["#f99b18", "M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22z"],
+      ["#ffd54c", "M12 12V2a10 10 0 0 1 7.07 2.93zM12 12H2a10 10 0 0 1 2.93-7.07zM12 12l-7.07 7.07A10 10 0 0 1 2 12z", false],
+      ["#ed7416", "M12 12h10A10 10 0 0 1 12 22z", false],
+      ["#fff3c9", "M11.5 2h1v20h-1zM2 11.5h20v1H2zM4.6 5.3l.7-.7 14.1 14.1-.7.7zM4.6 18.7 18.7 4.6l.7.7L5.3 19.4z", false],
+      ["#e8e3cb", "M12 10.35a1.65 1.65 0 1 1 0 3.3 1.65 1.65 0 0 1 0-3.3z", false]
     ],
     リカバリー: [
       ["#3a9b64", "M12 2c2 4 8 10 8 13a8 8 0 1 1-16 0c0-3 6-9 8-13z"],
@@ -164,11 +167,11 @@ const OriginalCardSymbols = (() => {
       ctx.strokeStyle = "#322a25";
       ctx.lineWidth = 1.15;
       ctx.lineJoin = "round";
-      for (const [color, outline] of triggers[label]) {
+      for (const [color, outline, stroke = true] of triggers[label]) {
         const shape = new Path2D(outline);
         ctx.fillStyle = color;
         ctx.fill(shape);
-        ctx.stroke(shape);
+        if (stroke) ctx.stroke(shape);
       }
     } else if (Object.hasOwn(states, label)) {
       ctx.rotate(states[label]);
