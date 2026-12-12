@@ -42,11 +42,45 @@ const OriginalCardArt = (() => {
       const angle = i * Math.PI / 3 - Math.PI / 2;
       return [x + Math.cos(angle) * radius * scale, y + Math.sin(angle) * radius * scale];
     });
-    path(ctx, polygon(1), "#edf5ff", "#253849", 1);
-    path(ctx, polygon(.79), "#273847");
-    path(ctx, [[x, y-radius*.56], [x+radius*.14, y-radius*.14],
-      [x+radius*.51, y], [x+radius*.14, y+radius*.14], [x, y+radius*.57],
-      [x-radius*.14, y+radius*.14], [x-radius*.51, y], [x-radius*.14, y-radius*.14]], "#fff");
+    path(ctx, polygon(1), "#fff", "#48444a", radius * .045);
+    path(ctx, polygon(.86), "#211d23");
+    path(ctx, polygon(.73), "#fff");
+
+    // Draw the fleur-de-lis at both sizes without relying on platform fonts.
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(radius, radius);
+    ctx.fillStyle = "#211d23";
+    ctx.beginPath();
+    ctx.moveTo(0, -.65);
+    ctx.bezierCurveTo(.06, -.45, .26, -.34, .15, -.08);
+    ctx.quadraticCurveTo(.10, .05, .075, .21);
+    ctx.lineTo(-.075, .21);
+    ctx.quadraticCurveTo(-.10, .05, -.15, -.08);
+    ctx.bezierCurveTo(-.26, -.34, -.06, -.45, 0, -.65);
+    ctx.fill();
+
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.beginPath();
+      ctx.moveTo(.06, .23);
+      ctx.bezierCurveTo(.13, .04, .26, -.14, .44, -.12);
+      ctx.bezierCurveTo(.66, -.10, .64, .22, .39, .34);
+      ctx.bezierCurveTo(.47, .18, .39, .08, .29, .18);
+      ctx.quadraticCurveTo(.24, .24, .24, .33);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillRect(-.19, .20, .38, .085);
+    ctx.beginPath();
+    ctx.moveTo(0, .63);
+    ctx.quadraticCurveTo(-.16, .49, -.08, .29);
+    ctx.lineTo(.08, .29);
+    ctx.quadraticCurveTo(.16, .49, 0, .63);
+    ctx.fill();
+    ctx.restore();
   }
 
   function badge(ctx, label, value, y, radius, color, labelY) {
