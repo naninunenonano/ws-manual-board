@@ -8,7 +8,11 @@ const importInput = document.querySelector("#import");
 const exportPng = document.querySelector("button[type=submit]");
 const remove = document.querySelector("#remove");
 const save = document.querySelector("#save");
-const stats = {level: 9, cost: 9, power: 999999, soul: 9};
+const statsByType = {
+  character: {level: 9, cost: 9, power: 999999, soul: 9},
+  climax: {},
+  event: {level: 9, cost: 9}
+};
 const traitFields = ["trait1", "trait2", "trait3"];
 const field = key => form.elements.namedItem(key);
 
@@ -41,9 +45,9 @@ function readCard() {
     color: field("color").value || "青",
     sideFrame: field("sideFrame").value,
     rarity: field("rarity").value.trim(),
-    stats: type === "character" ? Object.fromEntries(Object.keys(stats).map(key => [key, field(key).valueAsNumber])) : {},
+    stats: Object.fromEntries(Object.keys(statsByType[type]).map(key => [key, field(key).valueAsNumber])),
     triggers: triggerFields.map(key => field(key).value).filter(Boolean),
-    traits: type === "character" ? traitFields.map(key => field(key).value.trim()).filter(Boolean) : [],
+    traits: type === "character" ? traitFields.map(key => field(key).value.trim()) : [],
     sourceText: field("sourceText").value,
     artwork: artwork?.data ?? null
   };
@@ -59,8 +63,8 @@ function update(message = "") {
   insertClimaxBuff.disabled = pending || card.sourceText.split("\n").includes(climaxBuffText);
   fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image);
   form.querySelectorAll("input, select, textarea").forEach(input => {input.disabled = pending;});
-  form.querySelectorAll("[data-character]").forEach(group => {
-    group.hidden = card.type !== "character";
+  form.querySelectorAll("[data-card-types]").forEach(group => {
+    group.hidden = !group.dataset.cardTypes.split(" ").includes(card.type);
     group.querySelectorAll("input").forEach(input => {input.disabled = group.hidden || pending;});
   });
   remove.disabled = !artwork || pending;
@@ -72,9 +76,10 @@ function update(message = "") {
 
 function validate(card) {
   const shortText = (value, limit) => typeof value === "string" && value.length <= limit;
-  const validStats = card?.type === "climax" || Object.entries(stats).every(([key, max]) =>
+  const validType = Object.hasOwn(statsByType, card?.type);
+  const validStats = validType && Object.entries(statsByType[card.type]).every(([key, max]) =>
     Number.isInteger(card?.stats?.[key]) && card.stats[key] >= 0 && card.stats[key] <= max);
-  if (card?.schemaVersion !== 1 || !["character", "climax"].includes(card.type) ||
+  if (card?.schemaVersion !== 1 || !validType ||
       !shortText(card.cardNumber, 32) || !/^[A-Z0-9]+\/[A-Z0-9]+-[A-Z0-9]+$/i.test(card.cardNumber) ||
       !shortText(card.name, 100) || !card.name.trim() ||
       !shortText(card.rarity, 12) || !card.rarity.trim() ||
@@ -83,7 +88,7 @@ function validate(card) {
       !Array.isArray(card.triggers) || card.triggers.length > triggerFields.length ||
       !card.triggers.every(trigger => Object.hasOwn(OriginalCardSymbols.triggers, trigger)) ||
       !Array.isArray(card.traits) || card.traits.length > 3 ||
-      !card.traits.every(trait => shortText(trait, 36) && trait.trim()) ||
+      !card.traits.every(trait => shortText(trait, 36)) ||
       !shortText(card.sourceText, 1200) ||
       (card.artwork !== null && (!shortText(card.artwork, 2_000_000) ||
         !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(card.artwork)))) {
@@ -105,7 +110,7 @@ async function loadCard(card, current) {
   artwork = image ? {image, data: card.artwork} : null;
   field("sideFrame").value = card.sideFrame ?? "auto";
   for (const key of ["type", "name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
-  if (card.type === "character") for (const key of Object.keys(stats)) field(key).value = card.stats[key];
+  for (const key of Object.keys(statsByType[card.type])) field(key).value = card.stats[key];
   triggerFields.forEach((key, i) => {field(key).value = card.triggers[i] ?? "";});
   traitFields.forEach((key, i) => {field(key).value = card.traits[i] ?? "";});
   artworkInput.value = "";

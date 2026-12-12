@@ -28,7 +28,7 @@ button:disabled { opacity: .55; }
   canvas { width: min(100%, 255px); }
 }
 
-[data-character][hidden] { display: none; }
+[data-card-types][hidden] { display: none; }
 
 .trigger-reminder {
   padding: 10px 12px;

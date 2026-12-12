@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>オリジナルカード作成</title>
-<link rel="stylesheet" href="studio.css?v=0.171.1">
+<link rel="stylesheet" href="studio.css?v=0.171.5">
 <script src="symbols.js?v=0.171.3" defer></script>
-<script src="render.js?v=0.171.4" defer></script>
-<script src="studio.js?v=0.171.4" defer></script>
+<script src="render.js?v=0.171.5" defer></script>
+<script src="studio.js?v=0.171.5" defer></script>
 </head>
 <body>
 <main>
@@ -22,7 +22,7 @@
     <p id="status" role="status"></p>
   </section>
   <form id="card">
-    <label>カード種別<select name="type"><option value="character">キャラ</option><option value="climax">CX</option></select></label>
+    <label>カード種別<select name="type"><option value="character">キャラ</option><option value="climax">CX</option><option value="event">イベント</option></select></label>
     <label>カード名<input name="name" maxlength="100" required></label>
     <div class="fields">
       <label>カード番号<input name="cardNumber" maxlength="32" pattern="[A-Za-z0-9]+/[A-Za-z0-9]+-[A-Za-z0-9]+" autocapitalize="characters" spellcheck="false" required></label>
@@ -31,13 +31,13 @@
       <label>サイド枠（最下段）<select name="sideFrame"><option value="auto">自動（S＝黒、W＝白）</option><option value="white">白</option><option value="black">黒</option></select></label>
       <label>トリガー<select id="trigger" name="trigger"><option value="">なし</option></select></label>
       <label>トリガー2<select id="trigger2" name="trigger2"><option value="">なし</option></select></label>
-      <label data-character>レベル<input name="level" type="number" min="0" max="9" required></label>
-      <label data-character>コスト<input name="cost" type="number" min="0" max="9" required></label>
-      <label data-character>パワー<input name="power" type="number" min="0" max="999999" required></label>
-      <label data-character>ソウル<input name="soul" type="number" min="0" max="9" required></label>
+      <label data-card-types="character event">レベル<input name="level" type="number" min="0" max="9" required></label>
+      <label data-card-types="character event">コスト<input name="cost" type="number" min="0" max="9" required></label>
+      <label data-card-types="character">パワー<input name="power" type="number" min="0" max="999999" required></label>
+      <label data-card-types="character">ソウル<input name="soul" type="number" min="0" max="9" required></label>
     </div>
-    <fieldset data-character>
-      <legend>特徴（空欄は非表示）</legend>
+    <fieldset data-card-types="character">
+      <legend>特徴</legend>
       <div class="traits">
         <label>特徴1<input name="trait1" maxlength="36"></label>
         <label>特徴2<input name="trait2" maxlength="36"></label>
