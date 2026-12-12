@@ -52,3 +52,6 @@ button:disabled { opacity: .55; }
 }
 .checkbox-row input { width: 20px; height: 20px; min-height: 0; }
 .power-rating output { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.template-fields { display: grid; gap: 8px; }
+.template-fields label[hidden] { display: none; }
+.template-fields button { justify-self: start; }

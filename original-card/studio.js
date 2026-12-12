@@ -24,6 +24,12 @@ const climaxBuffText = "【永】あなたのキャラすべてに、パワー�
 const reminder = document.querySelector("#trigger-reminder");
 const reminderText = document.querySelector("#trigger-reminder-text");
 const templatePicker = document.querySelector("#ability-template");
+const templateButton = document.querySelector("#insert-template");
+const templateInputs = {
+  trait: document.querySelector("#template-trait"),
+  climax: document.querySelector("#template-climax")
+};
+const selectedTemplate = () => OriginalCardPower.templates[Number(templatePicker.value)];
 const powerEstimate = document.querySelector("#power-estimate");
 for (const [index, template] of OriginalCardPower.templates.entries()) {
   templatePicker.add(new Option(template.label, String(index)));
@@ -83,6 +89,7 @@ function update(message = "") {
     group.hidden = !group.dataset.cardTypes.split(" ").includes(card.type);
     group.querySelectorAll("input").forEach(input => {input.disabled = group.hidden || pending;});
   });
+  updateTemplateFields();
   remove.disabled = !artwork || pending;
   exportPng.disabled = pending || !fits || !!rating?.reason;
   save.disabled = pending;
@@ -225,12 +232,30 @@ function appendAbilityText(text) {
   insertAbilityText(separator + text, value.length, value.length);
 }
 insertClimaxBuff.addEventListener("click", () => appendAbilityText(climaxBuffText));
-document.querySelector("#insert-template").addEventListener("click", () => {
-  appendAbilityText(OriginalCardPower.templates[Number(templatePicker.value)].text);
+
+function selectedAbilityText() {
+  const {trait, climax} = templateInputs;
+  return OriginalCardPower.abilityText(selectedTemplate(), {trait: trait.value, climax: climax.value});
+}
+
+function updateTemplateFields() {
+  for (const [key, input] of Object.entries(templateInputs)) {
+    const visible = field("type").value === "character" && selectedTemplate().fields.includes(key);
+    input.parentElement.hidden = !visible;
+    input.disabled = pending || !visible;
+  }
+  templateButton.disabled = pending || field("type").value !== "character" || !selectedAbilityText();
+}
+
+templateButton.addEventListener("click", () => {
+  const text = selectedAbilityText();
+  if (text) appendAbilityText(text);
 });
 
 form.addEventListener("input", event => {
-  if (event.target.type !== "file" && event.target !== symbolPicker && event.target !== templatePicker) update();
+  if (event.target === templatePicker || Object.values(templateInputs).includes(event.target)) {
+    updateTemplateFields();
+  } else if (event.target.type !== "file" && event.target !== symbolPicker) update();
 });
 form.addEventListener("submit", event => {
   event.preventDefault();
