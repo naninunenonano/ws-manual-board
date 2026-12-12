@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>オリジナルカード作成</title>
-<link rel="stylesheet" href="studio.css?v=0.171.5">
+<link rel="stylesheet" href="studio.css?v=0.171.8">
 <script src="symbols.js?v=0.171.3" defer></script>
-<script src="render.js?v=0.171.6" defer></script>
-<script src="studio.js?v=0.171.5" defer></script>
+<script src="render.js?v=0.171.7" defer></script>
+<script src="power-rating.js?v=0.171.8" defer></script>
+<script src="studio.js?v=0.171.8" defer></script>
 </head>
 <body>
 <main>
@@ -44,7 +45,16 @@
         <label>特徴3<input name="trait3" maxlength="36"></label>
       </div>
     </fieldset>
+    <fieldset class="power-rating" data-card-types="character">
+      <legend>パワー査定（目安）</legend>
+      <label class="checkbox-row"><input type="checkbox" name="powerAuto">パワーを自動入力</label>
+      <output id="power-estimate" aria-live="polite" hidden></output>
+    </fieldset>
     <label>能力テキスト<textarea name="sourceText" rows="5" maxlength="1200"></textarea></label>
+    <div class="file-row" data-card-types="character">
+      <label>能力テンプレート<select id="ability-template"></select></label>
+      <button type="button" id="insert-template">能力を追加</button>
+    </div>
     <button type="button" id="insert-cx-buff" hidden>全体＋1000／ソウル＋1を追加</button>
     <section id="trigger-reminder" class="trigger-reminder" aria-labelledby="trigger-reminder-label" hidden>
       <div id="trigger-reminder-label">自動で入るトリガー説明</div>
