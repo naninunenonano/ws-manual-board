@@ -579,7 +579,7 @@ async function checkPracticeCards(browser,url){
   await page.locator("#botScenario").selectOption("practice-cards");
   await page.locator("#startBotBattle").tap();
   assert.match(await zone("front0").locator(".bot-power").getAttribute("aria-label"),/^パワー 3500、ソウル -?\d+$/);
-  await tapZone("back1");
+  await zone("back1").getByRole("button",{name:"後列②の起動能力",exact:true}).tap();
   await button("集中（1ストック・自身レスト）").tap();
   assert.match(await page.locator("#dialogTitle").innerText(),/最大2枚/);
   await page.locator("#resolutionInspectBoard").tap();
