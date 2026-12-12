@@ -106,35 +106,54 @@ const OriginalCardArt = (() => {
     return (bold ? "600 " : "400 ") + size + "px " + abilityFamily;
   }
 
+  const noLineStart = /^[\s、。！？‼⁇⁈⁉，．：；,.!?…‥）〕］｝〉》」』】〗〙〛)\]}]/u;
+  const noLineEnd = /[（〔［｛〈《「『【〖〘〚(\[{]$/u;
+
   function wrap(ctx, content, width, size) {
     const lines = [];
     for (const paragraph of content.split("\n")) {
-      let line = [];
-      let used = 0;
-      for (const part of OriginalCardSymbols.tokenize(paragraph)) {
-        const units = part.symbol ? [part] : Array.from(part.text, text => ({text, bold: part.bold}));
-        ctx.font = abilityFont(size, part.bold);
-        for (const unit of units) {
+      const units = OriginalCardSymbols.tokenize(paragraph).flatMap(part =>
+        part.symbol ? [part] : Array.from(part.text, text => ({text, bold: part.bold})));
+      if (!units.length) {
+        lines.push([]);
+        continue;
+      }
+
+      let start = 0;
+      while (start < units.length) {
+        const line = [];
+        let used = 0;
+        let end = start;
+        let lastBreak;
+        for (; end < units.length; end++) {
+          const unit = units[end];
           const last = line.at(-1);
           const join = last && !last.symbol && !unit.symbol && last.bold === unit.bold;
-          const next = join ? {...unit, text: last.text + unit.text} : unit;
-          const measure = item => item.symbol
-            ? OriginalCardSymbols.width(item.symbol, size)
-            : ctx.measureText(item.text).width;
-          const nextWidth = measure(next);
-          const added = join ? nextWidth - last.width : nextWidth;
-          if (line.length && used + added > width) {
-            lines.push(line);
-            used = measure(unit);
-            line = [{...unit, width: used}];
-          } else {
-            if (join) line.pop();
-            line.push({...next, width: nextWidth});
-            used += added;
+          const run = join ? {...unit, text: last.text + unit.text} : unit;
+          ctx.font = abilityFont(size, unit.bold);
+          const runWidth = run.symbol
+            ? OriginalCardSymbols.width(run.symbol, size)
+            : ctx.measureText(run.text).width;
+          const added = runWidth - (join ? last.width : 0);
+          if (line.length && used + added > width) break;
+          if (join) line.pop();
+          line.push({...run, width: runWidth});
+          used += added;
+
+          const next = units[end+1]?.text ?? "";
+          if (!noLineStart.test(next) && !noLineEnd.test(unit.text ?? "")) {
+            lastBreak = {end: end + 1, runs: line.length, last: line.at(-1)};
           }
         }
+        if (end < units.length && lastBreak) {
+          // Restore the last legal break, including its text run before later characters were appended.
+          line.length = lastBreak.runs;
+          line[lastBreak.runs-1] = lastBreak.last;
+          end = lastBreak.end;
+        }
+        lines.push(line);
+        start = end;
       }
-      lines.push(line);
     }
     return lines;
   }
