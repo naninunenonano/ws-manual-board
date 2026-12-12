@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>オリジナルカード作成</title>
 <link rel="stylesheet" href="studio.css?v=0.171.1">
-<script src="symbols.js?v=0.171.1" defer></script>
+<script src="symbols.js?v=0.171.2" defer></script>
 <script src="render.js?v=0.171.1" defer></script>
-<script src="studio.js?v=0.171.1" defer></script>
+<script src="studio.js?v=0.171.2" defer></script>
 </head>
 <body>
 <main>
@@ -44,6 +44,7 @@
       </div>
     </fieldset>
     <label>能力テキスト<textarea name="sourceText" rows="5" maxlength="1200"></textarea></label>
+    <button type="button" id="insert-cx-buff" hidden>全体＋1000／ソウル＋1を追加</button>
     <section id="trigger-reminder" class="trigger-reminder" aria-labelledby="trigger-reminder-label" hidden>
       <div id="trigger-reminder-label">自動で入るトリガー説明</div>
       <output id="trigger-reminder-text" for="trigger trigger2"></output>

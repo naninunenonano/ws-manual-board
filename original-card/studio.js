@@ -15,6 +15,8 @@ const field = key => form.elements.namedItem(key);
 const triggerFields = ["trigger", "trigger2"];
 const symbolPicker = document.querySelector("#text-symbol");
 const abilityField = field("sourceText");
+const insertClimaxBuff = document.querySelector("#insert-cx-buff");
+const climaxBuffText = "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。";
 const reminder = document.querySelector("#trigger-reminder");
 const reminderText = document.querySelector("#trigger-reminder-text");
 for (const key of triggerFields) {
@@ -52,6 +54,8 @@ function update(message = "") {
   const explanation = OriginalCardSymbols.triggerReminder(card);
   reminder.hidden = !explanation;
   if (reminderText.textContent !== explanation) reminderText.textContent = explanation;
+  insertClimaxBuff.hidden = card.type !== "climax";
+  insertClimaxBuff.disabled = pending || card.sourceText.split("\n").includes(climaxBuffText);
   fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image);
   form.querySelectorAll("input, select, textarea").forEach(input => {input.disabled = pending;});
   form.querySelectorAll("[data-character]").forEach(group => {
@@ -174,17 +178,25 @@ function download(blob, extension, card) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-document.querySelector("#insert-symbol").addEventListener("click", () => {
+function insertAbilityText(text, start, end) {
   if (pending) return;
-  const token = "【" + symbolPicker.value + "】";
-  const {selectionStart, selectionEnd, value, maxLength} = abilityField;
-  if (value.length - (selectionEnd - selectionStart) + token.length > maxLength) {
+  const {value, maxLength} = abilityField;
+  if (value.length - (end - start) + text.length > maxLength) {
     status.textContent = "能力テキストの文字数上限に達しました。";
     return;
   }
-  abilityField.setRangeText(token, selectionStart, selectionEnd, "end");
+  abilityField.setRangeText(text, start, end, "end");
   abilityField.focus();
   update();
+}
+
+document.querySelector("#insert-symbol").addEventListener("click", () => {
+  insertAbilityText("【" + symbolPicker.value + "】", abilityField.selectionStart, abilityField.selectionEnd);
+});
+insertClimaxBuff.addEventListener("click", () => {
+  const value = abilityField.value;
+  const separator = value && !value.endsWith("\n") ? "\n" : "";
+  insertAbilityText(separator + climaxBuffText, value.length, value.length);
 });
 
 form.addEventListener("input", event => {
