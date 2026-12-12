@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>オリジナルカード作成</title>
-<link rel="stylesheet" href="studio.css?v=0.171.9">
+<link rel="stylesheet" href="studio.css?v=0.171.11">
 <script src="symbols.js?v=0.171.3" defer></script>
 <script src="render.js?v=0.171.7" defer></script>
-<script src="power-rating.js?v=0.171.10" defer></script>
-<script src="studio.js?v=0.171.9" defer></script>
+<script src="power-rating.js?v=0.171.11" defer></script>
+<script src="studio.js?v=0.171.11" defer></script>
 </head>
 <body>
 <main>
@@ -37,6 +37,11 @@
       <label data-card-types="character">パワー<input name="power" type="number" min="0" max="999999" required></label>
       <label data-card-types="character">ソウル<input name="soul" type="number" min="0" max="9" required></label>
     </div>
+    <fieldset class="power-rating" data-card-types="character">
+      <legend>推奨パワー（目安）</legend>
+      <output id="power-estimate" aria-live="polite"></output>
+      <button type="button" id="apply-power-estimate" disabled>推奨値を使う</button>
+    </fieldset>
     <fieldset data-card-types="character">
       <legend>特徴</legend>
       <div class="traits">
@@ -44,11 +49,6 @@
         <label>特徴2<input name="trait2" maxlength="36"></label>
         <label>特徴3<input name="trait3" maxlength="36"></label>
       </div>
-    </fieldset>
-    <fieldset class="power-rating" data-card-types="character">
-      <legend>パワー査定（目安）</legend>
-      <label class="checkbox-row"><input type="checkbox" name="powerAuto">パワーを自動入力</label>
-      <output id="power-estimate" aria-live="polite" hidden></output>
     </fieldset>
     <label>能力テキスト<textarea name="sourceText" rows="5" maxlength="1200"></textarea></label>
     <div class="template-fields" data-card-types="character">

@@ -31,6 +31,7 @@ const templateInputs = {
 };
 const selectedTemplate = () => OriginalCardPower.templates[Number(templatePicker.value)];
 const powerEstimate = document.querySelector("#power-estimate");
+const applyPowerEstimate = document.querySelector("#apply-power-estimate");
 for (const [index, template] of OriginalCardPower.templates.entries()) {
   templatePicker.add(new Option(template.label, String(index)));
 }
@@ -56,7 +57,6 @@ function readCard() {
     color: field("color").value || "青",
     sideFrame: field("sideFrame").value,
     rarity: field("rarity").value.trim(),
-    ...(type === "character" ? {powerAuto: field("powerAuto").checked} : {}),
     stats: Object.fromEntries(Object.keys(statsByType[type]).map(key => [key, field(key).valueAsNumber])),
     triggers: triggerFields.map(key => field(key).value).filter(Boolean),
     traits: type === "character" ? traitFields.map(key => field(key).value.trim()) : [],
@@ -65,18 +65,21 @@ function readCard() {
   };
 }
 
-function update(message = "") {
-  const card = readCard();
-  const rating = card.powerAuto ? OriginalCardPower.estimate(card) : null;
-  field("power").readOnly = !!rating;
-  powerEstimate.hidden = !rating;
+function updatePowerEstimate(card) {
+  const rating = card.type === "character" ? OriginalCardPower.estimate(card) : null;
+  let estimateText = rating?.reason ?? "";
   if (rating?.power != null) {
-    card.stats.power = rating.power;
-    field("power").value = rating.power;
     const modifiers = rating.adjustments.map(({label, amount}) =>
       label + " " + (amount < 0 ? "−" : "＋") + Math.abs(amount));
-    powerEstimate.textContent = "基準 " + [rating.base, ...modifiers].join(" ／ ") + " ＝ " + rating.power;
-  } else powerEstimate.textContent = rating?.reason ?? "";
+    estimateText = "基準 " + [rating.base, ...modifiers].join(" ／ ") + " ＝ " + rating.power;
+  }
+  if (powerEstimate.textContent !== estimateText) powerEstimate.textContent = estimateText;
+  applyPowerEstimate.disabled = pending || rating?.power == null;
+}
+
+function update(message = "") {
+  const card = readCard();
+  updatePowerEstimate(card);
   preview.setAttribute("aria-label", card.name || "カードプレビュー");
   const explanation = OriginalCardSymbols.triggerReminder(card);
   reminder.hidden = !explanation;
@@ -91,10 +94,10 @@ function update(message = "") {
   });
   updateTemplateFields();
   remove.disabled = !artwork || pending;
-  exportPng.disabled = pending || !fits || !!rating?.reason;
+  exportPng.disabled = pending || !fits;
   save.disabled = pending;
   form.querySelectorAll("input[type=file]").forEach(input => {input.disabled = false;});
-  status.textContent = message || rating?.reason || (fits ? "" : "能力テキストがカードに収まりません。PNGを保存するには文章を短くしてください。");
+  status.textContent = message || (fits ? "" : "能力テキストがカードに収まりません。PNGを保存するには文章を短くしてください。");
 }
 
 function validate(card) {
@@ -108,7 +111,6 @@ function validate(card) {
       !shortText(card.rarity, 12) || !card.rarity.trim() ||
       !Object.hasOwn(OriginalCardArt.colors, card.color) || !validStats ||
       !["auto", "white", "black"].includes(card.sideFrame ?? "auto") ||
-      (card.powerAuto !== undefined && typeof card.powerAuto !== "boolean") ||
       !Array.isArray(card.triggers) || card.triggers.length > triggerFields.length ||
       !card.triggers.every(trigger => Object.hasOwn(OriginalCardSymbols.triggers, trigger)) ||
       !Array.isArray(card.traits) || card.traits.length > 3 ||
@@ -133,7 +135,6 @@ async function loadCard(card, current) {
   if (current !== request) return;
   artwork = image ? {image, data: card.artwork} : null;
   field("sideFrame").value = card.sideFrame ?? "auto";
-  field("powerAuto").checked = card.type === "character" && card.powerAuto === true;
   for (const key of ["type", "name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
   for (const key of Object.keys(statsByType[card.type])) field(key).value = card.stats[key];
   triggerFields.forEach((key, i) => {field(key).value = card.triggers[i] ?? "";});
@@ -250,6 +251,14 @@ function updateTemplateFields() {
 templateButton.addEventListener("click", () => {
   const text = selectedAbilityText();
   if (text) appendAbilityText(text);
+});
+
+applyPowerEstimate.addEventListener("click", () => {
+  if (applyPowerEstimate.disabled) return;
+  const {power} = OriginalCardPower.estimate(readCard());
+  if (power == null) return;
+  field("power").value = power;
+  update();
 });
 
 form.addEventListener("input", event => {

@@ -74,13 +74,13 @@ const OriginalCardPower = (() => {
       const normalized = normalize(line);
       const template = templates.find(({matcher}) => matcher.test(normalized));
       if (!template || (template.level != null && template.level !== level)) {
-        return {reason:"査定対象外の能力文があります。パワーを手入力するか、対応テンプレートを使ってください。"};
+        return {reason:"査定対象外の能力文があるため、推奨パワーを表示できません。"};
       }
       const amount = typeof template.adjustment === "function" ? template.adjustment(level) : template.adjustment;
       adjustments.push({label:template.label, amount});
     }
     const power = base + adjustments.reduce((total, entry) => total + entry.amount, 0);
-    if (power < 0) return {reason:"査定結果が0未満です。能力を調整するか、パワーを手入力してください。"};
+    if (power < 0) return {reason:"査定結果が0未満のため、推奨パワーを表示できません。"};
     return {power, base, adjustments};
   }
 
