@@ -211,7 +211,9 @@ const OriginalCardArt = (() => {
       OriginalCardSymbols.draw(ctx, label, 0, 0, 46, soul);
       ctx.restore();
     });
-    return ability(ctx, card.sourceText, {left: 13, right: 207, bottom: 383, maxHeight: 210});
+    const printedText = [card.sourceText.trimEnd(), OriginalCardSymbols.triggerReminder(card)]
+      .filter(Boolean).join("\n");
+    return ability(ctx, printedText, {left: 13, right: 207, bottom: 383, maxHeight: 210});
   }
 
   function draw(canvas, card, art) {

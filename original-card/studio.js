@@ -15,6 +15,8 @@ const field = key => form.elements.namedItem(key);
 const triggerFields = ["trigger", "trigger2"];
 const symbolPicker = document.querySelector("#text-symbol");
 const abilityField = field("sourceText");
+const reminder = document.querySelector("#trigger-reminder");
+const reminderText = document.querySelector("#trigger-reminder-text");
 for (const key of triggerFields) {
   for (const label of Object.keys(OriginalCardSymbols.triggers)) field(key).add(new Option(label));
 }
@@ -47,6 +49,9 @@ function readCard() {
 function update(message = "") {
   const card = readCard();
   preview.setAttribute("aria-label", card.name || "カードプレビュー");
+  const explanation = OriginalCardSymbols.triggerReminder(card);
+  reminder.hidden = !explanation;
+  if (reminderText.textContent !== explanation) reminderText.textContent = explanation;
   fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image);
   form.querySelectorAll("input, select, textarea").forEach(input => {input.disabled = pending;});
   form.querySelectorAll("[data-character]").forEach(group => {
