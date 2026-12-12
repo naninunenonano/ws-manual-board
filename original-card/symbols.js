@@ -10,8 +10,9 @@ const OriginalCardSymbols = (() => {
     ],
     プール: [["#f5d250", "M7 3l4 2 5-2 2 2-4 5c4 2 7 5 7 8 0 5-18 5-18 0 0-3 3-6 7-8L6 5z"]],
     カムバック: [
-      ["#aa7849", "M4 21V10c0-5 3-8 8-8s8 3 8 8v11z"],
-      ["#deb484", "M8 21V10c0-3 1-5 4-5v16z"]
+      ["#654833", "M3 21V8l2-3 7-3 7 3 2 3v13z"],
+      ["#dda85d", "M5 20V8l6-3v15zM13 20V5l6 3v12z"],
+      ["#f4d696", "M7 9l2-1v9H7zM15 8l2 1v8h-2z"]
     ],
     ドロー: [
       ["#f1e8b5", "M12 6c-3-3-6-3-10-2v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2z"],
@@ -22,17 +23,24 @@ const OriginalCardSymbols = (() => {
       ["#ffd65a", "M8 17l4-3-1-3 3 1 4-4-1 6 2 1-5 1-2 3z"]
     ],
     トレジャー: [
-      ["#dc9819", "M7 5h10l2 6H5zM3 12h8l2 6H1zM13 12h8l2 6H11z"],
-      ["#ffdc62", "M7 5h10l1 2H6zM3 12h8l1 2H2zM13 12h8l1 2H12z"]
+      ["#d98711", "M7 5h10l3 7-2 2H6l-2-2z"],
+      ["#ffbc26", "M3 12h9l2 7-2 2H2l-1-2zM13 12h8l2 7-1 2H12l-1-2z"],
+      ["#ffe360", "M7 5h10l1.5 4h-13zM3 12h8l1 4H2zM13 12h8l1 4H12z"]
     ],
     ゲート: [
-      ["#8a6135", "M2 3h20v4h-3v14h-4V7H9v14H5V7H2z"],
-      ["#e7b975", "M4 4h16v2H4zM6 7h2v13H6zM16 7h2v13h-2z"]
+      ["#ab6d37", "M2 3h20v6h-3v12h-4V9H9v12H5V9H2z"],
+      ["#f1c88a", "M4 4h16v2H4zM6 9h1.5v11H6zM16 9h1.5v11H16z"],
+      ["#975238", "M4 7h16v2H4z"]
     ],
     スタンバイ: [
-      ["#cf392c", "M10 2h4v9h-4zM7 5l2 3a6 6 0 1 0 6 0l2-3a9.5 9.5 0 1 1-10 0z"]
+      ["#e68533", "M7 4l2 4a6 6 0 1 0 6 0l2-4a10 10 0 1 1-10 0z"],
+      ["#cc3134", "M7 5l1 2a8 8 0 1 0 8 0l1-2a10 10 0 1 1-10 0z"],
+      ["#db3e42", "M10 1h4v11l-2 2-2-2z"]
     ],
-    チョイス: [["#f7ca30", "M2 4h5l5 7 5-7h5l-8 11v7h-4v-7z"]],
+    チョイス: [
+      ["#ed9b13", "M2 2l8 4-3 2 5 5 5-5-3-2 8-4-2 10-2-2-4 6v6h-4v-6l-4-6-2 2z"],
+      ["#ffe45a", "M2 2l8 4-3 2 5 5-1 3-5-6-2 2z"]
+    ],
     チャンス: [
       ["#efba20", "M5 9c0-9 14-9 14 0 0 4-4 5-4 9H9C9 14 5 13 5 9z"],
       ["#877542", "M9 18h6v3l-3 1-3-1z"]
@@ -85,6 +93,36 @@ const OriginalCardSymbols = (() => {
     return label === "CXコンボ" ? size * 2.85 : size * 1.08;
   }
 
+  function drawTriggerFrame(ctx) {
+    const silver = ctx.createLinearGradient(-9, -9, 9, 9);
+    silver.addColorStop(0, "#fbfcff");
+    silver.addColorStop(.28, "#a5a9ad");
+    silver.addColorStop(.48, "#fff");
+    silver.addColorStop(.76, "#d6d7d9");
+    silver.addColorStop(1, "#f8f9fb");
+
+    const enamel = ctx.createLinearGradient(0, -10, 0, 10);
+    enamel.addColorStop(0, "#fff");
+    enamel.addColorStop(.7, "#f5f4f2");
+    enamel.addColorStop(1, "#d8d9dc");
+
+    // Use layered edges like the badge on the printed card.
+    const layers = [
+      [11.9, "#302d34"], [11.35, silver], [9.7, "#47424a"],
+      [9.05, "#fbfcfd"], [8.45, "#97939b"], [8.05, enamel]
+    ];
+    for (const [radius, fill] of layers) {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3 - Math.PI / 2;
+        ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+  }
+
   function draw(ctx, label, x, y, size, drawSoul) {
     if (label === "ソウル") {
       drawSoul(ctx, x, y, size / 2);
@@ -97,18 +135,8 @@ const OriginalCardSymbols = (() => {
     ctx.scale(size / 24, size / 24);
     if (trigger) {
       if (size > 24) {
-        ctx.beginPath();
-        for (let i = 0; i < 6; i++) {
-          const angle = i * Math.PI / 3 - Math.PI / 2;
-          ctx.lineTo(Math.cos(angle) * 11.3, Math.sin(angle) * 11.3);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "#fcfaf3";
-        ctx.fill();
-        ctx.strokeStyle = "#464049";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.scale(.78, .78);
+        drawTriggerFrame(ctx);
+        ctx.scale(.65, .65);
       }
       ctx.translate(-12, -12);
       ctx.strokeStyle = "#322a25";
