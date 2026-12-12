@@ -100,8 +100,10 @@ const OriginalCardArt = (() => {
     text(ctx, label, 37, labelY, 49, 'bold 9px Georgia', "#fff", "center");
   }
 
+  const abilityFamily = '"Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic", Meiryo, sans-serif';
+
   function abilityFont(size, bold) {
-    return (bold ? "bold " : "") + size + "px " + sans;
+    return (bold ? "600 " : "400 ") + size + "px " + abilityFamily;
   }
 
   function wrap(ctx, content, width, size) {
@@ -140,24 +142,24 @@ const OriginalCardArt = (() => {
   function ability(ctx, content) {
     if (!content.trim()) return true;
     let lines;
-    let size = 13;
+    let size = 12;
     for (; size >= 10; size--) {
       lines = wrap(ctx, content, 350, size);
-      if (lines.length * (size + 2) <= 171) break;
+      if (lines.length * (size + 1.5) <= 171) break;
     }
     size = Math.max(10, size);
-    const fits = lines.length * (size + 2) <= 171;
+    const fits = lines.length * (size + 1.5) <= 171;
     if (!fits) lines = [...lines.slice(0, 13), [{text: "…", width: size}]];
-    const height = Math.max(34, lines.length * (size + 2) + 12);
+    const height = Math.max(34, lines.length * (size + 1.5) + 12);
     const top = 488 - height;
     path(ctx, [[18, top+5], [23, top], [376, top], [382, top+6], [382, 488], [18, 488]],
       "#f8f6efeb", "#a7bfd1");
     lines.forEach((line, i) => {
       let x = 25;
-      const y = top + 7 + (i + .5) * (size + 2);
+      const y = top + 7 + (i + .5) * (size + 1.5);
       for (const part of line) {
-        if (part.symbol) OriginalCardSymbols.draw(ctx, part.symbol, x + part.width/2, y, size, soul);
-        else if (part.text.trim()) text(ctx, part.text, x, y, part.width, abilityFont(size, part.bold), "#142130");
+        if (part.symbol) OriginalCardSymbols.draw(ctx, part.symbol, x + part.width/2, y, size * .96, soul);
+        else if (part.text.trim()) text(ctx, part.text, x, y, part.width, abilityFont(size, part.bold), "#211e1d");
         x += part.width;
       }
     });
