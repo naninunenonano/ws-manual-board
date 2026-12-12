@@ -166,6 +166,12 @@ const OriginalCardArt = (() => {
     return fits;
   }
 
+  function sideFrame(card) {
+    const setting = card.sideFrame ?? "auto";
+    const black = setting === "black" || (setting === "auto" && /\/S/i.test(card.cardNumber));
+    return black ? {fill:"#17171b", ink:"#f3f3f4"} : {fill:"#f8f8fa", ink:"#232327"};
+  }
+
   function footer(ctx, card, palette) {
     const [dark, mid, light] = palette;
     const metal = gradient(ctx, 492, 554, [[0, "#f8fdff"], [.3, "#93b6cf"], [.55, "#f9fbff"], [1, mid]]);
@@ -191,7 +197,9 @@ const OriginalCardArt = (() => {
         [x+traitWidth-5, 538], [x+4, 538]], "#f5d473", "#674d21");
       text(ctx, trait, x+(traitWidth-1)/2, 532, traitWidth-11, 'bold 10px ' + sans, "#212038", "center");
     });
-    text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, dark, "center");
+    const side = sideFrame(card);
+    path(ctx, [[6, 544], [394, 544], [379, 559], [21, 559]], side.fill);
+    text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
   }
 
   function climaxFace(ctx, card, palette) {
@@ -202,7 +210,9 @@ const OriginalCardArt = (() => {
       dark, light, 1.5);
     text(ctx, card.cardNumber + " " + card.rarity, 230, 367, 102, 'bold 9px ' + sans, "#fff");
     text(ctx, card.name, 339, 367, 199, 'bold 19px ' + serif, "#fff");
-    text(ctx, "ORIGINAL CLIMAX", 378, 391, 148, 'bold 8px ' + sans, "#fff", "center");
+    const side = sideFrame(card);
+    path(ctx, [[214, 392], [224, 383], [540, 383], [550, 392], [550, 400], [214, 400]], side.fill);
+    text(ctx, "ORIGINAL CLIMAX", 382, 392, 148, 'bold 8px ' + sans, side.ink, "center");
     card.triggers.forEach((label, i) => {
       ctx.save();
       ctx.translate(38, 34 + 44 * i);

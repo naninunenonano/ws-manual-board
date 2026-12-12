@@ -39,6 +39,7 @@ function readCard() {
     cardNumber: field("cardNumber").value.trim().toUpperCase(),
     name: field("name").value.trim(),
     color: field("color").value || "青",
+    sideFrame: field("sideFrame").value,
     rarity: field("rarity").value.trim(),
     stats: type === "character" ? Object.fromEntries(Object.keys(stats).map(key => [key, field(key).valueAsNumber])) : {},
     triggers: triggerFields.map(key => field(key).value).filter(Boolean),
@@ -78,6 +79,7 @@ function validate(card) {
       !shortText(card.name, 100) || !card.name.trim() ||
       !shortText(card.rarity, 12) || !card.rarity.trim() ||
       !Object.hasOwn(OriginalCardArt.colors, card.color) || !validStats ||
+      !["auto", "white", "black"].includes(card.sideFrame ?? "auto") ||
       !Array.isArray(card.triggers) || card.triggers.length > triggerFields.length ||
       !card.triggers.every(trigger => Object.hasOwn(OriginalCardSymbols.triggers, trigger)) ||
       !Array.isArray(card.traits) || card.traits.length > 3 ||
@@ -101,6 +103,7 @@ async function loadCard(card, current) {
   const image = card.artwork ? await decode(card.artwork) : null;
   if (current !== request) return;
   artwork = image ? {image, data: card.artwork} : null;
+  field("sideFrame").value = card.sideFrame ?? "auto";
   for (const key of ["type", "name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
   if (card.type === "character") for (const key of Object.keys(stats)) field(key).value = card.stats[key];
   triggerFields.forEach((key, i) => {field(key).value = card.triggers[i] ?? "";});
