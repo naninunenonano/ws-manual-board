@@ -1,0 +1,191 @@
+"use strict";
+
+const form = document.querySelector("#card");
+const preview = document.querySelector("#preview");
+const status = document.querySelector("#status");
+const artworkInput = document.querySelector("#art");
+const importInput = document.querySelector("#import");
+const exportPng = document.querySelector("button[type=submit]");
+const remove = document.querySelector("#remove");
+const save = document.querySelector("#save");
+const stats = {level: 9, cost: 9, power: 999999, soul: 9};
+const traitFields = ["trait1", "trait2", "trait3"];
+const field = key => form.elements.namedItem(key);
+
+let artwork = null;
+let pending = true;
+let request = 0;
+let fits = true;
+
+function readCard() {
+  return {
+    schemaVersion: 1,
+    type: "character",
+    cardNumber: field("cardNumber").value.trim().toUpperCase(),
+    name: field("name").value.trim(),
+    color: field("color").value || "青",
+    rarity: field("rarity").value.trim(),
+    stats: Object.fromEntries(Object.keys(stats).map(key => [key, field(key).valueAsNumber])),
+    triggers: [field("trigger").value].filter(Boolean),
+    traits: traitFields.map(key => field(key).value.trim()).filter(Boolean),
+    sourceText: field("sourceText").value,
+    artwork: artwork?.data ?? null
+  };
+}
+
+function update(message = "") {
+  const card = readCard();
+  preview.setAttribute("aria-label", card.name || "カードプレビュー");
+  fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image);
+  form.querySelectorAll("input, select, textarea").forEach(input => {input.disabled = pending;});
+  remove.disabled = !artwork || pending;
+  exportPng.disabled = pending || !fits;
+  save.disabled = pending;
+  form.querySelectorAll("input[type=file]").forEach(input => {input.disabled = false;});
+  status.textContent = message || (fits ? "" : "能力テキストがカードに収まりません。PNGを保存するには文章を短くしてください。");
+}
+
+function validate(card) {
+  const shortText = (value, limit) => typeof value === "string" && value.length <= limit;
+  const validStats = Object.entries(stats).every(([key, max]) =>
+    Number.isInteger(card?.stats?.[key]) && card.stats[key] >= 0 && card.stats[key] <= max);
+  if (card?.schemaVersion !== 1 || card.type !== "character" ||
+      !shortText(card.cardNumber, 32) || !/^[A-Z0-9]+\/[A-Z0-9]+-[A-Z0-9]+$/i.test(card.cardNumber) ||
+      !shortText(card.name, 100) || !card.name.trim() ||
+      !shortText(card.rarity, 12) || !card.rarity.trim() ||
+      !Object.hasOwn(OriginalCardArt.colors, card.color) || !validStats ||
+      !Array.isArray(card.triggers) || card.triggers.length > 1 ||
+      !card.triggers.every(trigger => trigger === "ソウル") ||
+      !Array.isArray(card.traits) || card.traits.length > 3 ||
+      !card.traits.every(trait => shortText(trait, 36) && trait.trim()) ||
+      !shortText(card.sourceText, 1200) ||
+      (card.artwork !== null && (!shortText(card.artwork, 2_000_000) ||
+        !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(card.artwork)))) {
+    throw new Error("このカードの編集用JSONを読み込めません。");
+  }
+}
+
+async function decode(url) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
+}
+
+async function loadCard(card, current) {
+  validate(card);
+  const image = card.artwork ? await decode(card.artwork) : null;
+  if (current !== request) return;
+  artwork = image ? {image, data: card.artwork} : null;
+  for (const key of ["name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
+  for (const key of Object.keys(stats)) field(key).value = card.stats[key];
+  field("trigger").value = card.triggers[0] ?? "";
+  traitFields.forEach((key, i) => {field(key).value = card.traits[i] ?? "";});
+  artworkInput.value = "";
+}
+
+async function change(work, errorMessage) {
+  const current = ++request;
+  pending = true;
+  update("読み込み中…");
+  let message = "";
+  try {
+    await work(current);
+  } catch {
+    message = errorMessage;
+  } finally {
+    if (current === request) {
+      pending = false;
+      update(message);
+    }
+  }
+}
+
+artworkInput.addEventListener("change", () => {
+  const file = artworkInput.files[0];
+  if (!file) return;
+  artworkInput.value = "";
+  change(async current => {
+    const url = URL.createObjectURL(file);
+    try {
+      const source = await decode(url);
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 1118;
+      const scale = Math.max(canvas.width/source.naturalWidth, canvas.height/source.naturalHeight);
+      const width = source.naturalWidth * scale;
+      const height = source.naturalHeight * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#253544";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(source, (canvas.width-width)/2, (canvas.height-height)/2, width, height);
+      const data = canvas.toDataURL("image/jpeg", .92);
+      const image = await decode(data);
+      if (current === request) artwork = {image, data};
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }, "イラストを読み込めませんでした。ブラウザで開けるPNGまたはJPEGを選んでください。");
+});
+
+remove.addEventListener("click", () => {
+  ++request;
+  pending = false;
+  artwork = null;
+  update();
+});
+
+importInput.addEventListener("change", () => {
+  const file = importInput.files[0];
+  if (!file) return;
+  importInput.value = "";
+  change(async current => {
+    if (file.size > 2_010_000) throw new Error("JSONが大きすぎます");
+    await loadCard(JSON.parse(await file.text()), current);
+  }, "編集用JSONを読み込めませんでした。");
+});
+
+function download(blob, extension, card) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = card.cardNumber.replace("/", "-") + "." + extension;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+form.addEventListener("input", event => {
+  if (event.target.type !== "file") update();
+});
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const card = readCard();
+  if (pending || !fits) return;
+  try {
+    validate(card);
+    preview.toBlob(blob => {
+      if (blob) download(blob, "png", card);
+      else status.textContent = "PNGの生成に失敗しました。";
+    }, "image/png");
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+save.addEventListener("click", () => {
+  if (!form.reportValidity()) return;
+  const card = readCard();
+  try {
+    validate(card);
+    download(new Blob([JSON.stringify(card, null, 2) + "\n"], {type: "application/json"}), "json", card);
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+
+change(async current => {
+  const response = await fetch("ORG-S01-001.json");
+  if (!response.ok) throw new Error("試作カードを読み込めません");
+  await loadCard(await response.json(), current);
+}, "試作カードを読み込めませんでした。");

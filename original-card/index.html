@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>オリジナルカード作成</title>
+<link rel="stylesheet" href="studio.css">
+<script src="render.js" defer></script>
+<script src="studio.js" defer></script>
+</head>
+<body>
+<main>
+<header><a href="../index.html">対戦盤面</a><h1>オリジナルカード作成</h1></header>
+<div class="workspace">
+  <section class="preview" aria-label="カードプレビュー">
+    <canvas id="preview" width="800" height="1118" role="img" aria-label="カードプレビュー"></canvas>
+    <div class="actions">
+      <button type="submit" form="card">PNGを保存</button>
+      <button type="button" id="save">編集用JSONを保存</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+  <form id="card">
+    <label>カード名<input name="name" maxlength="100" required></label>
+    <div class="fields">
+      <label>カード番号<input name="cardNumber" maxlength="32" pattern="[A-Za-z0-9]+/[A-Za-z0-9]+-[A-Za-z0-9]+" autocapitalize="characters" spellcheck="false" required></label>
+      <label>レアリティ<input name="rarity" maxlength="12" required></label>
+      <label>色<select name="color"><option>青</option><option>黄</option><option>緑</option><option>赤</option></select></label>
+      <label>トリガー<select name="trigger"><option value="">なし</option><option>ソウル</option></select></label>
+      <label>レベル<input name="level" type="number" min="0" max="9" required></label>
+      <label>コスト<input name="cost" type="number" min="0" max="9" required></label>
+      <label>パワー<input name="power" type="number" min="0" max="999999" required></label>
+      <label>ソウル<input name="soul" type="number" min="0" max="9" required></label>
+    </div>
+    <fieldset>
+      <legend>特徴（空欄は非表示）</legend>
+      <div class="traits">
+        <label>特徴1<input name="trait1" maxlength="36"></label>
+        <label>特徴2<input name="trait2" maxlength="36"></label>
+        <label>特徴3<input name="trait3" maxlength="36"></label>
+      </div>
+    </fieldset>
+    <label>能力テキスト<textarea name="sourceText" rows="5" maxlength="1200"></textarea></label>
+    <div class="file-row">
+      <label>イラスト<input id="art" type="file" accept="image/*"></label>
+      <button type="button" id="remove" disabled>イラストを外す</button>
+    </div>
+    <label>編集用JSONを開く<input id="import" type="file" accept=".json,application/json"></label>
+  </form>
+</div>
+</main>
+</body>
+</html>

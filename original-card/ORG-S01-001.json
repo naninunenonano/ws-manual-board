@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "cardNumber": "ORG/S01-001",
+  "type": "character",
+  "name": "オリカお試しレベル3",
+  "color": "青",
+  "rarity": "RR",
+  "stats": { "level": 3, "cost": 2, "power": 10000, "soul": 2 },
+  "triggers": ["ソウル"],
+  "traits": ["特徴1", "特徴2", "特徴3"],
+  "sourceText": "【自】お試しテキスト。",
+  "artwork": null
+}
