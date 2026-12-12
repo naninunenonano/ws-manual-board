@@ -190,16 +190,34 @@ const OriginalCardArt = (() => {
     const icons = card.soul > 3 ? 1 : card.soul;
     for (let i = 0; i < icons; i++) soul(ctx, 123 + 12*i, 532, 7);
     if (card.soul > 3) text(ctx, "×" + card.soul, 134, 532, 50, 'bold 12px ' + sans, "#fff");
-    const traitWidth = 215 / Math.max(card.traits.length, 1);
-    card.traits.forEach((trait, i) => {
+    const traitWidth = 215 / 3;
+    for (let i = 0; i < 3; i++) {
+      const trait = card.traits[i] ?? "";
       const x = 172 + i * traitWidth;
       path(ctx, [[x, 532], [x+4, 526], [x+traitWidth-5, 526], [x+traitWidth-1, 532],
         [x+traitWidth-5, 538], [x+4, 538]], "#f5d473", "#674d21");
       text(ctx, trait, x+(traitWidth-1)/2, 532, traitWidth-11, 'bold 10px ' + sans, "#212038", "center");
-    });
+    }
     const side = sideFrame(card);
     path(ctx, [[6, 544], [394, 544], [379, 559], [21, 559]], side.fill);
     text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
+  }
+
+  function eventFooter(ctx, card, palette) {
+    const [dark, mid, light] = palette;
+    const enamel = gradient(ctx, 508, 540, [[0, mid], [.47, dark], [1, mid]]);
+    path(ctx, [[0, 508], [400, 508], [400, 545], [386, 559], [14, 559], [0, 545]], mid);
+    path(ctx, [[14, 519], [25, 510], [375, 510], [386, 519], [386, 530],
+      [376, 539], [24, 539], [14, 530]], enamel, light, 1.5);
+    path(ctx, [[20, 521], [25, 518], [108, 518], [112, 522], [112, 527],
+      [108, 531], [25, 531], [20, 528]], "#f5f6f7");
+    text(ctx, "EV", 26, 525, 13, 'bold 9px ' + sans, "#1d1d24");
+    text(ctx, card.cardNumber + " " + card.rarity, 45, 525, 64, 'bold 8px ' + sans, "#1d1d24");
+    text(ctx, card.name, 121, 525, 252, 'bold 20px ' + serif, "#fff");
+
+    const side = sideFrame(card);
+    path(ctx, [[32, 548], [40, 543], [360, 543], [368, 548], [368, 559], [32, 559]], side.fill);
+    text(ctx, "ORIGINAL EVENT", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
   }
 
   function climaxFace(ctx, card, palette) {
@@ -249,6 +267,15 @@ const OriginalCardArt = (() => {
     card.triggers.forEach((label, i) => {
       OriginalCardSymbols.draw(ctx, label, 368 - 44 * (card.triggers.length - 1 - i), 38, 46, soul);
     });
+    if (card.type === "event") {
+      if (!card.triggers.length) {
+        path(ctx, [[368, 15], [388, 26], [388, 49], [368, 61], [348, 49], [348, 26]],
+          "#ffffff33", "#d5dce388", 2);
+      }
+      const fits = ability(ctx, card.sourceText, {bottom: 503});
+      eventFooter(ctx, card, palette);
+      return fits;
+    }
     const fits = ability(ctx, card.sourceText);
     footer(ctx, card, palette);
     return fits;
