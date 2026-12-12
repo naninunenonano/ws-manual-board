@@ -836,7 +836,7 @@ function autoRuleClockSearch(p,card,effect,done){
     botRevealTop(p,top=>{top.faceUp=true;board.clock.push(top)},found=>{
       if(!found||board.level.length>=4){done();return}
       autoRuleLog(stock+"ストック支払い・山札の上1枚をクロックへ");
-      botGuide(card,effect,done,p,false);
+      botGuide(card,effect,done,p,false,{clockSearchPaid:true});
     });
   }
   if(p===1){pay();return}
@@ -1909,6 +1909,7 @@ function autoRuleBotStep(){
           botSlots.some(slot=>!board[slot].length)&&board.waiting.some(entry=>
             botDefinition(entry)?.type==="character"&&oshiLevel(entry)<=board.level.length+1);
         return combo+Number(standby)+Number(autoRuleBotHasResourceCombo(p,card))*5+frierenExpansionClimaxScore(p,card)+
+          navelBotClimaxScore(p,card)+
           (personaIs(card,"094")&&combo>0?20:0);
       };
       choices.sort((a,b)=>score(b.card)-score(a.card));

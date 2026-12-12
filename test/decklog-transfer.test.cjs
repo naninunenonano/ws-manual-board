@@ -1299,8 +1299,9 @@ test("赤の仮Lv0：ストックを払って山札上をクロックに置き�
   assert.equal(page.run('autoRulePlace(0,players[0].hand.find(c=>c.id==="BOT/W000-111").uid,"front0")'),true);
   ruleButton(page,"1ストック払う");
   assert.equal(page.get("dialogBody").children.some(el=>el.textContent==="仮キャラ ゲート連動"),false);
+  assert.match(page.get("dialogTitle").textContent,/山札からレベル1以下/);
   ruleButton(page,"仮キャラ カムバック連動");
-  ruleButton(page,"公開を確認");
+  assert.equal(Boolean(page.get("dialog").open),false);
   let saved=snapshot(page),board=saved.players[0];
   assert.equal(board.clock.at(-1).uid,before.deck.at(-1).uid);
   assert.equal(board.stock.length,before.stock.length-1);
@@ -7143,4 +7144,113 @@ test("カード固有の効果定義がなくても宝は手札へ戻り、ス�
   ruleButton(page,"ストックに置かない");
   assert.equal(page.run('own.deck.at(-1)?.uid'),"reserve");
   assert.equal(page.run('own.stock.length'),0);
+});
+
+test("NavelのBotはリバースで使えるCXを置き、対応キャラのサーチを解決する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS10/R10-"+no});
+    const yurshule=navel("018","yurshule");
+    opponent.front0.push(yurshule);
+    own[autoRuleOpposite("front0")].push({...navel("005","defender"),botPower:500});
+    opponent.clock.push(navel("005","color"));
+    opponent.hand.push(navel("026","combo",true));
+    opponent.deck.push(navel("005","search"));
+    match.bot.scenario=stellaCustomScenario;
+    Object.assign(match.turn,{number:2,player:1,phase:"climax"});
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run('opponent.cx.at(-1)?.uid'),"combo");
+  page.run(`
+    const slot=autoRuleOpposite("front0"), target=own[slot][0];
+    target.orientation=180;
+    autoRuleResolveReversals([{owner:1,source:yurshule,target,slot,sourceSlot:"front0"}],()=>{});
+  `);
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"search");
+});
+
+test("Navelのルナはクロックサーチの支払いからカード選択へ直接進む",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(no,uid)=>({...card("",uid),id:"OS10/R10-"+no});
+    const luna=navel("077","luna");
+    own.front0.push(luna);
+    own.stock.push(navel("005","payment"));
+    own.deck.push(navel("005","search"),navel("077","clock"));
+    const search=botDefinition(luna).effects.find(effect=>effect.id==="navel-luna-search");
+    let resolved=false;
+    autoRuleClockSearch(0,luna,search,()=>{resolved=true});
+  `);
+  ruleButton(page,"1ストック払う");
+  assert.match(page.get("dialogTitle").textContent,/山札からレベル1以下/);
+  ruleButton(page,"家族で恋人でお隣さん メリル");
+  assert.equal(page.run('resolved&&own.stock.length===0&&own.clock[0].uid==="clock"&&own.hand[0].uid==="search"'),true);
+  assert.equal(Boolean(page.get("dialog").open),false);
+});
+
+test("NavelのBotは桜小路ルナのCX配置時連動を両方の対応CXで使える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS10/R10-"+no});
+    const luna=navel("080","luna");
+    const setup=(number,allies)=>{
+      opponent.cx=[];
+      opponent.front0=[luna];
+      for(const [i,slot] of botSlots.slice(1).entries())opponent[slot]=i<allies?[navel("005","ally"+i)]:[];
+      opponent.hand=[navel(number,"combo",true)];
+      opponent.clock=[navel("077","color")];
+      opponent.stock=[navel("005","payment")];
+      match.bot.scenario=stellaCustomScenario;
+      Object.assign(match.turn,{number:2,player:1,phase:"climax"});
+    };
+  `);
+  for(const cx of ["100","101","P07S"]){
+    page.run(`setup("${cx}",4);autoRuleBotStep()`);
+    assert.equal(page.run('opponent.cx.at(-1)?.uid'),"combo",cx);
+    assert.equal(page.run('opponent.stock.length'),0,cx);
+    assert.equal(page.run('opponent.front1[0].navelRivalReturns'),1,cx);
+  }
+  page.run('setup("100",3)');
+  assert.equal(page.run('navelBotClimaxScore(1,opponent.hand[0])'),0);
+});
+
+test("りそなの連動は通常・PR版CXでフロントのリバースからキャラと指定イベントを回収する",async()=>{
+  for(const [number,cx] of [["079","099"],["079SSP","099S"],["079OFR","P05S"]]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const navel=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS10/R10-"+no});
+      Object.assign(match.turn,{player:0,number:2,phase:"attack"});
+      own.front0.push(navel("${number}","risona"));
+      own.back0.push(navel("005","ally"));
+      own.cx.push(navel("${cx}","combo",true));
+      own.hand.push(navel("100","cost",true));
+      own.waiting.push(navel("023","event"),navel("005","meryl"),navel("098","other-event"));
+      own.deck.push(navel("005","reserve"),navel("005","trigger"));
+      opponent.front2.push({...card("001","defender"),botPower:500});
+      opponent.deck.push(...[0,1,2,3,4].map(i=>card("001","damage"+i)));
+      autoRuleAttack(0,"front0","risona","front");
+    `);
+    assert.equal(page.run("opponent.front2[0].orientation"),180,cx);
+    assert.match(page.get("dialogTitle").textContent,/控え室に置く手札/,cx);
+    ruleButton(page,"1．そして麗しき日々を");
+    assert.equal(page.get("dialogBody").children.some(el=>el.textContent.includes("フィリア・クリスマス・コレクション")),false);
+    ruleButton(page,"1．コレクション・ド・ラ・フィリア");
+    ruleButton(page,"1．家族で恋人でお隣さん メリル");
+    assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"event,meryl",cx);
+    assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"other-event,cost",cx);
+    assert.equal(page.run("ruleBusy"),false,cx);
+  }
+});
+
+test("Navelの明日香の連動は対応CXのPR版を認識する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const navel=(no,uid,cx=false)=>({...card("",uid,cx),id:"OS10/R10-"+no});
+    const asuka=navel("051","asuka");
+    own.front0.push(asuka);
+    own.cx.push(navel("P04S","combo",true));
+  `);
+  assert.equal(page.run('botTriggeredActions(0,asuka,"on_attack").length'),1);
+  page.run('own.cx=[navel("P05S","different-cx",true)]');
+  assert.equal(page.run('botTriggeredActions(0,asuka,"on_attack").length'),0);
 });

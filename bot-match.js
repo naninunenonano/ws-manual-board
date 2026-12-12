@@ -722,6 +722,7 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
   const reisSearch=ability.id==="on-play-waiting-okaken";
   const reisConsole=ability.id==="memory-recollection-top-reveal";
   const simpleReis=reisSearch||reisConsole;
+  const clockSearchPaid=context.clockSearchPaid===true;
   const firenDuplicate=ability.id==="firen-on-play-duplicate";
   const isSameFiren=entry=>sameBotCardNumber(entry.id??entry.cardNumber,card.id);
   const firenCombo=ability.id==="firen-cx-combo";
@@ -859,11 +860,11 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
       step(canDeploy);return;
     }
     if((simpleReis||firenDuplicate||handDiscard)&&prompt.kind==="cost"||
-       (reisSearch||firenDuplicate||handDiscard)&&prompt.kind==="optional"){
+       (reisSearch||firenDuplicate||handDiscard||clockSearchPaid)&&prompt.kind==="optional"){
       step(prompt.kind==="optional"?true:undefined);
       return;
     }
-    if(reisSearch&&prompt.kind==="reveal"){
+    if((reisSearch||clockSearchPaid)&&prompt.kind==="reveal"){
       const names=prompt.cards.map(entry=>stellaName({id:entry.cardNumber}));
       if(isAutoRules())autoRuleLog(names.join("、")+"を公開して手札へ");
       else botMessage(names.join("、")+"を公開して手札へ");
@@ -912,12 +913,13 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
       return;
     }
     const discardPicker=handDiscard&&!firenDuplicate&&prompt.kind==="select"&&prompt.phase==="costs";
-    const simpleSelection=simpleReis||firenDuplicate||firenCombo||discardPicker;
+    const simpleSelection=simpleReis||firenDuplicate||firenCombo||discardPicker||clockSearchPaid;
     const pickImmediately=prompt.kind==="select"&&prompt.max===1&&(prompt.from.zone==="deck"||simpleSelection);
     const title=discardPicker?"手札を1枚捨てて「"+ability.category+"」を使う":simpleReis&&prompt.kind==="select"?(prompt.phase==="costs"?
       (reisSearch?"ストック1枚を払い、クロックの下に置くカードを選ぶ":"思い出に置く回想キャラを選ぶ"):
       "山札からレベル1以下のキャラを1枚まで選ぶ"):
       firenDuplicate&&prompt.kind==="select"?(prompt.phase==="costs"?"控え室に置く手札を選ぶ":"登場させるフィレンを選ぶ"):
+      clockSearchPaid&&prompt.kind==="select"?"山札からレベル1以下のキャラを1枚まで選ぶ":
       firenCombo?(prompt.kind==="destination"?"選んだキャラをどこに置く？":"控え室からキャラを1枚まで選ぶ"):
       ability.category??"カード効果";
     const visibleCards=prompt.kind==="reveal"?prompt.cards:singleComboTarget?[singleComboTarget]:[];

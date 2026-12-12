@@ -4,6 +4,28 @@ const navelIs=(card,number)=>card?.id.startsWith("OS10/")&&sameBotCardNumber(car
 const navelAlly=card=>card?.id.startsWith("OS10/")&&sfnCharacter(card);
 const navelOthers=(p,source)=>stellaStage(p).filter(card=>card!==source&&navelAlly(card));
 
+function navelBotClimaxScore(p,climax){
+  if(!climax.id.startsWith("OS10/"))return 0;
+  const board=players[p];
+  return stellaStage(p).filter(navelAlly).reduce((score,source)=>{
+    const slot=stellaStageSlot(board,source);
+    if(navelIs(source,"080")&&(navelIs(climax,"100")||navelIs(climax,"101"))&&
+      slot.startsWith("front")&&navelOthers(p,source).length>=4&&board.stock.length)return score+3;
+    for(const effect of botDefinition(source)?.effects??[]){
+      if(!effect.conditions?.some(condition=>condition.handler==="cxName"&&
+        condition.params.cardNumbers?.some(number=>sameBotCardNumber(climax.id,number))))continue;
+      if(effect.id==="navel-hiyoko-beige"&&board.hand.length<=7&&
+        stellaStage(p).some(card=>card!==source&&navelIs(card,"006")&&sfnFront(p,card)!==sfnFront(p,source)))return score+2;
+      if(effect.id==="navel-bruyette-combo"&&slot.startsWith("front"))return score+2;
+      if(effect.id==="navel-mei-encore-reveal"&&board.deck.length)return score+2;
+      if(effect.timing==="on_lily_opponent_reverse"&&
+        (effect.id!=="navel-risona-rendezvous"||navelOthers(p,source).length&&board.hand.length>=2)&&
+        autoRuleBotAttackPlan(p,slot,navelIs(climax,"076")?0:1000)?.wins)return score+4;
+    }
+    return score;
+  },0);
+}
+
 function navelPower(p,card){
   if(!card?.faceUp||!stellaStageSlot(players[p],card))return 0;
   const others=navelOthers(p,card),own=match.turn.player===p;
