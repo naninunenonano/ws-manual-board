@@ -6,8 +6,8 @@
 <title>オリジナルカード作成</title>
 <link rel="stylesheet" href="studio.css?v=0.171.1">
 <script src="symbols.js?v=0.171.3" defer></script>
-<script src="render.js?v=0.171.1" defer></script>
-<script src="studio.js?v=0.171.2" defer></script>
+<script src="render.js?v=0.171.4" defer></script>
+<script src="studio.js?v=0.171.4" defer></script>
 </head>
 <body>
 <main>
@@ -28,6 +28,7 @@
       <label>カード番号<input name="cardNumber" maxlength="32" pattern="[A-Za-z0-9]+/[A-Za-z0-9]+-[A-Za-z0-9]+" autocapitalize="characters" spellcheck="false" required></label>
       <label>レアリティ<input name="rarity" maxlength="12" required></label>
       <label>色<select name="color"><option>青</option><option>黄</option><option>緑</option><option>赤</option></select></label>
+      <label>サイド枠（最下段）<select name="sideFrame"><option value="auto">自動（S＝黒、W＝白）</option><option value="white">白</option><option value="black">黒</option></select></label>
       <label>トリガー<select id="trigger" name="trigger"><option value="">なし</option></select></label>
       <label>トリガー2<select id="trigger2" name="trigger2"><option value="">なし</option></select></label>
       <label data-character>レベル<input name="level" type="number" min="0" max="9" required></label>
