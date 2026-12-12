@@ -396,9 +396,34 @@ button.bot-deck-card-preview {
 }
 
 .bot-soul {
-  display: block;
+  margin-left: 3px;
+  padding-left: 3px;
+  border-left: 1px solid #a1aec2;
   color: #ffe392;
-  font-size: .62rem;
+}
+.bot-power {
+  position: absolute;
+  z-index: 4;
+  top: 2px;
+  left: 2px;
+  padding: 1px 2px;
+  border-radius: 4px;
+  background: #091426;
+  color: white;
+  font-size: .64rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.stage-move-source { z-index: 3; }
+.stage-move-source::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border: 2px solid #f4cf73;
+  border-radius: inherit;
+  pointer-events: none;
 }
 #dialogBody:has(> .level-up-card) {
   display: grid;

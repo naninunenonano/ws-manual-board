@@ -966,6 +966,9 @@ test("自動ルール：レベル・ストック不足で中止し、2枚支払�
   assert.equal(snap.players[0].stock.length,1);
   assert.equal(page.run("botStats(0,players[0].front1[0]).power"),4500,JSON.stringify(snap.bot.log));
   page.run('zoneClick(0,"front1")');
+  assert.equal(Boolean(page.get("dialog").open),false);
+  assert.match(page.get("stagePlacementHint").textContent,/前列②から移動する枠/);
+  page.click("botAbility");
   ruleButton(page,"起動・ストック1枚でパワー＋500");
   ruleButton(page,"能力を使う");
   ruleButton(page,"コストを支払う");
@@ -1058,6 +1061,7 @@ test("仮カード5種：集中の任意ドローと回収先、CXの1001、ト�
   const page=launchRules("practice-cards");
   const activate='activateBrainstorm(0,players[0].back1[0],{stock:1,reveal:5})';
   page.run('zoneClick(0,"back1")');
+  page.click("botAbility");
   ruleButton(page,"集中（1ストック・自身レスト）");
   assert.match(page.get("dialogTitle").textContent,/最大2枚/);
   ruleButton(page,"2枚引く");
