@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>オリジナルカード作成</title>
 <link rel="stylesheet" href="studio.css">
+<script src="symbols.js" defer></script>
 <script src="render.js" defer></script>
 <script src="studio.js" defer></script>
 </head>
@@ -26,7 +27,8 @@
       <label>カード番号<input name="cardNumber" maxlength="32" pattern="[A-Za-z0-9]+/[A-Za-z0-9]+-[A-Za-z0-9]+" autocapitalize="characters" spellcheck="false" required></label>
       <label>レアリティ<input name="rarity" maxlength="12" required></label>
       <label>色<select name="color"><option>青</option><option>黄</option><option>緑</option><option>赤</option></select></label>
-      <label>トリガー<select name="trigger"><option value="">なし</option><option>ソウル</option></select></label>
+      <label>トリガー<select name="trigger"><option value="">なし</option></select></label>
+      <label>トリガー2<select name="trigger2"><option value="">なし</option></select></label>
       <label>レベル<input name="level" type="number" min="0" max="9" required></label>
       <label>コスト<input name="cost" type="number" min="0" max="9" required></label>
       <label>パワー<input name="power" type="number" min="0" max="999999" required></label>
@@ -41,6 +43,10 @@
       </div>
     </fieldset>
     <label>能力テキスト<textarea name="sourceText" rows="5" maxlength="1200"></textarea></label>
+    <div class="file-row">
+      <label>能力文に挿入<select id="text-symbol"></select></label>
+      <button type="button" id="insert-symbol">挿入</button>
+    </div>
     <div class="file-row">
       <label>イラスト<input id="art" type="file" accept="image/*"></label>
       <button type="button" id="remove" disabled>イラストを外す</button>

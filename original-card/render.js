@@ -100,16 +100,37 @@ const OriginalCardArt = (() => {
     text(ctx, label, 37, labelY, 49, 'bold 9px Georgia', "#fff", "center");
   }
 
-  function wrap(ctx, content, width) {
+  function abilityFont(size, bold) {
+    return (bold ? "bold " : "") + size + "px " + sans;
+  }
+
+  function wrap(ctx, content, width, size) {
     const lines = [];
     for (const paragraph of content.split("\n")) {
-      let line = "";
-      for (const character of paragraph) {
-        if (line && ctx.measureText(line + character).width > width) {
-          lines.push(line);
-          line = "";
+      let line = [];
+      let used = 0;
+      for (const part of OriginalCardSymbols.tokenize(paragraph)) {
+        const units = part.symbol ? [part] : Array.from(part.text, text => ({text, bold: part.bold}));
+        ctx.font = abilityFont(size, part.bold);
+        for (const unit of units) {
+          const last = line.at(-1);
+          const join = last && !last.symbol && !unit.symbol && last.bold === unit.bold;
+          const next = join ? {...unit, text: last.text + unit.text} : unit;
+          const measure = item => item.symbol
+            ? OriginalCardSymbols.width(item.symbol, size)
+            : ctx.measureText(item.text).width;
+          const nextWidth = measure(next);
+          const added = join ? nextWidth - last.width : nextWidth;
+          if (line.length && used + added > width) {
+            lines.push(line);
+            used = measure(unit);
+            line = [{...unit, width: used}];
+          } else {
+            if (join) line.pop();
+            line.push({...next, width: nextWidth});
+            used += added;
+          }
         }
-        line += character;
       }
       lines.push(line);
     }
@@ -121,19 +142,25 @@ const OriginalCardArt = (() => {
     let lines;
     let size = 13;
     for (; size >= 10; size--) {
-      ctx.font = size + "px " + sans;
-      lines = wrap(ctx, content, 350);
+      lines = wrap(ctx, content, 350, size);
       if (lines.length * (size + 2) <= 171) break;
     }
     size = Math.max(10, size);
     const fits = lines.length * (size + 2) <= 171;
-    if (!fits) lines = [...lines.slice(0, 13), "…"];
+    if (!fits) lines = [...lines.slice(0, 13), [{text: "…", width: size}]];
     const height = Math.max(34, lines.length * (size + 2) + 12);
     const top = 488 - height;
     path(ctx, [[18, top+5], [23, top], [376, top], [382, top+6], [382, 488], [18, 488]],
       "#f8f6efeb", "#a7bfd1");
-    lines.forEach((line, i) => text(ctx, line, 25, top + 7 + (i + .5) * (size + 2), 350,
-      size + "px " + sans, "#142130"));
+    lines.forEach((line, i) => {
+      let x = 25;
+      const y = top + 7 + (i + .5) * (size + 2);
+      for (const part of line) {
+        if (part.symbol) OriginalCardSymbols.draw(ctx, part.symbol, x + part.width/2, y, size, soul);
+        else if (part.text.trim()) text(ctx, part.text, x, y, part.width, abilityFont(size, part.bold), "#142130");
+        x += part.width;
+      }
+    });
     return fits;
   }
 
@@ -179,7 +206,9 @@ const OriginalCardArt = (() => {
     }
     badge(ctx, "LEVEL", card.level, 42, 19, palette[0], 16);
     badge(ctx, "COST", card.cost, 79, 15, "#384657", 101);
-    if (card.triggers.length) soul(ctx, 368, 38, 23);
+    card.triggers.forEach((label, i) => {
+      OriginalCardSymbols.draw(ctx, label, 368 - 44 * (card.triggers.length - 1 - i), 38, 46, soul);
+    });
     const fits = ability(ctx, card.sourceText);
     footer(ctx, card, palette);
     return fits;

@@ -12,6 +12,16 @@ const stats = {level: 9, cost: 9, power: 999999, soul: 9};
 const traitFields = ["trait1", "trait2", "trait3"];
 const field = key => form.elements.namedItem(key);
 
+const triggerFields = ["trigger", "trigger2"];
+const symbolPicker = document.querySelector("#text-symbol");
+const abilityField = field("sourceText");
+for (const key of triggerFields) {
+  for (const label of Object.keys(OriginalCardSymbols.triggers)) field(key).add(new Option(label));
+}
+for (const label of [...OriginalCardSymbols.labels, ...OriginalCardSymbols.keywords]) {
+  symbolPicker.add(new Option(label));
+}
+
 let artwork = null;
 let pending = true;
 let request = 0;
@@ -26,7 +36,7 @@ function readCard() {
     color: field("color").value || "青",
     rarity: field("rarity").value.trim(),
     stats: Object.fromEntries(Object.keys(stats).map(key => [key, field(key).valueAsNumber])),
-    triggers: [field("trigger").value].filter(Boolean),
+    triggers: triggerFields.map(key => field(key).value).filter(Boolean),
     traits: traitFields.map(key => field(key).value.trim()).filter(Boolean),
     sourceText: field("sourceText").value,
     artwork: artwork?.data ?? null
@@ -54,8 +64,8 @@ function validate(card) {
       !shortText(card.name, 100) || !card.name.trim() ||
       !shortText(card.rarity, 12) || !card.rarity.trim() ||
       !Object.hasOwn(OriginalCardArt.colors, card.color) || !validStats ||
-      !Array.isArray(card.triggers) || card.triggers.length > 1 ||
-      !card.triggers.every(trigger => trigger === "ソウル") ||
+      !Array.isArray(card.triggers) || card.triggers.length > triggerFields.length ||
+      !card.triggers.every(trigger => Object.hasOwn(OriginalCardSymbols.triggers, trigger)) ||
       !Array.isArray(card.traits) || card.traits.length > 3 ||
       !card.traits.every(trait => shortText(trait, 36) && trait.trim()) ||
       !shortText(card.sourceText, 1200) ||
@@ -79,7 +89,7 @@ async function loadCard(card, current) {
   artwork = image ? {image, data: card.artwork} : null;
   for (const key of ["name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
   for (const key of Object.keys(stats)) field(key).value = card.stats[key];
-  field("trigger").value = card.triggers[0] ?? "";
+  triggerFields.forEach((key, i) => {field(key).value = card.triggers[i] ?? "";});
   traitFields.forEach((key, i) => {field(key).value = card.traits[i] ?? "";});
   artworkInput.value = "";
 }
@@ -156,8 +166,21 @@ function download(blob, extension, card) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+document.querySelector("#insert-symbol").addEventListener("click", () => {
+  if (pending) return;
+  const token = "【" + symbolPicker.value + "】";
+  const {selectionStart, selectionEnd, value, maxLength} = abilityField;
+  if (value.length - (selectionEnd - selectionStart) + token.length > maxLength) {
+    status.textContent = "能力テキストの文字数上限に達しました。";
+    return;
+  }
+  abilityField.setRangeText(token, selectionStart, selectionEnd, "end");
+  abilityField.focus();
+  update();
+});
+
 form.addEventListener("input", event => {
-  if (event.target.type !== "file") update();
+  if (event.target.type !== "file" && event.target !== symbolPicker) update();
 });
 form.addEventListener("submit", event => {
   event.preventDefault();
