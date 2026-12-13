@@ -1048,6 +1048,47 @@ function autoRuleOpposingDamageBlocked(target,source){
 }
 let autoRuleFrontBattle;
 let autoRuleDirectAttack;
+const celiaShot="org-celia-cancel-shot";
+function autoRuleCeliaComboReady(p,source,climax){
+  return sfnFront(p,source)&&players[p].memory.length>=3&&climax?.id.startsWith("ORG/")&&
+    botDefinition(climax)?.type==="climax"&&botDefinition(climax).name==="初めての魔法";
+}
+function autoRuleCeliaCombo(p,source,done){
+  const targets=[source];
+  function choose(){
+    if(targets.length===3){apply();return}
+    const candidates=stellaStage(p).filter(card=>!targets.includes(card)&&sfnCharacter(card));
+    stellaChoose(p,"初めての魔法・能力を与える味方を選ぶ",candidates,card=>{
+      if(!card){apply();return}
+      targets.push(card);
+      choose();
+    });
+  }
+  function apply(){
+    for(const card of targets){
+      autoRuleAddTurnStat(card,"power",1500);
+      (card.gainedAbilities??=[]).push(celiaShot);
+    }
+    done();
+  }
+  choose();
+}
+function autoRuleCeliaCancelActions(owner,source){
+  const abilities=source.gainedAbilities??[];
+  const shots=abilities.filter(id=>id===celiaShot);
+  if(!shots.length)return [];
+  source.gainedAbilities=abilities.filter(id=>id!==celiaShot);
+  return shots.map(()=>({label:stellaName(source)+"・初めての魔法の追撃",run:next=>{
+    if(!isMatchActive()||players.some(board=>board.level.length>=4)){next();return}
+    frierenMill(owner,1,false,([milled])=>{
+      const amount=milled&&!milled.cx?(botEffectCard(milled).level??0):0;
+      stellaShow(owner,"初めての魔法・山札の上を控え室へ",milled?[milled]:[],()=>{
+        if(!amount||!isMatchActive()||players.some(board=>board.level.length>=4)){next();return}
+        botAbilityDamage(1-owner,amount,next,source);
+      });
+    });
+  }}));
+}
 function autoRuleResolveShots(source,result,done){
   const owner=source?players.findIndex((_,p)=>stellaStage(p).some(card=>card.uid===source.uid)):-1;
   const attacker=owner<0?null:stellaStage(owner).find(card=>card.uid===source.uid);

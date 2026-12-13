@@ -441,6 +441,7 @@ function botTriggeredActions(p,card,timing,context={}){
     &&(timing!=="on_own_climax_trigger"||item.id==="sfn-examiner-genau-trigger"||card.gainedAbilities?.includes(item.id))
     &&(!Object.hasOwn(frierenConditions,item.id)||frierenConditions[item.id](p,card))
     &&(item.id!=="t03-attack"||card.gainedAbilities?.includes("STS/W140-T03:loot"))
+    &&(item.id!=="org-celia-combo"||autoRuleCeliaComboReady(p,card,players[p].cx.at(-1)))
     &&(!item.conditions?.length||WSEffects.triggerConditionsMet(item,botEffectBoard(p),
       {...context,sourceUid:card.uid},findBotCard)))??[];
   return effects.map(effect=>({location:context.sourceLocation??botActionLocation(p,card),label:stellaName(card)+"・"+(effect.category??effect.id),run:resume=>{
@@ -460,6 +461,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
+    else if(effect.id==="org-celia-combo")autoRuleCeliaCombo(p,card,resume);
     else if(effect.reorderTop)autoRuleReorderTop(p,resume);
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
