@@ -11,6 +11,8 @@ const OriginalCardPower = (() => {
   const brainstorm = "【起】集中 ［(1) このカードを【レスト】する］ あなたは自分の山札の上から4枚をめくり、控え室に置く。それらのカードのCX1枚につき、";
   const onPlayDiscard = "【自】［手札を1枚控え室に置く］ このカードが手札から舞台に置かれた時、あなたはコストを払ってよい。そうしたら、";
   const traitLook = "あなたは自分の山札を上から4枚まで見て、《{trait}》のキャラを1枚まで選んで相手に見せ、手札に加え、残りのカードを控え室に置く。";
+  const onClimax = "【自】あなたのCXがCX置場に置かれた時、";
+  const twice = "そのアタック中、あなたはトリガーステップにトリガーチェックを2回行う。";
   const definitions = [
     {label:"自ターン中の自身＋1000", text:"【永】あなたのターン中、このカードのパワーを＋1000。", adjustment:-500},
     {label:"手札からの登場時に自身＋1500", text:"【自】このカードが手札から舞台に置かれた時、そのターン中、このカードのパワーを＋1500。", adjustment:-500},
@@ -86,20 +88,79 @@ const OriginalCardPower = (() => {
       label: "ドキテマ（登場時／山札の上のレベル以下を回収）",
       text: onPlayDiscard + "あなたは自分の山札の上から1枚を公開し、自分の控え室のレベルX以下のキャラを1枚選び、手札に戻す。Xは公開されたカードのレベルに等しい。（CXのレベルは0として扱う。公開したカードは元に戻す）",
       adjustment: -2000
+    },
+    {
+      label: "星杏（CXを置いた時／山札上2枚を並べ替え）",
+      text: onClimax + "あなたは自分の山札を上から2枚まで見て、山札の上に好きな順番で置く。",
+      adjustment: -500
+    },
+    {
+      label: "ツインドライブ付与（CXを置いた時）",
+      text: onClimax + "あなたは自分のキャラを1枚選び、そのターン中、次の能力を与える。『【自】この能力は1ターンにつき1回まで発動する。このカードがアタックした時、" + twice + "2回行ったら、あなたは自分のストックの上から1枚を控え室に置く。』",
+      adjustment: -1000
+    },
+    {
+      label: "ツインドライブ（1ストック先払い）",
+      text: "【自】［(1)］ このカードがアタックした時、あなたはコストを払ってよい。そうしたら、" + twice,
+      adjustment: -500
+    },
+    {
+      label: "ツインドライブ（1ストック後払い）",
+      text: "【自】このカードがアタックした時、" + twice + "2回行ったら、あなたは自分のストックの上から1枚を控え室に置く。",
+      adjustment: -1000
+    },
+    {
+      label: "ゼロツー（舞台のキャラを控え室／山札上の特徴を手札へ）",
+      text: "【自】［他のあなたの舞台の《{trait}》のキャラを1枚控え室に置く］ このカードがアタックした時、あなたはコストを払ってよい。そうしたら、あなたは自分の山札の上から1枚を公開する。そのカードが《{trait}》のキャラなら手札に加える。（そうでないなら元に戻す）",
+      adjustment: -500
+    },
+    {
+      label: "移動メタ（登場時／相手キャラ1枚）",
+      text: "【自】このカードが手札から舞台に置かれた時、あなたは相手のキャラを1枚選び、次の相手のターンの終わりまで、次の能力を与える。『【永】このカードは他の枠に動かせない。』",
+      adjustment: -500
+    },
+    {
+      label: "移動メタ（永続／正面のキャラ）",
+      text: "【永】このカードの正面のキャラは他の枠に動かせない。",
+      adjustment: -500
+    },
+    {
+      label: "グレイブ型（全員が指定特徴／自身＋3000・アタック時の山札上操作）",
+      text: "【永】あなたのキャラすべてが《{trait}》なら、このカードのパワーを＋3000し、このカードは次の能力を得る。『【自】このカードがアタックした時、あなたは自分の山札を上から1枚見て、山札の上か下か控え室に置く。』",
+      adjustment: -2000
+    },
+    {
+      label: "グレイブ型（全員が指定特徴／リバース時の自己バウンス）",
+      text: "【自】このカードが【リバース】した時、あなたのキャラすべてが《{trait}》なら、あなたは自分の山札の上から1枚を公開する。そのカードのレベルが1以上なら、あなたはこのカードを手札に戻してよい。（CXのレベルは0として扱う。公開したカードは元に戻す）",
+      adjustment: -500
+    },
+    {
+      label: "棺グレイブ型（登場時に指定キャラをマーカーへ）",
+      text: "【自】［(1)］ このカードが手札から舞台に置かれた時、あなたはコストを払ってよい。そうしたら、あなたは自分の控え室の「{character}」を1枚選び、このカードの下にマーカーとして表向きに置く。",
+      adjustment: -500
+    },
+    {
+      label: "棺グレイブ型（CXコンボ／手札かマーカーから交代）",
+      text: "【自】【CXコンボ】あなたのCXフェイズ中、CX置場に「{climax}」が置かれた時、このカードが【スタンド】しているなら、あなたは次の行動を行ってよい。『あなたは自分の、手札かこのカードの下のマーカーの「{character}」を1枚選び、舞台の好きな枠に置き、このカードを控え室に置く。』",
+      adjustment: -1500
     }
   ];
   const normalize = line => line.normalize("NFKC").replaceAll("〖", "【").replaceAll("〗", "】")
     .replace(/\s+/gu, "").replace(/。$/u, "");
-  const placeholder = /\{(trait|climax)\}/gu;
-  const patterns = {trait: "[^《》\\r\\n]+", climax: "[^「」\\r\\n]+"};
+  const placeholder = /\{(trait|climax|character)\}/gu;
+  const patterns = {trait: "[^《》\\r\\n]+", climax: "[^「」\\r\\n]+", character: "[^「」\\r\\n]+"};
   const validValue = Object.fromEntries(Object.entries(patterns).map(([field, pattern]) =>
     [field, new RegExp("^" + pattern + "$", "u")]));
   const templates = definitions.map(template => {
     const text = normalize(template.text);
-    const fields = Array.from(text.matchAll(placeholder), match => match[1]);
-    const pattern = text.split(placeholder).map((part, index) =>
-      index % 2 ? patterns[part] : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
-    return {...template, fields, matcher: new RegExp("^" + pattern + "$", "u")};
+    const fields = new Set();
+    const pattern = text.split(placeholder).map((part, index) => {
+      if (index % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (fields.has(part)) return "\\k<" + part + ">";
+      fields.add(part);
+      return "(?<" + part + ">" + patterns[part] + ")";
+    }).join("");
+    return {...template, fields: [...fields], matcher: new RegExp("^" + pattern + "$", "u")};
   });
 
   function abilityText(template, values) {

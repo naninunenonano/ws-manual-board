@@ -27,7 +27,8 @@ const templatePicker = document.querySelector("#ability-template");
 const templateButton = document.querySelector("#insert-template");
 const templateInputs = {
   trait: document.querySelector("#template-trait"),
-  climax: document.querySelector("#template-climax")
+  climax: document.querySelector("#template-climax"),
+  character: document.querySelector("#template-character")
 };
 const selectedTemplate = () => OriginalCardPower.templates[Number(templatePicker.value)];
 const powerEstimate = document.querySelector("#power-estimate");
@@ -235,8 +236,8 @@ function appendAbilityText(text) {
 insertClimaxBuff.addEventListener("click", () => appendAbilityText(climaxBuffText));
 
 function selectedAbilityText() {
-  const {trait, climax} = templateInputs;
-  return OriginalCardPower.abilityText(selectedTemplate(), {trait: trait.value, climax: climax.value});
+  const values = Object.fromEntries(Object.entries(templateInputs).map(([key, input]) => [key, input.value]));
+  return OriginalCardPower.abilityText(selectedTemplate(), values);
 }
 
 function updateTemplateFields() {
