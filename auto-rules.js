@@ -1942,6 +1942,7 @@ function autoRuleBotStep(){
       const attackers=botSlots.slice(0,3).map(slot=>board[slot].at(-1)).filter(autoRuleReadyAttacker);
       const combos=attackers.filter(source=>!personaIs(source,"061")&&!personaIs(source,"073")||
         personaHasDouble(p,source,personaIs(source,"061")?"061":"073"))
+        .filter(source=>!sameBotCardNumber(source.id,"ORG/S01-002")||board.memory.length>=3)
         .map(source=>({cx:autoRuleBotComboCx(source),level:botDefinition(source).stats.level}));
       const choices=board.hand.map((card,index)=>({card,index})).filter(({card})=>!autoRuleLegalPlay(p,card,"climax","climax"));
       const score=card=>{

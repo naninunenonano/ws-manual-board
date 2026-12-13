@@ -68,6 +68,47 @@
           "implementationStatus": "implemented",
           "steps": null
         }
+      ],
+      "preferredCx": "ORG/S01-010",
+      "relatedClimaxes": [
+        "ORG/S01-010"
+      ]
+    },
+    {
+      "cardNumber": "ORG/S01-010",
+      "name": "初めての魔法",
+      "type": "climax",
+      "color": "黄",
+      "rarity": "CR",
+      "stats": {},
+      "traits": [],
+      "triggers": [
+        "フォーカス"
+      ],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル1",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "org-first-magic-boost",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
       ]
     },
     {
