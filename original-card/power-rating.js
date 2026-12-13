@@ -329,12 +329,28 @@ const OriginalCardPower = (() => {
       text: "【自】【CXコンボ】［(2) 手札を1枚控え室に置く］ このカードのアタックの終わりに、あなたのCX置場に「{climax}」があるなら、" + pay + "相手は自分の山札の下から3枚を控え室に置き、あなたは相手にXダメージを与える。XはそれらのカードのCXの枚数に等しい。（ダメージキャンセルは発生する）",
       adjustment: -500,
       level: 3
+    },
+    {
+      label: "カード名追加（自身）",
+      text: "【永】このカードのカード名は「{additionalName}」としても扱う。",
+      adjustment: 0
+    },
+    {
+      label: "カード名追加（舞台の指定キャラ）",
+      text: "【永】あなたの舞台の「{character}」すべてのカード名は、「{additionalName}」としても扱う。",
+      adjustment: 0
     }
   ];
   const normalize = line => line.normalize("NFKC").replaceAll("〖", "【").replaceAll("〗", "】")
     .replace(/\s+/gu, "").replace(/。$/u, "");
-  const placeholder = /\{(trait|climax|character)\}/gu;
-  const patterns = {trait: "[^《》\\r\\n]+", climax: "[^「」\\r\\n]+", character: "[^「」\\r\\n]+"};
+  const cardNamePattern = "[^「」\\r\\n]+";
+  const patterns = {
+    trait: "[^《》\\r\\n]+",
+    climax: cardNamePattern,
+    character: cardNamePattern,
+    additionalName: cardNamePattern
+  };
+  const placeholder = new RegExp("\\{(" + Object.keys(patterns).join("|") + ")\\}", "gu");
   const validValue = Object.fromEntries(Object.entries(patterns).map(([field, pattern]) =>
     [field, new RegExp("^" + pattern + "$", "u")]));
   const templates = definitions.map(template => {

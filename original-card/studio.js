@@ -28,7 +28,8 @@ const templateButton = document.querySelector("#insert-template");
 const templateInputs = {
   trait: document.querySelector("#template-trait"),
   climax: document.querySelector("#template-climax"),
-  character: document.querySelector("#template-character")
+  character: document.querySelector("#template-character"),
+  additionalName: document.querySelector("#template-additional-name")
 };
 const selectedTemplate = () => OriginalCardPower.templates[Number(templatePicker.value)];
 const powerEstimate = document.querySelector("#power-estimate");
