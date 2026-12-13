@@ -19,6 +19,7 @@ const OriginalCardPower = (() => {
   const climaxPlaced = "【自】【CXコンボ】あなたのCX置場に「{climax}」が置かれた時、";
   const afterBattleReverse = "【自】このカードのバトル相手が【リバース】した時、";
   const moveToBackRested = "あなたは他の自分のキャラを1枚選び、【レスト】し、後列のキャラのいない枠に動かす。";
+  const replaceFallenAlly = "が舞台から控え室に置かれた時、後列にこのカードがいるなら、" + pay + "そのキャラをそのキャラがいた枠に【レスト】して置く。";
   const definitions = [
     {label:"自ターン中の自身＋1000", text:"【永】あなたのターン中、このカードのパワーを＋1000。", adjustment:-500},
     {label:"手札からの登場時に自身＋1500", text:"【自】このカードが手札から舞台に置かれた時、そのターン中、このカードのパワーを＋1500。", adjustment:-500},
@@ -212,6 +213,21 @@ const OriginalCardPower = (() => {
     {
       label: "中学生（フロントされた味方を手札へ）",
       text: "【自】［(1) このカードを控え室に置く］ 他のあなたの《{trait}》のキャラがフロントアタックされた時、" + pay + "そのキャラを手札に戻す。",
+      adjustment: -500
+    },
+    {
+      label: "ボロ雑巾（果南型／味方の身代わり）",
+      text: "【自】［このカードを控え室に置く］ 他のあなたのキャラ" + replaceFallenAlly,
+      adjustment: -1000
+    },
+    {
+      label: "ボロ雑巾（ピナ型／カード名の一部を指定して身代わり）",
+      text: "【自】［このカードを控え室に置く］ 他のあなたのカード名に「{character}」を含むキャラ" + replaceFallenAlly,
+      adjustment: -500
+    },
+    {
+      label: "果南型（自身が舞台から控え室へ／山札の上か下へ）",
+      text: "【自】このカードが舞台から控え室に置かれた時、あなたは自分の山札を上から1枚見て、山札の上か下に置く。",
       adjustment: -500
     },
     ...[
