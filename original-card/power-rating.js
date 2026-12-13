@@ -17,6 +17,8 @@ const OriginalCardPower = (() => {
   const pay = "あなたはコストを払ってよい。そうしたら、";
   const reverseOpponent = "【自】このカードが【リバース】した時、このカードのバトル相手のレベルが";
   const climaxPlaced = "【自】【CXコンボ】あなたのCX置場に「{climax}」が置かれた時、";
+  const afterBattleReverse = "【自】このカードのバトル相手が【リバース】した時、";
+  const moveToBackRested = "あなたは他の自分のキャラを1枚選び、【レスト】し、後列のキャラのいない枠に動かす。";
   const definitions = [
     {label:"自ターン中の自身＋1000", text:"【永】あなたのターン中、このカードのパワーを＋1000。", adjustment:-500},
     {label:"手札からの登場時に自身＋1500", text:"【自】このカードが手札から舞台に置かれた時、そのターン中、このカードのパワーを＋1500。", adjustment:-500},
@@ -86,6 +88,11 @@ const OriginalCardPower = (() => {
     {
       label: "暁（登場時／特徴4ルック）",
       text: onPlayDiscard + traitLook,
+      adjustment: -1000
+    },
+    {
+      label: "ダムシチュー（アタック時／手札1枚で特徴4ルック）",
+      text: "【自】［手札を1枚控え室に置く］ このカードがアタックした時、" + pay + traitLook,
       adjustment: -1000
     },
     {
@@ -188,9 +195,19 @@ const OriginalCardPower = (() => {
       adjustment: -1000
     },
     {
-      label: "霞（バトル相手のリバース時／他の味方を後列へ）",
+      label: "後列移動（バトル相手のリバース時／レストなしで任意移動）",
       text: "【自】このカードのバトル相手が【リバース】した時、あなたは他の自分のキャラを1枚選び、自分の後列のキャラのいない枠に動かしてよい。",
       adjustment: -1000
+    },
+    {
+      label: "霞／両断（リバース時／味方をレストして後列へ）",
+      text: afterBattleReverse + moveToBackRested,
+      adjustment: -1000
+    },
+    {
+      label: "両断（ストック3枚以上／味方をレストして後列へ）",
+      text: afterBattleReverse + "あなたのストックが3枚以上なら、" + moveToBackRested,
+      adjustment: -500
     },
     {
       label: "中学生（フロントされた味方を手札へ）",
