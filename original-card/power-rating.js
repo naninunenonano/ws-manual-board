@@ -307,16 +307,49 @@ const OriginalCardPower = (() => {
       level: 3
     },
     {
+      label: "武蔵ショット（登場ターンのキャンセル時／山札上のレベル＋1）",
+      text: "【自】この能力は1ターンにつき1回まで発動する。このカードが手札から舞台に置かれたターン中、このカードの与えたダメージがキャンセルされた時、あなたは自分の山札の上から1枚を控え室に置き、相手にXダメージを与える。Xはそのカードのレベル＋1に等しい。（CXのレベルは0として扱う。ダメージキャンセルは発生する）",
+      adjustment: -1000,
+      level: 3
+    },
+    {
+      label: "CXコンボ（加速世界の絆 黒雪姫／2面にレベル分ショット）",
+      text: climaxPlaced + "このカードが前列にいるなら、あなたはこのカードと他の自分のキャラ1枚を選ぶ。そのターン中、それぞれのパワーを＋1500し、次の能力を与える。『【自】この能力は1ターンにつき1回まで発動する。このカードの与えたダメージがキャンセルされた時、あなたは自分の山札の上から1枚を控え室に置き、相手にXダメージを与える。Xはそのカードのレベルに等しい。（CXのレベルは0として扱う。ダメージキャンセルは発生する）』",
+      adjustment: -1000,
+      level: 3
+    },
+    {
+      label: "美希バーン（アタック時／山札上の指定特徴のレベル分）",
+      text: "【自】このカードがアタックした時、あなたは自分の山札の上から1枚を公開する。公開したカードが《{trait}》のキャラなら、相手にそのキャラのレベルに等しいダメージを与える。（ダメージキャンセルは発生する。公開したカードは元に戻す）",
+      adjustment: -1000,
+      level: 3
+    },
+    {
       label: "CXコンボ（相手の山札下3枚のCX枚数バーン／Lv3）",
       text: "【自】【CXコンボ】［(2) 手札を1枚控え室に置く］ このカードのアタックの終わりに、あなたのCX置場に「{climax}」があるなら、" + pay + "相手は自分の山札の下から3枚を控え室に置き、あなたは相手にXダメージを与える。XはそれらのカードのCXの枚数に等しい。（ダメージキャンセルは発生する）",
       adjustment: -500,
       level: 3
-    }
+    },
+    ...[
+      ["指定キャラ", "あなたの「{character}」すべてに"],
+      ["指定キャラ2種", "あなたの「{character}」と「{secondCharacter}」すべてに"],
+      ["応援", "応援 このカードの前のあなたのキャラすべてに"]
+    ].map(([target, text]) => ({
+      label: "能力付与（" + target + "）",
+      text: "【永】" + text + "、次の能力を与える。『{grantedAbility}』"
+    }))
   ];
   const normalize = line => line.normalize("NFKC").replaceAll("〖", "【").replaceAll("〗", "】")
     .replace(/\s+/gu, "").replace(/。$/u, "");
-  const placeholder = /\{(trait|climax|character)\}/gu;
-  const patterns = {trait: "[^《》\\r\\n]+", climax: "[^「」\\r\\n]+", character: "[^「」\\r\\n]+"};
+  const cardNamePattern = "[^「」\\r\\n]+";
+  const patterns = {
+    trait: "[^《》\\r\\n]+",
+    climax: cardNamePattern,
+    character: cardNamePattern,
+    secondCharacter: cardNamePattern,
+    grantedAbility: "[^\\r\\n]+"
+  };
+  const placeholder = new RegExp("\\{(" + Object.keys(patterns).join("|") + ")\\}", "gu");
   const validValue = Object.fromEntries(Object.entries(patterns).map(([field, pattern]) =>
     [field, new RegExp("^" + pattern + "$", "u")]));
   const templates = definitions.map(template => {
@@ -356,7 +389,7 @@ const OriginalCardPower = (() => {
       if (!line.trim()) continue;
       const normalized = normalize(line);
       const template = templates.find(({matcher}) => matcher.test(normalized));
-      if (!template || (template.level != null && template.level !== level)) {
+      if (template?.adjustment == null || (template.level != null && template.level !== level)) {
         return {reason:"査定対象外の能力文があるため、推奨パワーを表示できません。"};
       }
       const amount = typeof template.adjustment === "function" ? template.adjustment(level) : template.adjustment;
