@@ -43,3 +43,9 @@ button:disabled { opacity: .55; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.power-rating output { display: block; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.power-rating button { margin-top: 8px; }
+.template-fields { display: grid; gap: 8px; }
+.template-fields label[hidden] { display: none; }
+.template-fields button { justify-self: start; }

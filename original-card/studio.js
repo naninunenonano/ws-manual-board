@@ -23,6 +23,18 @@ const insertClimaxBuff = document.querySelector("#insert-cx-buff");
 const climaxBuffText = "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。";
 const reminder = document.querySelector("#trigger-reminder");
 const reminderText = document.querySelector("#trigger-reminder-text");
+const templatePicker = document.querySelector("#ability-template");
+const templateButton = document.querySelector("#insert-template");
+const templateInputs = {
+  trait: document.querySelector("#template-trait"),
+  climax: document.querySelector("#template-climax")
+};
+const selectedTemplate = () => OriginalCardPower.templates[Number(templatePicker.value)];
+const powerEstimate = document.querySelector("#power-estimate");
+const applyPowerEstimate = document.querySelector("#apply-power-estimate");
+for (const [index, template] of OriginalCardPower.templates.entries()) {
+  templatePicker.add(new Option(template.label, String(index)));
+}
 for (const key of triggerFields) {
   for (const label of Object.keys(OriginalCardSymbols.triggers)) field(key).add(new Option(label));
 }
@@ -53,8 +65,21 @@ function readCard() {
   };
 }
 
+function updatePowerEstimate(card) {
+  const rating = card.type === "character" ? OriginalCardPower.estimate(card) : null;
+  let estimateText = rating?.reason ?? "";
+  if (rating?.power != null) {
+    const modifiers = rating.adjustments.map(({label, amount}) =>
+      label + " " + (amount < 0 ? "−" : "＋") + Math.abs(amount));
+    estimateText = "基準 " + [rating.base, ...modifiers].join(" ／ ") + " ＝ " + rating.power;
+  }
+  if (powerEstimate.textContent !== estimateText) powerEstimate.textContent = estimateText;
+  applyPowerEstimate.disabled = pending || rating?.power == null;
+}
+
 function update(message = "") {
   const card = readCard();
+  updatePowerEstimate(card);
   preview.setAttribute("aria-label", card.name || "カードプレビュー");
   const explanation = OriginalCardSymbols.triggerReminder(card);
   reminder.hidden = !explanation;
@@ -67,6 +92,7 @@ function update(message = "") {
     group.hidden = !group.dataset.cardTypes.split(" ").includes(card.type);
     group.querySelectorAll("input").forEach(input => {input.disabled = group.hidden || pending;});
   });
+  updateTemplateFields();
   remove.disabled = !artwork || pending;
   exportPng.disabled = pending || !fits;
   save.disabled = pending;
@@ -201,19 +227,49 @@ function insertAbilityText(text, start, end) {
 document.querySelector("#insert-symbol").addEventListener("click", () => {
   insertAbilityText("【" + symbolPicker.value + "】", abilityField.selectionStart, abilityField.selectionEnd);
 });
-insertClimaxBuff.addEventListener("click", () => {
+function appendAbilityText(text) {
   const value = abilityField.value;
   const separator = value && !value.endsWith("\n") ? "\n" : "";
-  insertAbilityText(separator + climaxBuffText, value.length, value.length);
+  insertAbilityText(separator + text, value.length, value.length);
+}
+insertClimaxBuff.addEventListener("click", () => appendAbilityText(climaxBuffText));
+
+function selectedAbilityText() {
+  const {trait, climax} = templateInputs;
+  return OriginalCardPower.abilityText(selectedTemplate(), {trait: trait.value, climax: climax.value});
+}
+
+function updateTemplateFields() {
+  for (const [key, input] of Object.entries(templateInputs)) {
+    const visible = field("type").value === "character" && selectedTemplate().fields.includes(key);
+    input.parentElement.hidden = !visible;
+    input.disabled = pending || !visible;
+  }
+  templateButton.disabled = pending || field("type").value !== "character" || !selectedAbilityText();
+}
+
+templateButton.addEventListener("click", () => {
+  const text = selectedAbilityText();
+  if (text) appendAbilityText(text);
+});
+
+applyPowerEstimate.addEventListener("click", () => {
+  if (applyPowerEstimate.disabled) return;
+  const {power} = OriginalCardPower.estimate(readCard());
+  if (power == null) return;
+  field("power").value = power;
+  update();
 });
 
 form.addEventListener("input", event => {
-  if (event.target.type !== "file" && event.target !== symbolPicker) update();
+  if (event.target === templatePicker || Object.values(templateInputs).includes(event.target)) {
+    updateTemplateFields();
+  } else if (event.target.type !== "file" && event.target !== symbolPicker) update();
 });
 form.addEventListener("submit", event => {
   event.preventDefault();
   const card = readCard();
-  if (pending || !fits) return;
+  if (exportPng.disabled) return;
   try {
     validate(card);
     preview.toBlob(blob => {

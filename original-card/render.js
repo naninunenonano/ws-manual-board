@@ -202,7 +202,7 @@ const OriginalCardArt = (() => {
       [380, 523], [117, 523]], enamel, light);
     path(ctx, [[22, 510], [31, 505], [106, 505], [112, 511], [112, 531], [105, 538],
       [29, 538], [22, 531]], "#111b30", light);
-    text(ctx, card.power, 67, 523, 83, 'bold 31px Georgia', "#fff", "center");
+    text(ctx, card.power, 67, 523, 83, 'bold 31px "Times New Roman", "Liberation Serif", "Noto Serif", serif', "#fff", "center");
     text(ctx, card.cardNumber + " " + card.rarity, 26, 499, 84, 'bold 9px ' + sans, "#fff");
     text(ctx, card.name, 127, 510, 253, 'bold 21px ' + serif, "#fff");
 
