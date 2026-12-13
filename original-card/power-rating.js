@@ -330,16 +330,14 @@ const OriginalCardPower = (() => {
       adjustment: -500,
       level: 3
     },
-    {
-      label: "カード名追加（自身）",
-      text: "【永】このカードのカード名は「{additionalName}」としても扱う。",
-      adjustment: 0
-    },
-    {
-      label: "カード名追加（舞台の指定キャラ）",
-      text: "【永】あなたの舞台の「{character}」すべてのカード名は、「{additionalName}」としても扱う。",
-      adjustment: 0
-    }
+    ...[
+      ["指定キャラ", "あなたの「{character}」すべてに"],
+      ["指定キャラ2種", "あなたの「{character}」と「{secondCharacter}」すべてに"],
+      ["応援", "応援 このカードの前のあなたのキャラすべてに"]
+    ].map(([target, text]) => ({
+      label: "能力付与（" + target + "）",
+      text: "【永】" + text + "、次の能力を与える。『{grantedAbility}』"
+    }))
   ];
   const normalize = line => line.normalize("NFKC").replaceAll("〖", "【").replaceAll("〗", "】")
     .replace(/\s+/gu, "").replace(/。$/u, "");
@@ -348,7 +346,8 @@ const OriginalCardPower = (() => {
     trait: "[^《》\\r\\n]+",
     climax: cardNamePattern,
     character: cardNamePattern,
-    additionalName: cardNamePattern
+    secondCharacter: cardNamePattern,
+    grantedAbility: "[^\\r\\n]+"
   };
   const placeholder = new RegExp("\\{(" + Object.keys(patterns).join("|") + ")\\}", "gu");
   const validValue = Object.fromEntries(Object.entries(patterns).map(([field, pattern]) =>
@@ -390,7 +389,7 @@ const OriginalCardPower = (() => {
       if (!line.trim()) continue;
       const normalized = normalize(line);
       const template = templates.find(({matcher}) => matcher.test(normalized));
-      if (!template || (template.level != null && template.level !== level)) {
+      if (template?.adjustment == null || (template.level != null && template.level !== level)) {
         return {reason:"査定対象外の能力文があるため、推奨パワーを表示できません。"};
       }
       const amount = typeof template.adjustment === "function" ? template.adjustment(level) : template.adjustment;
