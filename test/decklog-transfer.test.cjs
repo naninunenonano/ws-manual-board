@@ -7196,9 +7196,9 @@ test("セリアのCXコンボは前列・思い出3枚で3面に付与し、付�
     own.memory.push(card("001","memory1"),card("001","memory2"));
     own.cx.push(cx);
   `);
-  assert.equal(page.run('botTriggeredActions(0,celia,"own_cx_placed").length'),0);
+  assert.equal(page.run('botTriggeredActions(0,celia,"at_attack_start").length'),0);
   page.run('own.memory.push(card("001","memory3")); own.front0.pop(); own.back1.push(celia)');
-  assert.equal(page.run('botTriggeredActions(0,celia,"own_cx_placed").length'),0);
+  assert.equal(page.run('botTriggeredActions(0,celia,"at_attack_start").length'),0);
   page.run(`
     own.back1.pop(); own.front0.push(celia); own.cx.pop(); own.hand.push(cx);
     own.clock.push({...celia,uid:"yellow"});
@@ -7209,6 +7209,8 @@ test("セリアのCXコンボは前列・思い出3枚で3面に付与し、付�
   assert.equal(page.run('autoRuleBotComboCx(celia)'),"ORG/S01-010");
   assert.equal(page.run('botTriggerIcons(0,cx).join()'),"フォーカス");
   assert.equal(page.run('cardImageUrl(cx.id)'),"original-card/ORG-S01-010.png");
+  assert.equal(page.run('Boolean(own.front0[0].gainedAbilities?.includes(celiaShot))'),false);
+  page.run("advanceTurn()");
   ruleButton(page,"1．前列② · 黎明の刻 レイス");
   ruleButton(page,"1．後列① · 黎明の刻 レイス");
   assert.equal(page.run('stellaStage(0).map(c=>c.turnPowerBonus??0).join()'),"1500,1500,1500,0");
@@ -7621,25 +7623,26 @@ test("君を誘うセリアは手札から登場した時だけ任意でRR・SP�
   assert.equal(page.run('ruleBusy'),false);
 });
 
-test("君を誘うセリアのCX連動は選んだ登場元を保ち、同じ枠も指定できる",async()=>{
+test("君を誘うセリアのCX連動は選んだ登場元を保ち、同じ枠に置いてもアタックフェイズに原初セリアが連動する",async()=>{
   for(const from of ["marker","hand"]){
     const page=await launchStellaAbility();
     page.run(`
       const original=(no,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+no});
       const inviting=original("006","inviting"), rr=original("002","rr"), sp=original("002SP","sp");
       inviting.markers=[{card:sp,faceUp:true},{card:card("001","other-marker"),faceUp:true}];
-      own.back0.push(inviting);
+      own.front1.push(inviting);
       own.front0.push(card("001","occupant"));
       own.level.push(original("001","yellow"));
       own.clock.push(card("001","heal"));
+      own.memory.push(card("001","mem1"),card("001","mem2"),card("001","mem3"));
       own.deck.push(card("001","reserve"));
       own.hand.push(rr,original("010","combo",true));
       setTurnPhase("climax");
       autoRulePlace(0,"combo","cx");
     `);
     if(from==="marker"){
-      ruleButton(page,"後列①のマーカー 1枚目 · “原初の魔法” セリア");
-      ruleButton(page,"後列①・入れ替え");
+      ruleButton(page,"前列②のマーカー 1枚目 · “原初の魔法” セリア");
+      ruleButton(page,"前列②・入れ替え");
     }else{
       ruleButton(page,"手札 1枚目 · “原初の魔法” セリア");
       ruleButton(page,"前列①・入れ替え");
@@ -7652,8 +7655,16 @@ test("君を誘うセリアのCX連動は選んだ登場元を保ち、同じ枠
     assert.equal(page.run('own.waiting.some(c=>c.uid==="sp")'),from==="hand");
     assert.equal(page.run('own.hand.some(c=>c.uid==="rr")'),from==="marker");
     assert.equal(page.run('own.waiting.some(c=>c.uid==="occupant")'),from==="hand");
-    assert.equal(page.run(from==="marker"?'own.back0.map(c=>c.uid).join()':'own.front0.map(c=>c.uid).join()'),
+    assert.equal(page.run(from==="marker"?'own.front1.map(c=>c.uid).join()':'own.front0.map(c=>c.uid).join()'),
       from==="marker"?"sp":"rr");
+    const entrant=from==="marker"?"own.front1[0]":"own.front0[0]";
+    assert.equal(page.run(`Boolean(${entrant}.gainedAbilities?.includes(celiaShot))`),false);
+    page.run('advanceTurn()');
+    if(from==="marker")ruleButton(page,"1．黎明の刻 レイス");
+    assert.equal(page.run('match.turn.phase'),"attack");
+    assert.equal(page.run(`${entrant}.gainedAbilities?.includes(celiaShot)`),true);
+    assert.equal(page.run(`botStats(0,${entrant}).power`),12000);
+    assert.equal(page.run('ruleBusy'),false);
   }
 });
 
@@ -7700,4 +7711,24 @@ test("君を誘うセリアの永続は他のオリジナルだけを強化し�
   assert.equal(page.run('power(inviting)'),6000);
   page.run('botMove(own,"back0",0,"waiting");botMove(own,"back1",0,"waiting")');
   assert.equal(page.run('power(ally)'),9500);
+});
+
+test("原初セリアのアタックフェイズ開始時連動は対応CX・前列・思い出3枚を要求する",async()=>{
+  for(const {cx,slot,memory} of [
+    {cx:"009",slot:"front0",memory:3},
+    {cx:"010",slot:"back0",memory:3},
+    {cx:"010",slot:"front0",memory:2}
+  ]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const celia={...card("","celia"),id:"ORG/S01-002"};
+      own[${JSON.stringify(slot)}].push(celia);
+      own.cx.push({...card("","cx",true),id:"ORG/S01-${cx}"});
+      own.memory.push(...Array.from({length:${memory}},(_,i)=>card("001","mem"+i)));
+      setTurnPhase("climax");
+      advanceTurn();
+    `);
+    assert.equal(page.run('Boolean(celia.gainedAbilities?.includes(celiaShot))'),false);
+    assert.equal(page.run('ruleBusy'),false);
+  }
 });
