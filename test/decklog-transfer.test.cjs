@@ -7221,6 +7221,80 @@ test("セリアのCXコンボは前列・思い出3枚で3面に付与し、付�
   assert.equal(page.run('autoRuleCeliaCancelActions(0,celia).length'),1);
 });
 
+test("優しい微笑みセリアは自ターンに7500となり、対応CXと他のキャラがいればアタック時に4ルックする",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(number,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+number});
+    const celia=original("003","celia"), matching=original("009","matching",true), wrong=original("010","wrong",true);
+    own.front0.push(celia);
+    own.deck.push(card("001","reserve"),card("001","trigger"),card("001","foreign-bottom"),
+      original("009","look-cx",true),original("001","take"),card("001","foreign-top"));
+    opponent.deck.push(...Array.from({length:6},(_,i)=>card("001","opponent-"+i)));
+  `);
+  assert.equal(page.run('botStats(0,celia).power'),7500);
+  page.run('match.turn.player=1');
+  assert.equal(page.run('botStats(0,celia).power'),2500);
+  page.run('match.turn.player=0; own.cx.push(matching)');
+  assert.equal(page.run('botTriggeredActions(0,celia,"on_attack").length'),0);
+  page.run('own.cx[0]=wrong; own.back0.push(card("001","ally"))');
+  assert.equal(page.run('botTriggeredActions(0,celia,"on_attack").length'),0);
+  page.run(`
+    own.cx.pop();
+    own.clock.push(original("001","yellow"));
+    own.hand.push(matching);
+  `);
+  assert.equal(page.run('autoRuleBotHasResourceCombo(0,matching)'),true);
+  page.run('setTurnPhase("climax"); autoRulePlace(0,matching.uid,"cx")');
+  assert.equal(page.run('botStats(0,celia).power+":"+botStats(0,celia).soul'),"8500:2");
+  assert.equal(page.run('botTriggerIcons(0,matching).join()'),"フォーカス");
+  assert.equal(page.run('autoRuleBotComboCx(celia)'),"ORG/S01-009");
+  assert.equal(page.run('cardImageUrl(matching.id)'),"original-card/ORG-S01-009.png");
+  page.run('setTurnPhase("attack"); autoRuleAttack(0,"front0",celia.uid,"direct")');
+  ruleButton(page,"1枚見る");
+  for(let n=1;n<4;n++)ruleButton(page,"次の1枚を見る");
+  assert.equal(page.get("dialogBody").children.find(el=>el.textContent==="1．黎明の刻 レイス（対象外）")?.disabled,true);
+  assert.equal(page.get("dialogBody").children.find(el=>el.textContent==="3．君の隣で（対象外）")?.disabled,true);
+  ruleButton(page,"2．セリア・アステリア");
+  assert.equal(page.get("dialogTitle").textContent,"選んだカードを公開");
+  ruleButton(page,"確認して進む");
+  assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"take");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"foreign-top,look-cx,foreign-bottom");
+  assert.equal(page.run('own.deck.at(-1)?.uid'),"reserve");
+  assert.equal(page.run('own.stock.at(-1)?.uid'),"trigger");
+});
+
+test("優しい微笑みセリアの4ルックは途中で止めて加えずに解決でき、Botも連動を使える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(number,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+number});
+    const celia=original("003","celia");
+    own.front0.push(celia);
+    own.back0.push(card("001","ally"));
+    own.cx.push(original("009","matching",true));
+    own.deck.push(card("001","reserve"),original("001","untouched"),original("003","seen"));
+    runRuleOperation(done=>botDispatch(celia,"on_attack",done));
+  `);
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"ここでやめる");
+  ruleButton(page,"選ばない");
+  assert.equal(page.run('own.hand.length'),0);
+  assert.equal(page.run('own.waiting.at(-1)?.uid'),"seen");
+  assert.equal(page.run('own.deck.at(-1)?.uid'),"untouched");
+  page.run(`
+    const botCelia=original("003","bot-celia");
+    opponent.front0.push(botCelia);
+    opponent.back0.push(card("001","bot-ally"));
+    opponent.cx.push(original("009","bot-cx",true));
+    opponent.deck.push(card("001","bot-reserve"),card("001","bot-mill"),original("001","bot-take"),
+      original("009","bot-look-cx",true),card("001","bot-first"));
+    match.turn.player=1;
+    runRuleOperation(done=>botDispatch(botCelia,"on_attack",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"bot-take");
+  assert.equal(page.run('opponent.waiting.length'),3);
+  assert.equal(page.run('opponent.deck.at(-1)?.uid'),"bot-reserve");
+});
+
 test("試作CXは通常どおりプレイでき、カード固有のトリガー定義なしでリカバリーが動く",async()=>{
   const page=await launchStellaAbility();
   page.run(`
