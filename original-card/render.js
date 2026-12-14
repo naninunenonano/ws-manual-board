@@ -194,21 +194,14 @@ const OriginalCardArt = (() => {
   function footer(ctx, card, palette) {
     const [dark, mid, light] = palette;
     const metal = gradient(ctx, 492, 554, [[0, "#f8fdff"], [.3, "#93b6cf"], [.55, "#f9fbff"], [1, mid]]);
-    const nameX = 127;
-    const nameFont = 'bold 19px ' + serif;
-    ctx.font = nameFont;
-    const nameRight = Math.min(388, nameX + Math.ceil(ctx.measureText(card.name).width) + 13);
-    const enamel = gradient(ctx, 498, 520, [[0, mid], [.48, dark], [1, mid]]);
     path(ctx, [[0, 474], [19, 494], [381, 494], [400, 474], [400, 545], [379, 559], [21, 559], [0, 545]], metal);
     path(ctx, [[15, 511], [24, 492], [120, 492], [382, 492], [392, 504], [392, 532],
-      [381, 542], [24, 542], [13, 533]], dark, "#fff", 1.25);
-    path(ctx, [[118, 503], [124, 498], [nameRight-6, 498], [nameRight, 503], [nameRight, 515],
-      [nameRight-6, 520], [118, 520]], enamel, light, .8);
+      [381, 542], [24, 542], [13, 533]], dark, light, 1);
     path(ctx, [[22, 510], [31, 505], [106, 505], [112, 511], [112, 531], [105, 538],
       [29, 538], [22, 531]], "#111b30", light);
     text(ctx, card.power, 67, 523, 83, 'bold 31px "Times New Roman", "Liberation Serif", "Noto Serif", serif', "#fff", "center");
     text(ctx, card.cardNumber + " " + card.rarity, 26, 499, 84, 'bold 9px ' + sans, "#fff");
-    text(ctx, card.name, nameX, 510, nameRight-nameX-9, nameFont, "#fff");
+    text(ctx, card.name, 122, 510, 255, 'bold 20px ' + serif, "#fff");
 
     const icons = card.soul > 3 ? 1 : card.soul;
     for (let i = 0; i < icons; i++) soul(ctx, 123 + 12*i, 532, 7);
@@ -244,25 +237,18 @@ const OriginalCardArt = (() => {
   }
 
   function climaxFace(ctx, card, palette) {
-    const [dark, middle, light] = palette;
-    const number = card.cardNumber + " " + card.rarity;
-    const numberFont = 'bold 9px ' + sans;
-    const numberX = 230;
-    ctx.font = numberFont;
-    const numberWidth = Math.min(102, Math.ceil(ctx.measureText(number).width));
-    const nameX = numberX + numberWidth + 12;
-    const nameFont = 'bold 19px ' + serif;
-    ctx.font = nameFont;
-    const nameRight = Math.min(545, Math.max(350, nameX + Math.ceil(ctx.measureText(card.name).width) + 14));
-    const paint = gradient(ctx, 357, 383, [[0, middle], [.65, dark], [1, middle]]);
-    path(ctx, [[217, 368], [228, 357], [nameRight-9, 357], [nameRight, 364],
-      [nameRight, 382], [217, 382]], paint, light, 1);
-    text(ctx, number, numberX, 370, numberWidth, numberFont, "#fff");
-    text(ctx, card.name, nameX, 370, nameRight-nameX-9, nameFont, "#fff");
+    const [dark, , light] = palette;
+    const shade = gradient(ctx, 338, 386, [[0, "#12121b00"], [.5, "#12121bb0"], [1, dark]]);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 338, 559, 48);
+    text(ctx, card.name, 222, 370, 315, 'bold 21px ' + serif, "#fff");
     const side = sideFrame(card);
-    path(ctx, [[214, 392], [224, 384], [nameRight-6, 384], [nameRight+4, 392],
-      [nameRight+4, 400], [214, 400]], side.fill);
-    text(ctx, "ORIGINAL CLIMAX", (218+nameRight)/2, 392, nameRight-234, 'bold 8px ' + sans, side.ink, "center");
+    ctx.fillStyle = light;
+    ctx.fillRect(222, 382, 315, 1);
+    ctx.fillStyle = side.fill;
+    ctx.fillRect(0, 386, 559, 14);
+    text(ctx, card.cardNumber + " " + card.rarity, 222, 393, 140, 'bold 9px ' + sans, side.ink);
+    text(ctx, "ORIGINAL CLIMAX", 537, 393, 148, 'bold 8px ' + sans, side.ink, "right");
     card.triggers.forEach((label, i) => {
       ctx.save();
       ctx.translate(38, 34 + 44 * i);
