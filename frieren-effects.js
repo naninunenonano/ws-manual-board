@@ -250,7 +250,7 @@ function frierenBriefing(p,source,done){
     if(!discard){done();return}
     stellaRevealTop(p,top=>{
       if(!top){done();return}
-      const limit=top.cx?0:botDefinition(top)?.stats.level;
+      const limit=top.cx?autoRuleLuminaliaCount(p):botDefinition(top)?.stats.level;
       stellaSalvage(p,card=>botDefinition(card)?.type==="character"&&botDefinition(card).stats.level<=limit,done);
     });
   });
