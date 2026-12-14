@@ -7,6 +7,11 @@ const OriginalCardArt = (() => {
     緑: ["#103b32", "#33815e", "#c0efce"],
     赤: ["#54182e", "#96394a", "#ffb8c1"]
   };
+  const climaxLogoPositions = {
+    "top-right": [423, 11],
+    "bottom-left": [14, 347],
+    "bottom-right": [423, 347]
+  };
   const sans = 'system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
   const serif = '"Hiragino Mincho ProN", "Noto Serif CJK JP", Georgia, serif';
 
@@ -191,17 +196,39 @@ const OriginalCardArt = (() => {
     return black ? {fill:"#17171b", ink:"#f3f3f4"} : {fill:"#f8f8fa", ink:"#232327"};
   }
 
-  function footer(ctx, card, palette) {
+  function titleLogo(ctx, logo, x, y, width, height) {
+    const scale = Math.min(width / logo.naturalWidth, height / logo.naturalHeight);
+    const imageWidth = logo.naturalWidth * scale;
+    const imageHeight = logo.naturalHeight * scale;
+    const left = x + (width - imageWidth) / 2;
+    const top = y + (height - imageHeight) / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(left, top, imageWidth, imageHeight, Math.min(3, imageWidth / 2, imageHeight / 2));
+    ctx.clip();
+    ctx.drawImage(logo, left, top, imageWidth, imageHeight);
+    ctx.restore();
+  }
+
+  function footer(ctx, card, palette, logo) {
     const [dark, mid, light] = palette;
     const metal = gradient(ctx, 492, 554, [[0, "#f8fdff"], [.3, "#93b6cf"], [.55, "#f9fbff"], [1, mid]]);
+    const nameX = 127;
+    const nameFont = 'bold 19px ' + serif;
+    ctx.font = nameFont;
+    const nameRight = Math.min(logo ? 304 : 388, nameX + Math.ceil(ctx.measureText(card.name).width) + 13);
+    const enamel = gradient(ctx, 498, 520, [[0, mid], [.48, dark], [1, mid]]);
     path(ctx, [[0, 474], [19, 494], [381, 494], [400, 474], [400, 545], [379, 559], [21, 559], [0, 545]], metal);
     path(ctx, [[15, 511], [24, 492], [120, 492], [382, 492], [392, 504], [392, 532],
-      [381, 542], [24, 542], [13, 533]], dark, light, 1);
+      [381, 542], [24, 542], [13, 533]], dark, "#fff", 1.25);
+    path(ctx, [[118, 503], [124, 498], [nameRight-6, 498], [nameRight, 503], [nameRight, 515],
+      [nameRight-6, 520], [118, 520]], enamel, light, .8);
     path(ctx, [[22, 510], [31, 505], [106, 505], [112, 511], [112, 531], [105, 538],
       [29, 538], [22, 531]], "#111b30", light);
     text(ctx, card.power, 67, 523, 83, 'bold 31px "Times New Roman", "Liberation Serif", "Noto Serif", serif', "#fff", "center");
     text(ctx, card.cardNumber + " " + card.rarity, 26, 499, 84, 'bold 9px ' + sans, "#fff");
-    text(ctx, card.name, 122, 510, 255, 'bold 20px ' + serif, "#fff");
+    text(ctx, card.name, nameX, 510, nameRight-nameX-9, nameFont, "#fff");
+    if (logo) titleLogo(ctx, logo, nameRight + 6, 495, 76, 28);
 
     const icons = card.soul > 3 ? 1 : card.soul;
     for (let i = 0; i < icons; i++) soul(ctx, 123 + 12*i, 532, 7);
@@ -216,10 +243,10 @@ const OriginalCardArt = (() => {
     }
     const side = sideFrame(card);
     path(ctx, [[6, 544], [394, 544], [379, 559], [21, 559]], side.fill);
-    text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
+    if (!logo) text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
   }
 
-  function eventFooter(ctx, card, palette) {
+  function eventFooter(ctx, card, palette, logo) {
     const [dark, mid, light] = palette;
     const enamel = gradient(ctx, 508, 540, [[0, mid], [.47, dark], [1, mid]]);
     path(ctx, [[0, 508], [400, 508], [400, 545], [386, 559], [14, 559], [0, 545]], mid);
@@ -229,26 +256,42 @@ const OriginalCardArt = (() => {
       [108, 531], [25, 531], [20, 528]], "#f5f6f7");
     text(ctx, "EV", 26, 525, 13, 'bold 9px ' + sans, "#1d1d24");
     text(ctx, card.cardNumber + " " + card.rarity, 45, 525, 64, 'bold 8px ' + sans, "#1d1d24");
-    text(ctx, card.name, 121, 525, 252, 'bold 20px ' + serif, "#fff");
+    const nameFont = 'bold 20px ' + serif;
+    ctx.font = nameFont;
+    const nameWidth = logo ? Math.min(169, Math.ceil(ctx.measureText(card.name).width)) : 252;
+    text(ctx, card.name, 121, 525, nameWidth, nameFont, "#fff");
+    if (logo) titleLogo(ctx, logo, 127 + nameWidth, 511, 76, 28);
 
     const side = sideFrame(card);
     path(ctx, [[32, 548], [40, 543], [360, 543], [368, 548], [368, 559], [32, 559]], side.fill);
-    text(ctx, "ORIGINAL EVENT", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
+    if (!logo) text(ctx, "ORIGINAL EVENT", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
   }
 
-  function climaxFace(ctx, card, palette) {
-    const [dark, , light] = palette;
-    const shade = gradient(ctx, 338, 386, [[0, "#12121b00"], [.5, "#12121bb0"], [1, dark]]);
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 338, 559, 48);
-    text(ctx, card.name, 222, 370, 315, 'bold 21px ' + serif, "#fff");
+  function climaxFace(ctx, card, palette, logo) {
+    const [dark, middle, light] = palette;
+    const position = Object.hasOwn(climaxLogoPositions, card.logoPosition) ? card.logoPosition : "top-right";
+    const [logoX, logoY] = climaxLogoPositions[position];
+    const nameLimit = logo && position === "bottom-right" ? logoX - 12 : 545;
+    const abilityBottom = logo && position === "bottom-left" ? logoY - 6 : 383;
+    const number = card.cardNumber + " " + card.rarity;
+    const numberFont = 'bold 9px ' + sans;
+    const numberX = 230;
+    ctx.font = numberFont;
+    const numberWidth = Math.min(102, Math.ceil(ctx.measureText(number).width));
+    const nameX = numberX + numberWidth + 12;
+    const nameFont = 'bold 19px ' + serif;
+    ctx.font = nameFont;
+    const nameRight = Math.min(nameLimit, Math.max(350, nameX + Math.ceil(ctx.measureText(card.name).width) + 14));
+    const paint = gradient(ctx, 357, 383, [[0, middle], [.65, dark], [1, middle]]);
+    path(ctx, [[217, 368], [228, 357], [nameRight-9, 357], [nameRight, 364],
+      [nameRight, 382], [217, 382]], paint, light, 1);
+    text(ctx, number, numberX, 370, numberWidth, numberFont, "#fff");
+    text(ctx, card.name, nameX, 370, nameRight-nameX-9, nameFont, "#fff");
     const side = sideFrame(card);
-    ctx.fillStyle = light;
-    ctx.fillRect(222, 382, 315, 1);
-    ctx.fillStyle = side.fill;
-    ctx.fillRect(0, 386, 559, 14);
-    text(ctx, card.cardNumber + " " + card.rarity, 222, 393, 140, 'bold 9px ' + sans, side.ink);
-    text(ctx, "ORIGINAL CLIMAX", 537, 393, 148, 'bold 8px ' + sans, side.ink, "right");
+    path(ctx, [[214, 392], [224, 384], [nameRight-6, 384], [nameRight+4, 392],
+      [nameRight+4, 400], [214, 400]], side.fill);
+    if (logo) titleLogo(ctx, logo, logoX, logoY, 122, 42);
+    else text(ctx, "ORIGINAL CLIMAX", (218+nameRight)/2, 392, nameRight-234, 'bold 8px ' + sans, side.ink, "center");
     card.triggers.forEach((label, i) => {
       ctx.save();
       ctx.translate(38, 34 + 44 * i);
@@ -259,10 +302,10 @@ const OriginalCardArt = (() => {
     });
     const printedText = [card.sourceText.trimEnd(), OriginalCardSymbols.triggerReminder(card)]
       .filter(Boolean).join("\n");
-    return ability(ctx, printedText, {left: 13, right: 207, bottom: 383, maxHeight: 210});
+    return ability(ctx, printedText, {left: 13, right: 207, bottom: abilityBottom, maxHeight: 210});
   }
 
-  function draw(canvas, card, art) {
+  function draw(canvas, card, art, logo) {
     const climax = card.type === "climax";
     const width = climax ? 559 : 400;
     const height = climax ? 400 : 559;
@@ -279,7 +322,7 @@ const OriginalCardArt = (() => {
       const artHeight = art.height * scale;
       ctx.drawImage(art, (width-artWidth)/2, (height-artHeight)/2, artWidth, artHeight);
     }
-    if (climax) return climaxFace(ctx, card, palette);
+    if (climax) return climaxFace(ctx, card, palette, logo);
     badge(ctx, "LEVEL", card.level, 42, 19, palette[0], 16);
     badge(ctx, "COST", card.cost, 79, 15, "#384657", 101);
     card.triggers.forEach((label, i) => {
@@ -291,13 +334,13 @@ const OriginalCardArt = (() => {
           "#ffffff33", "#d5dce388", 2);
       }
       const fits = ability(ctx, card.sourceText, {bottom: 503});
-      eventFooter(ctx, card, palette);
+      eventFooter(ctx, card, palette, logo);
       return fits;
     }
     const fits = ability(ctx, card.sourceText);
-    footer(ctx, card, palette);
+    footer(ctx, card, palette, logo);
     return fits;
   }
 
-  return {draw, colors};
+  return {draw, colors, climaxLogoPositions};
 })();

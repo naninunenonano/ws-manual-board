@@ -6,9 +6,9 @@
 <title>オリジナルカード作成</title>
 <link rel="stylesheet" href="studio.css?v=0.171.11">
 <script src="symbols.js?v=0.171.3" defer></script>
-<script src="render.js?v=0.171.9" defer></script>
+<script src="render.js?v=0.171.13" defer></script>
 <script src="power-rating.js?v=0.171.25" defer></script>
-<script src="studio.js?v=0.171.16" defer></script>
+<script src="studio.js?v=0.171.18" defer></script>
 </head>
 <body>
 <main>
@@ -72,6 +72,17 @@
     <div class="file-row">
       <label>イラスト<input id="art" type="file" accept="image/*"></label>
       <button type="button" id="remove" disabled>イラストを外す</button>
+    </div>
+    <div class="file-row">
+      <label>タイトルロゴ<input id="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <button type="button" id="removeLogo" disabled>ロゴを外す</button>
+      <label data-card-types="climax" hidden>ロゴ位置
+        <select name="logoPosition">
+          <option value="top-right">右上</option>
+          <option value="bottom-left">左下</option>
+          <option value="bottom-right">右下</option>
+        </select>
+      </label>
     </div>
     <label>編集用JSONを開く<input id="import" type="file" accept=".json,application/json"></label>
   </form>
