@@ -7069,10 +7069,75 @@ test("聖夜の待ち合わせ アイは選べない4枚目も山札の確認結
   assert.equal(page.run('resolved && own.hand[0].uid==="target-hit" && own.waiting.at(-1).uid==="target-miss"'),true);
 });
 
+test("オリジナル1のセリアはRRとSPが同じ登場時回復を使う",async()=>{
+  assert.match(html,/<optgroup label="ヴァイスシュヴァルツロゼ">[\s\S]*?<\/optgroup>\s*<optgroup label="オリジナル">\s*<option value="ORG">オリジナル1<\/option>/);
+  const page=await launchStellaAbility();
+  page.run(`
+    const rr={...card("", "rr"),id:"ORG/S01-002"};
+    const sp={...card("", "sp"),id:"ORG/S01-002SP"};
+    own.front0.push(rr);
+    own.front1.push(sp);
+    own.clock.push(card("001","bottom"),card("001","top"));
+    own.deck.push(card("001","reserve"));
+  `);
+  assert.equal(page.run('botDefinition(rr)===botDefinition(sp) && sameBotCardNumber(rr.id,sp.id)'),true);
+  assert.equal(page.run('cardImageUrl(sp.id)'),"original-card/ORG-S01-002SP.png");
+  page.run('runRuleOperation(done=>botStageEntry(0,rr,"hand",done))');
+  ruleButton(page,"回復する");
+  assert.equal(page.run('own.waiting.at(-1)?.uid'),"top");
+  page.run('runRuleOperation(done=>botStageEntry(0,sp,"hand",done))');
+  ruleButton(page,"回復しない");
+  assert.equal(page.run('own.clock.at(-1)?.uid'),"bottom");
+});
+
+test("セリアのCXコンボは前列・思い出3枚で3面に付与し、付与先ごとにキャンセル時の追撃を1回行う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const celia={...card("","celia"),id:"ORG/S01-002SP"};
+    const cx={...card("","combo",true),id:"ORG/S01-010"};
+    own.deck.push(card("001","reserve"),{...celia,uid:"mill"});
+    own.front0.push(celia);
+    own.front1.push(card("001","first"));
+    own.back0.push(card("001","second"));
+    own.back1.push(card("001","third"));
+    own.memory.push(card("001","memory1"),card("001","memory2"));
+    own.cx.push(cx);
+  `);
+  assert.equal(page.run('botTriggeredActions(0,celia,"own_cx_placed").length'),0);
+  page.run('own.memory.push(card("001","memory3")); own.front0.pop(); own.back1.push(celia)');
+  assert.equal(page.run('botTriggeredActions(0,celia,"own_cx_placed").length'),0);
+  page.run(`
+    own.back1.pop(); own.front0.push(celia); own.cx.pop(); own.hand.push(cx);
+    own.clock.push({...celia,uid:"yellow"});
+    setTurnPhase("climax");
+    autoRulePlace(0,cx.uid,"cx");
+  `);
+  assert.equal(page.run('own.cx.at(-1)?.uid'),"combo");
+  assert.equal(page.run('autoRuleBotComboCx(celia)'),"ORG/S01-010");
+  assert.equal(page.run('botTriggerIcons(0,cx).join()'),"フォーカス");
+  assert.equal(page.run('cardImageUrl(cx.id)'),"original-card/ORG-S01-010.png");
+  ruleButton(page,"1．前列② · 黎明の刻 レイス");
+  ruleButton(page,"1．後列① · 黎明の刻 レイス");
+  assert.equal(page.run('stellaStage(0).map(c=>c.turnPowerBonus??0).join()'),"1500,1500,1500,0");
+  assert.equal(page.run('botStats(0,celia).power'),12000);
+  assert.equal(page.run('botStats(0,celia).soul'),3);
+  assert.equal(page.run('botStats(0,own.back1[0]).power-botDefinition(own.back1[0]).stats.power'),1000);
+  page.run(`
+    opponent.deck.push(card("001","spare"),card("031","second-cancel",true),card("001","hit1"),card("001","hit2"),card("001","hit3"),card("031","cancel",true));
+    runRuleOperation(done=>botAbilityDamage(1,1,done,own.front1[0]));
+  `);
+  ruleButton(page,"確認して進む");
+  assert.equal(page.run('opponent.clock.length'),3);
+  assert.equal(page.run('own.waiting.at(-1)?.uid'),"mill");
+  page.run('runRuleOperation(done=>botAbilityDamage(1,1,done,own.front1[0]))');
+  assert.equal(page.run('own.deck.at(-1)?.uid'),"reserve");
+  assert.equal(page.run('autoRuleCeliaCancelActions(0,celia).length'),1);
+});
+
 test("試作CXは通常どおりプレイでき、カード固有のトリガー定義なしでリカバリーが動く",async()=>{
   const page=await launchStellaAbility();
   page.run(`
-    const sample=uid=>({...card("",uid,true),id:"ORG/S01-002"});
+    const sample=uid=>({...card("",uid,true),id:"ORG/TEST-001"});
     own.front0.push(card("001","ally"));
     own.clock.push(card("001","green"));
     own.hand.push(sample("play"));
@@ -7083,7 +7148,7 @@ test("試作CXは通常どおりプレイでき、カード固有のトリガー
   assert.equal(page.run('own.cx.at(-1)?.uid'),"play");
   assert.equal(page.run('botStats(0,own.front0[0]).power-botDefinition(own.front0[0]).stats.power'),1000);
   assert.equal(page.run('botStats(0,own.front0[0]).soul-botDefinition(own.front0[0]).stats.soul'),1);
-  assert.equal(page.run('cardImageUrl("ORG/S01-002")'),"original-card/ORG-S01-002.png");
+  assert.equal(page.run('cardImageUrl("ORG/TEST-001")'),"original-card/ORG-TEST-001.png");
   page.run(`
     own.clock.push(card("001","top"));
     own.waiting.push(card("001","zero"));
@@ -7124,7 +7189,8 @@ test("フォーカスは作品に関係なくイベントか 0 コストのキ�
     const event={...card("001","event"),id:"SFN/S128-021"};
     own.waiting.push(event,card("003","paid"),card("031","cx",true));
     own.deck.push(card("001","reserve"));
-    runRuleOperation(done=>botResolveTriggerIcons(0,card("031","focus",true),done,{icons:["フォーカス"]}));
+    const focus={...card("","focus",true),id:"ORG/S01-010"};
+    runRuleOperation(done=>botResolveTriggerIcons(0,focus,done));
   `);
   assert.doesNotMatch(page.get("dialogBody").children.map(el=>el.textContent).join(),/凱旋歌/);
   ruleButton(page,"1．銅像の錆を綺麗に取る魔法");
@@ -7136,7 +7202,7 @@ test("フォーカスは作品に関係なくイベントか 0 コストのキ�
 test("カード固有の効果定義がなくても宝は手札へ戻り、ストックを断れる",async()=>{
   const page=await launchStellaAbility();
   page.run(`
-    const treasure={...card("","treasure",true),id:"ORG/S01-002"};
+    const treasure={...card("","treasure",true),id:"ORG/TEST-001"};
     own.deck.push(card("001","reserve"));
     runRuleOperation(done=>botResolveTriggerIcons(0,treasure,done,{icons:["トレジャー"]}));
   `);
