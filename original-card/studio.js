@@ -331,7 +331,7 @@ save.addEventListener("click", () => {
 });
 
 change(async current => {
-  const response = await fetch("ORG-S01-001.json");
+  const response = await fetch("ORG-S01-001.json", {cache: "no-cache"});
   if (!response.ok) throw new Error("試作カードを読み込めません");
   await loadCard(await response.json(), current);
 }, "試作カードを読み込めませんでした。");

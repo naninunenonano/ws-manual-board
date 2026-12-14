@@ -462,7 +462,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(effect.id==="org-celia-combo")autoRuleCeliaCombo(p,card,resume);
-    else if(effect.reorderTop)autoRuleReorderTop(p,resume);
+    else if(effect.reorderTop)autoRuleReorderTop(p,resume,effect.reorderTop==="upToTwo");
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
     else botGuide(card,effect,(success,result)=>{
@@ -1151,7 +1151,9 @@ function showBotRevealResult(title,cards,done){
   deckButton(body,"確認して進む",()=>{closeResolution();done()});
 }
 
-function botAbilityDamage(target,amount,done,source){
+function botAbilityDamage(target,amount,done,source,{fromTrigger=false}={}){
+  const total=amount+(fromTrigger?0:autoRuleCeliaDamageBonus(source));
+  if(!total){done({cards:[],cancelled:false});return}
   if(autoRuleOpposingDamageBlocked(target,source)){
     autoRuleLog("正面のキャラの効果で能力ダメージを与えられない");
     done({cards:[],cancelled:false});
@@ -1165,7 +1167,7 @@ function botAbilityDamage(target,amount,done,source){
     done({cards:[],cancelled:false});
     return;
   }
-  botDamage(target,amount,result=>{
+  botDamage(target,total,result=>{
     autoRuleCollectDirectDamage(target,source,result);
     oshiRrDamageCancel(target,source,result,()=>autoRuleResolveShots(source,result,()=>done(result)));
   });
