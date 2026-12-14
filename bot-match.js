@@ -298,7 +298,7 @@ function botStats(p,card){
       }
     }
   }
-  if(power!=null)power+=stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card);
+  if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
     if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
@@ -451,6 +451,8 @@ function botTriggeredActions(p,card,timing,context={}){
     &&(!Object.hasOwn(frierenConditions,item.id)||frierenConditions[item.id](p,card))
     &&(item.id!=="t03-attack"||card.gainedAbilities?.includes("STS/W140-T03:loot"))
     &&(item.id!=="org-celia-combo"||autoRuleCeliaComboReady(p,card,players[p].cx.at(-1)))
+    &&(item.id!=="org-celia-inviting-combo"||autoRuleCeliaInvitingReady(p,card)&&
+      sameBotCardNumber(players[p].cx.at(-1)?.id??"","ORG/S01-010"))
     &&(item.id!=="org-celia-gentle-combo"||autoRuleCeliaGentleHasAlly(p,card))
     &&(!item.conditions?.length||WSEffects.triggerConditionsMet(item,botEffectBoard(p),
       {...context,sourceUid:card.uid},findBotCard)))??[];
@@ -472,6 +474,8 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(effect.id==="org-celia-combo")autoRuleCeliaCombo(p,card,resume);
+    else if(effect.id==="org-celia-inviting-marker")autoRuleCeliaInvitingMarker(p,card,resume);
+    else if(effect.id==="org-celia-inviting-combo")autoRuleCeliaInvitingCombo(p,card,resume);
     else if(effect.id==="org-celia-gentle-combo")stellaLookAndTake(p,4,entry=>matchesPracticeTrait(entry,"オリジナル"),false,resume);
     else if(effect.reorderTop)autoRuleReorderTop(p,resume,effect.reorderTop==="upToTwo");
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
@@ -1100,7 +1104,8 @@ function recordBotMovement(p,card,from,to){
   const publicZone=zone=>isStageZone(zone)||["waiting","clock","level","memory","cx"].includes(zone);
   if(!publicZone(from)&&!publicZone(to))return;
   const hidden=to==="memory"&&!card.faceUp;
-  const text=labels[from]+" → "+labels[to]+(hidden?"（裏向き）":"");
+  const movementLabel=zone=>zone==="marker"?"マーカー":labels[zone];
+  const text=movementLabel(from)+" → "+movementLabel(to)+(hidden?"（裏向き）":"");
   const entry=recordBotBattleAction(text,p,hidden?[]:[card]);
   if(to==="hand"&&publicZone(from))match.bot.latestRecovery=entry;
 }

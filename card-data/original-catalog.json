@@ -288,6 +288,67 @@
       ]
     },
     {
+      "type": "character",
+      "cardNumber": "ORG/S01-006",
+      "name": "“君を誘う”セリア",
+      "color": "黄",
+      "rarity": "U",
+      "stats": {
+        "level": 2,
+        "cost": 1,
+        "power": 5000,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "オリジナル",
+        "魔法",
+        "音楽"
+      ],
+      "sourceText": "【永】他のあなたの《オリジナル》のキャラすべてに、パワーを＋X。Xはそのキャラのレベル×500に等しい。\n【自】［(1)］ このカードが手札から舞台に置かれた時、あなたはコストを払ってよい。そうしたら、あなたは自分の控え室の「“原初の魔法”セリア」を1枚選び、このカードの下にマーカーとして表向きに置く。\n【自】【CXコンボ】あなたのCXフェイズ中、CX置場に「初めての魔法」が置かれた時、このカードが【スタンド】しているなら、あなたは次の行動を行ってよい。『あなたは自分の、手札かこのカードの下のマーカーの「“原初の魔法”セリア」を1枚選び、舞台の好きな枠に置き、このカードを控え室に置く。』",
+      "title": "オリジナル1",
+      "abilityText": [
+        "【永】他のあなたの《オリジナル》のキャラすべてに、パワーを＋X。Xはそのキャラのレベル×500に等しい。",
+        "【自】［(1)］ このカードが手札から舞台に置かれた時、あなたはコストを払ってよい。そうしたら、あなたは自分の控え室の「“原初の魔法”セリア」を1枚選び、このカードの下にマーカーとして表向きに置く。",
+        "【自】【CXコンボ】あなたのCXフェイズ中、CX置場に「初めての魔法」が置かれた時、このカードが【スタンド】しているなら、あなたは次の行動を行ってよい。『あなたは自分の、手札かこのカードの下のマーカーの「“原初の魔法”セリア」を1枚選び、舞台の好きな枠に置き、このカードを控え室に置く。』"
+      ],
+      "effects": [
+        {
+          "id": "org-celia-inviting-power",
+          "category": "他の《オリジナル》のキャラにレベル×500のパワー",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "org-celia-inviting-marker",
+          "category": "登場時・1ストックで原初セリアを表向きのマーカーに",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "org-celia-inviting-combo",
+          "category": "初めての魔法・手札かマーカーから原初セリアを舞台に",
+          "type": "auto",
+          "timing": "own_cx_placed",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "preferredCx": "ORG/S01-010",
+      "relatedClimaxes": [
+        "ORG/S01-010"
+      ]
+    },
+    {
       "cardNumber": "ORG/S01-009",
       "name": "君の隣で",
       "type": "climax",
