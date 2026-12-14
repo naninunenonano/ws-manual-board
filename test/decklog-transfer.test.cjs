@@ -7196,9 +7196,9 @@ test("セリアのCXコンボは前列・思い出3枚で3面に付与し、付�
     own.memory.push(card("001","memory1"),card("001","memory2"));
     own.cx.push(cx);
   `);
-  assert.equal(page.run('botTriggeredActions(0,celia,"own_cx_placed").length'),0);
+  assert.equal(page.run('botTriggeredActions(0,celia,"at_attack_start").length'),0);
   page.run('own.memory.push(card("001","memory3")); own.front0.pop(); own.back1.push(celia)');
-  assert.equal(page.run('botTriggeredActions(0,celia,"own_cx_placed").length'),0);
+  assert.equal(page.run('botTriggeredActions(0,celia,"at_attack_start").length'),0);
   page.run(`
     own.back1.pop(); own.front0.push(celia); own.cx.pop(); own.hand.push(cx);
     own.clock.push({...celia,uid:"yellow"});
@@ -7209,6 +7209,8 @@ test("セリアのCXコンボは前列・思い出3枚で3面に付与し、付�
   assert.equal(page.run('autoRuleBotComboCx(celia)'),"ORG/S01-010");
   assert.equal(page.run('botTriggerIcons(0,cx).join()'),"フォーカス");
   assert.equal(page.run('cardImageUrl(cx.id)'),"original-card/ORG-S01-010.png");
+  assert.equal(page.run('Boolean(own.front0[0].gainedAbilities?.includes(celiaShot))'),false);
+  page.run("advanceTurn()");
   ruleButton(page,"1．前列② · 黎明の刻 レイス");
   ruleButton(page,"1．後列① · 黎明の刻 レイス");
   assert.equal(page.run('stellaStage(0).map(c=>c.turnPowerBonus??0).join()'),"1500,1500,1500,0");
@@ -7591,4 +7593,142 @@ test("Navelの明日香の連動は対応CXのPR版を認識する",async()=>{
   assert.equal(page.run('botTriggeredActions(0,asuka,"on_attack").length'),1);
   page.run('own.cx=[navel("P05S","different-cx",true)]');
   assert.equal(page.run('botTriggeredActions(0,asuka,"on_attack").length'),0);
+});
+
+test("君を誘うセリアは手札から登場した時だけ任意でRR・SPを表向きのマーカーにする",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(no,uid)=>({...card("",uid),id:"ORG/S01-"+no});
+    const inviting=original("006","inviting");
+    own.hand.push(inviting);
+    own.waiting.push(card("001","unrelated"),original("002","rr"),original("002SP","sp"));
+    own.stock.push(card("001","extra"),card("001","play-cost"));
+    own.level.push(original("001","yellow"),card("001","green"));
+    own.deck.push(card("001","reserve"));
+    setTurnPhase("main");
+    autoRulePlace(0,inviting.uid,"back0");
+  `);
+  assert.equal(page.run('cardImageUrl(inviting.id)'),"original-card/ORG-S01-006.png");
+  assert.equal(page.get("dialogBody").children.filter(el=>el.textContent.includes("原初の魔法")).length,2);
+  ruleButton(page,"選ばない");
+  assert.equal(page.run('own.stock.length+":"+(inviting.markers?.length??0)'),"1:0");
+  page.run('runRuleOperation(done=>botStageEntry(0,inviting,"marker",done))');
+  assert.equal(page.run('ruleBusy'),false);
+  page.run('runRuleOperation(done=>botStageEntry(0,inviting,"hand",done))');
+  ruleButton(page,"2．“原初の魔法” セリア");
+  assert.equal(page.run('inviting.markers.map(m=>m.card.uid+":"+m.faceUp).join()'),"sp:true");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"unrelated,rr,play-cost,extra");
+  assert.equal(page.run('own.stock.length'),0);
+  page.run('runRuleOperation(done=>botStageEntry(0,inviting,"hand",done))');
+  assert.equal(page.run('ruleBusy'),false);
+});
+
+test("君を誘うセリアのCX連動は選んだ登場元を保ち、同じ枠に置いてもアタックフェイズに原初セリアが連動する",async()=>{
+  for(const from of ["marker","hand"]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const original=(no,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+no});
+      const inviting=original("006","inviting"), rr=original("002","rr"), sp=original("002SP","sp");
+      inviting.markers=[{card:sp,faceUp:true},{card:card("001","other-marker"),faceUp:true}];
+      own.front1.push(inviting);
+      own.front0.push(card("001","occupant"));
+      own.level.push(original("001","yellow"));
+      own.clock.push(card("001","heal"));
+      own.memory.push(card("001","mem1"),card("001","mem2"),card("001","mem3"));
+      own.deck.push(card("001","reserve"));
+      own.hand.push(rr,original("010","combo",true));
+      setTurnPhase("climax");
+      autoRulePlace(0,"combo","cx");
+    `);
+    if(from==="marker"){
+      ruleButton(page,"前列②のマーカー 1枚目 · “原初の魔法” セリア");
+      ruleButton(page,"前列②・入れ替え");
+    }else{
+      ruleButton(page,"手札 1枚目 · “原初の魔法” セリア");
+      ruleButton(page,"前列①・入れ替え");
+    }
+    ruleButton(page,"回復する");
+    assert.equal(page.run('own.clock.length'),0);
+    assert.equal(page.run('ruleBusy'),false);
+    assert.equal(page.run('own.waiting.filter(c=>c.uid==="inviting").length'),1);
+    assert.equal(page.run('own.waiting.filter(c=>c.uid==="other-marker").length'),1);
+    assert.equal(page.run('own.waiting.some(c=>c.uid==="sp")'),from==="hand");
+    assert.equal(page.run('own.hand.some(c=>c.uid==="rr")'),from==="marker");
+    assert.equal(page.run('own.waiting.some(c=>c.uid==="occupant")'),from==="hand");
+    assert.equal(page.run(from==="marker"?'own.front1.map(c=>c.uid).join()':'own.front0.map(c=>c.uid).join()'),
+      from==="marker"?"sp":"rr");
+    const entrant=from==="marker"?"own.front1[0]":"own.front0[0]";
+    assert.equal(page.run(`Boolean(${entrant}.gainedAbilities?.includes(celiaShot))`),false);
+    page.run('advanceTurn()');
+    if(from==="marker")ruleButton(page,"1．黎明の刻 レイス");
+    assert.equal(page.run('match.turn.phase'),"attack");
+    assert.equal(page.run(`${entrant}.gainedAbilities?.includes(celiaShot)`),true);
+    assert.equal(page.run(`botStats(0,${entrant}).power`),12000);
+    assert.equal(page.run('ruleBusy'),false);
+  }
+});
+
+test("君を誘うセリアのCX違い・レスト・対象なしでは誘発せず、連動は見送れる",async()=>{
+  for(const scenario of ["wrong","rest","empty","skip"]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const original=(no,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+no});
+      const inviting=original("006","inviting"), rr=original("002","rr");
+      own.back0.push(inviting);
+      own.level.push(original("001","yellow"));
+      own.deck.push(card("001","reserve"));
+      if("${scenario}"!=="empty")own.hand.push(rr);
+      if("${scenario}"==="rest")inviting.orientation=90;
+      own.hand.push(original("${scenario==="wrong"?"009":"010"}","cx",true));
+      setTurnPhase("climax");
+      autoRulePlace(0,"cx","cx");
+    `);
+    if(scenario==="skip")ruleButton(page,"使わない");
+    assert.equal(page.run('ruleBusy'),false,scenario);
+    assert.equal(page.run('own.back0[0]?.uid'),"inviting",scenario);
+    assert.equal(page.run('own.hand.some(c=>c.uid==="rr")'),scenario!=="empty");
+  }
+});
+
+test("君を誘うセリアの永続は他のオリジナルだけを強化し、レベル変更と退場を即時反映する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(no,uid)=>({...card("",uid),id:"ORG/S01-"+no});
+    const inviting=original("006","inviting"), ally=original("002SP","ally"), unrelated=card("001","unrelated");
+    own.back0.push(inviting);
+    own.front0.push(ally);
+    own.front1.push(unrelated);
+    match.turn.player=1;
+    const power=entry=>botStats(0,entry).power;
+  `);
+  assert.equal(page.run('power(inviting)'),5000);
+  assert.equal(page.run('power(ally)'),11000);
+  assert.equal(page.run('power(unrelated)'),page.run('botDefinition(unrelated).stats.power'));
+  page.run('ally.botLevel=1');
+  assert.equal(page.run('power(ally)'),10000);
+  page.run('own.back1.push(original("006","second"))');
+  assert.equal(page.run('power(ally)'),10500);
+  assert.equal(page.run('power(inviting)'),6000);
+  page.run('botMove(own,"back0",0,"waiting");botMove(own,"back1",0,"waiting")');
+  assert.equal(page.run('power(ally)'),9500);
+});
+
+test("原初セリアのアタックフェイズ開始時連動は対応CX・前列・思い出3枚を要求する",async()=>{
+  for(const {cx,slot,memory} of [
+    {cx:"009",slot:"front0",memory:3},
+    {cx:"010",slot:"back0",memory:3},
+    {cx:"010",slot:"front0",memory:2}
+  ]){
+    const page=await launchStellaAbility();
+    page.run(`
+      const celia={...card("","celia"),id:"ORG/S01-002"};
+      own[${JSON.stringify(slot)}].push(celia);
+      own.cx.push({...card("","cx",true),id:"ORG/S01-${cx}"});
+      own.memory.push(...Array.from({length:${memory}},(_,i)=>card("001","mem"+i)));
+      setTurnPhase("climax");
+      advanceTurn();
+    `);
+    assert.equal(page.run('Boolean(celia.gainedAbilities?.includes(celiaShot))'),false);
+    assert.equal(page.run('ruleBusy'),false);
+  }
 });

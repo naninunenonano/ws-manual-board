@@ -1073,6 +1073,83 @@ const celiaShot="org-celia-cancel-shot";
 function autoRuleCeliaGentleHasAlly(p,source){
   return stellaStage(p).some(card=>card.uid!==source.uid&&sfnCharacter(card));
 }
+const autoRuleCeliaInviting=card=>card?.id==="ORG/S01-006";
+const autoRuleCeliaOriginal=card=>sameBotCardNumber(card.id,"ORG/S01-002");
+
+function autoRuleCeliaInvitingPower(p,card){
+  if(!card.faceUp||!stellaStageSlot(players[p],card))return 0;
+  const sources=stellaStage(p).filter(source=>source.uid!==card.uid&&autoRuleCeliaInviting(source));
+  if(!sources.length||!matchesPracticeTrait(card,"オリジナル"))return 0;
+  return sources.length*Math.max(0,stellaLevel(card))*500;
+}
+
+function autoRuleCeliaInvitingMarker(p,source,done){
+  const board=players[p];
+  if(!board.stock.length||!stellaStageSlot(board,source)){done();return}
+  stellaChoose(p,"1ストックを払い、表向きのマーカーにする原初セリアを選ぶ",
+    board.waiting.filter(autoRuleCeliaOriginal),card=>{
+      if(card){
+        autoRulePay(p,1);
+        board.waiting.splice(board.waiting.indexOf(card),1);
+        card.faceUp=true;
+        card.orientation=0;
+        (source.markers??=[]).push({card,faceUp:true});
+        recordBotMovement(p,card,"waiting","marker");
+      }
+      done();
+    },{optional:true});
+}
+
+function autoRuleCeliaInvitingTargets(p,source){
+  const markers=(source.markers??[]).filter(marker=>marker.faceUp&&autoRuleCeliaOriginal(marker.card));
+  return [...markers.map(marker=>({card:marker.card,marker})),
+    ...players[p].hand.filter(autoRuleCeliaOriginal).map(card=>({card}))];
+}
+
+function autoRuleCeliaInvitingReady(p,source){
+  return match.turn.player===p&&match.turn.phase==="climax"&&source.faceUp&&source.orientation===0&&
+    stellaStageSlot(players[p],source)&&autoRuleCeliaInvitingTargets(p,source).length>0;
+}
+
+function autoRuleCeliaInvitingCombo(p,source,done){
+  const board=players[p],sourceSlot=stellaStageSlot(board,source);
+  const targets=autoRuleCeliaInvitingTargets(p,source);
+  if(!sourceSlot||!targets.length){done();return}
+  function chooseSlot({card,marker}){
+    function place(slot){
+      if(marker)source.markers.splice(source.markers.indexOf(marker),1);
+      const occupant=board[slot].at(-1);
+      if(occupant)stellaMove(board,slot,occupant,"waiting");
+      if(marker){
+        card.faceUp=true;
+        card.orientation=0;
+        autoRuleStageChange(card,"marker",slot,p);
+        board[slot].push(card);
+        recordBotMovement(p,card,"marker",slot);
+      }else stellaMove(board,"hand",card,slot);
+      if(sourceSlot!==slot)stellaMove(board,sourceSlot,source,"waiting");
+      botStageEntry(p,card,marker?"marker":"hand",done);
+    }
+    if(p===1){
+      place(botSlots.slice(0,3).find(slot=>!board[slot].length||slot===sourceSlot)??sourceSlot);
+      return;
+    }
+    const body=showResolution("原初セリアを置く枠を選ぶ",[card]);
+    for(const slot of botSlots)deckButton(body,labels[slot]+(board[slot].length?"・入れ替え":""),()=>{
+      closeResolution();place(slot);
+    });
+  }
+  if(p===1){chooseSlot(targets[0]);return}
+  const body=showResolution("初めての魔法・舞台に置く原初セリアを選ぶ",[]);
+  for(const target of targets){
+    const {card}=target;
+    effectCardButton(body,card,botActionLocation(p,card)+" · "+stellaName(card),()=>{
+      closeResolution();chooseSlot(target);
+    });
+  }
+  deckButton(body,"使わない",()=>{closeResolution();done()});
+}
+
 function autoRuleCeliaComboReady(p,source,climax){
   return sfnFront(p,source)&&players[p].memory.length>=3&&climax?.id.startsWith("ORG/")&&
     botDefinition(climax)?.type==="climax"&&botDefinition(climax).name==="初めての魔法";
@@ -1974,11 +2051,15 @@ function autoRuleBotStep(){
     }
     case "climax":{
       const attackers=botSlots.slice(0,3).map(slot=>board[slot].at(-1)).filter(autoRuleReadyAttacker);
-      const combos=attackers.filter(source=>!personaIs(source,"061")&&!personaIs(source,"073")||
-        personaHasDouble(p,source,personaIs(source,"061")?"061":"073"))
+      const combos=attackers.filter(source=>!autoRuleCeliaInviting(source))
+        .filter(source=>!personaIs(source,"061")&&!personaIs(source,"073")||
+          personaHasDouble(p,source,personaIs(source,"061")?"061":"073"))
         .filter(source=>!sameBotCardNumber(source.id,"ORG/S01-002")||board.memory.length>=3)
         .filter(source=>!sameBotCardNumber(source.id,"ORG/S01-003")||autoRuleCeliaGentleHasAlly(p,source))
         .map(source=>({cx:autoRuleBotComboCx(source),level:botDefinition(source).stats.level}));
+      for(const source of stellaStage(p).filter(autoRuleCeliaInviting)){
+        if(autoRuleCeliaInvitingReady(p,source))combos.push({cx:"ORG/S01-010",level:2});
+      }
       const choices=board.hand.map((card,index)=>({card,index})).filter(({card})=>!autoRuleLegalPlay(p,card,"climax","climax"));
       const score=card=>{
         const combo=combos.reduce((sum,{cx,level})=>sum+(autoRuleBotMatchesCombo(card.id,cx)?(level===1?4:1):0),0);
