@@ -136,6 +136,120 @@
       ]
     },
     {
+      "cardNumber": "ORG/S01-003",
+      "name": "“優しい微笑み”セリア",
+      "type": "character",
+      "color": "黄",
+      "rarity": "R",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 2500,
+        "soul": 1
+      },
+      "traits": [
+        "オリジナル",
+        "魔法",
+        "音楽"
+      ],
+      "triggers": [],
+      "sourceText": "【自】【CXコンボ】このカードがアタックした時、あなたのCX置場に「君の隣で」があり、他のあなたのキャラがいるなら、あなたは自分の山札を上から4枚まで見て、《オリジナル》のキャラを1枚まで選んで相手に見せ、手札に加え、残りのカードを控え室に置く。\n【永】自分のターン中、このカードのパワーを+5000する。",
+      "title": "オリジナル1",
+      "abilityText": [
+        "【自】【CXコンボ】このカードがアタックした時、あなたのCX置場に「君の隣で」があり、他のあなたのキャラがいるなら、あなたは自分の山札を上から4枚まで見て、《オリジナル》のキャラを1枚まで選んで相手に見せ、手札に加え、残りのカードを控え室に置く。",
+        "【永】自分のターン中、このカードのパワーを+5000する。"
+      ],
+      "effects": [
+        {
+          "id": "org-celia-gentle-combo",
+          "category": "君の隣で・山札4枚までから《オリジナル》のキャラを1枚まで手札へ",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "conditions": [
+            {
+              "handler": "cxName",
+              "params": {
+                "side": "self",
+                "name": "君の隣で"
+              }
+            }
+          ],
+          "steps": null
+        },
+        {
+          "id": "org-celia-gentle-power",
+          "category": "自ターン中のパワー＋5000",
+          "type": "continuous",
+          "timing": "own_turn",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "selectCards",
+              "params": {
+                "from": {
+                  "side": "self",
+                  "zone": "stage"
+                },
+                "as": "celiaSelf",
+                "count": 1
+              }
+            },
+            {
+              "handler": "modifyPower",
+              "params": {
+                "selection": "celiaSelf",
+                "amount": 5000
+              }
+            }
+          ]
+        }
+      ],
+      "preferredCx": "ORG/S01-009",
+      "relatedClimaxes": [
+        "ORG/S01-009"
+      ]
+    },
+    {
+      "cardNumber": "ORG/S01-009",
+      "name": "君の隣で",
+      "type": "climax",
+      "color": "黄",
+      "rarity": "CR",
+      "stats": {},
+      "traits": [],
+      "triggers": [
+        "フォーカス"
+      ],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル1",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "org-by-your-side-boost",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "cardNumber": "ORG/S01-010",
       "name": "初めての魔法",
       "type": "climax",

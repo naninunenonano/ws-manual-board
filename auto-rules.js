@@ -1049,6 +1049,9 @@ function autoRuleOpposingDamageBlocked(target,source){
 let autoRuleFrontBattle;
 let autoRuleDirectAttack;
 const celiaShot="org-celia-cancel-shot";
+function autoRuleCeliaGentleHasAlly(p,source){
+  return stellaStage(p).some(card=>card.uid!==source.uid&&sfnCharacter(card));
+}
 function autoRuleCeliaComboReady(p,source,climax){
   return sfnFront(p,source)&&players[p].memory.length>=3&&climax?.id.startsWith("ORG/")&&
     botDefinition(climax)?.type==="climax"&&botDefinition(climax).name==="初めての魔法";
@@ -1508,6 +1511,7 @@ function autoRuleBotHasResourceCombo(p,climax){
     if(stellaIs(source,"005"))return true;
     const slot=stellaStageSlot(board,source);
     if(!autoRuleAttackAllowed(p,slot,source))return false;
+    if(sameBotCardNumber(source.id,"ORG/S01-003"))return board.deck.length>0&&autoRuleCeliaGentleHasAlly(p,source);
     if(frierenIs(source,"S108-T04"))return board.deck.length>0&&frierenOther(p,source).length>0;
     if(oshiIs(source,"S133-037"))return oshiOther(p,source).length>=2&&canSalvage(oshiAlly);
     if(oshiIs(source,"S133-043"))return board.deck.length>0&&oshiOther(p,source).length>0&&canSalvage(oshiAlly);
@@ -1951,6 +1955,7 @@ function autoRuleBotStep(){
       const combos=attackers.filter(source=>!personaIs(source,"061")&&!personaIs(source,"073")||
         personaHasDouble(p,source,personaIs(source,"061")?"061":"073"))
         .filter(source=>!sameBotCardNumber(source.id,"ORG/S01-002")||board.memory.length>=3)
+        .filter(source=>!sameBotCardNumber(source.id,"ORG/S01-003")||autoRuleCeliaGentleHasAlly(p,source))
         .map(source=>({cx:autoRuleBotComboCx(source),level:botDefinition(source).stats.level}));
       const choices=board.hand.map((card,index)=>({card,index})).filter(({card})=>!autoRuleLegalPlay(p,card,"climax","climax"));
       const score=card=>{
