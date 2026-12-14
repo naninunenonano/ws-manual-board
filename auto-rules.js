@@ -1073,6 +1073,12 @@ function autoRuleCeliaCombo(p,source,done){
   }
   choose();
 }
+function autoRuleCeliaDamageBonus(owner,source){
+  if(!sameBotCardNumber(source.id,"ORG/S01-002"))return 0;
+  const stage=stellaStage(owner);
+  return Number(stage.some(card=>card.uid===source.uid)&&
+    stage.filter(card=>botDefinition(card)?.name==="セリア・アステリア").length===1);
+}
 function autoRuleCeliaCancelActions(owner,source){
   const abilities=source.gainedAbilities??[];
   const shots=abilities.filter(id=>id===celiaShot);
@@ -1081,8 +1087,9 @@ function autoRuleCeliaCancelActions(owner,source){
   return shots.map(()=>({label:stellaName(source)+"・初めての魔法の追撃",run:next=>{
     if(!isMatchActive()||players.some(board=>board.level.length>=4)){next();return}
     frierenMill(owner,1,false,([milled])=>{
-      const amount=milled&&!milled.cx?(botEffectCard(milled).level??0):0;
       stellaShow(owner,"初めての魔法・山札の上を控え室へ",milled?[milled]:[],()=>{
+        const level=milled&&!milled.cx?(botEffectCard(milled).level??0):0;
+        const amount=milled?level+autoRuleCeliaDamageBonus(owner,source):0;
         if(!amount||!isMatchActive()||players.some(board=>board.level.length>=4)){next();return}
         botAbilityDamage(1-owner,amount,next,source);
       });

@@ -2,6 +2,67 @@
   "schemaVersion": 1,
   "cards": [
     {
+      "type": "character",
+      "cardNumber": "ORG/S01-001",
+      "name": "セリア・アステリア",
+      "color": "黄",
+      "rarity": "RR",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 1000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "オリジナル",
+        "魔法",
+        "音楽"
+      ],
+      "sourceText": "【起】集中 ［(1) このカードを【レスト】する］ あなたは自分の山札の上から4枚をめくり、控え室に置く。それらのカードのCX1枚につき、あなたは自分の控え室のキャラを1枚まで選び、手札に戻す。\n【自】あなたのCXがCX置場に置かれた時、あなたは自分の山札を上から2枚まで見て、山札の上に好きな順番で置く。\n【永】あなたの舞台に他の「セリア・アステリア」がいないなら、あなたの「“原初の魔法”セリア」すべてに、次の能力を与える。『【永】このカードの効果で与えるダメージを+1する』",
+      "title": "オリジナル1",
+      "abilityText": [
+        "【起】集中 ［(1) このカードを【レスト】する］ あなたは自分の山札の上から4枚をめくり、控え室に置く。それらのカードのCX1枚につき、あなたは自分の控え室のキャラを1枚まで選び、手札に戻す。",
+        "【自】あなたのCXがCX置場に置かれた時、あなたは自分の山札を上から2枚まで見て、山札の上に好きな順番で置く。",
+        "【永】あなたの舞台に他の「セリア・アステリア」がいないなら、あなたの「“原初の魔法”セリア」すべてに、次の能力を与える。『【永】このカードの効果で与えるダメージを+1する』"
+      ],
+      "effects": [
+        {
+          "id": "org-asteria-brainstorm",
+          "category": "集中・控え室からキャラを回収",
+          "type": "activated",
+          "timing": "main",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null,
+          "brainstorm": {
+            "stock": 1,
+            "reveal": 4,
+            "salvage": true
+          }
+        },
+        {
+          "id": "org-asteria-cx-reorder",
+          "category": "CX配置時・山札の上から2枚まで並べ替え",
+          "type": "auto",
+          "timing": "own_cx_placed",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null,
+          "reorderTop": "upToTwo"
+        },
+        {
+          "id": "org-asteria-boost-celia-damage",
+          "category": "他の同名がいなければ「“原初の魔法” セリア」の効果ダメージ＋1",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
       "cardNumber": "ORG/S01-002",
       "name": "“原初の魔法” セリア",
       "type": "character",

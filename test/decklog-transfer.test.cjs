@@ -7069,6 +7069,69 @@ test("聖夜の待ち合わせ アイは選べない4枚目も山札の確認結
   assert.equal(page.run('resolved && own.hand[0].uid==="target-hit" && own.waiting.at(-1).uid==="target-miss"'),true);
 });
 
+test("セリア・アステリアはデッキで使え、集中とCX配置時の山札操作を行える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const asteria={...card("","asteria"),id:"ORG/S01-001"};
+    const cx=uid=>({...card("",uid,true),id:"ORG/S01-010"});
+    own.hand.push(asteria);
+    own.stock.push(card("001","cost"));
+    own.deck.push(card("001","reserve"),card("001","second"),card("001","first"),card("001","mill-1"),cx("hit"),card("001","mill-2"),card("001","mill-3"));
+    setTurnPhase("main");
+    autoRulePlace(0,asteria.uid,"back0");
+    selected={p:0,z:"back0",index:0};
+    openBotAbility();
+  `);
+  assert.equal(page.run('botDefinition(asteria).name'),"セリア・アステリア");
+  assert.equal(page.run('cardImageUrl(asteria.id)'),"original-card/ORG-S01-001.png");
+  ruleButton(page,"集中・控え室からキャラを回収");
+  assert.match(page.get("dialogBody").children[0].children[0].textContent,/公開カード 4枚（CX 1枚）/);
+  ruleButton(page,"黎明の刻 レイス");
+  ruleButton(page,"回収を確定");
+  assert.equal(page.run('own.stock.length===0&&own.back0[0].orientation===90&&own.hand[0].uid==="cost"'),true);
+  page.run(`
+    own.hand.push(cx("placed"));
+    own.clock.push({...asteria,uid:"yellow"});
+    setTurnPhase("climax");
+    autoRulePlace(0,"placed","cx");
+  `);
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"上下を入れ替える");
+  assert.equal(page.run('own.deck.map(card=>card.uid).join()'),"reserve,first,second");
+  page.run('runRuleOperation(done=>botDispatch(asteria,"own_cx_placed",done))');
+  ruleButton(page,"見ない");
+  assert.equal(page.run('own.deck.map(card=>card.uid).join()'),"reserve,first,second");
+});
+
+test("アステリアが舞台に1体だけなら原初の魔法セリアの追撃が1点増える",async()=>{
+  const cases=[
+    {source:"ORG/S01-002",supports:1,mill:3,expected:4},
+    {source:"ORG/S01-002SP",supports:1,mill:0,expected:1},
+    {source:"ORG/S01-002",supports:2,mill:3,expected:3},
+    {source:"ORG/S01-002SP",supports:0,mill:3,expected:3},
+    {source:"STS/W140-001",supports:1,mill:3,expected:3}
+  ];
+  for(const {source,supports,mill,expected} of cases){
+    const page=await launchStellaAbility();
+    page.run(`
+      const asteria=uid=>({...card("",uid),id:"ORG/S01-001"});
+      const source={...card("","source"),id:${JSON.stringify(source)},gainedAbilities:[celiaShot]};
+      own.front0.push(source);
+      for(let i=0;i<${supports};i++)own["back"+i].push(asteria("support-"+i));
+      opponent.back0.push(asteria("opponent-support"));
+      own.waiting.push(asteria("waiting-support"));
+      own.deck.push(card("001","reserve"),${mill?'({...card("","mill"),id:"ORG/S01-002"})':'({...card("","mill",true),id:"ORG/S01-010"})'});
+      opponent.deck.push(...Array.from({length:6},(_,i)=>card("001","damage-"+i)));
+      runRuleOperation(done=>botResolveTriggered(0,autoRuleCeliaCancelActions(0,source),done));
+    `);
+    ruleButton(page,"確認して進む");
+    assert.equal(page.run("opponent.clock.length"),expected,JSON.stringify({source,supports,mill}));
+    assert.equal(page.run('own.waiting.at(-1).uid'),"mill");
+    assert.equal(page.run('autoRuleCeliaCancelActions(0,source).length'),0);
+  }
+});
+
 test("オリジナル1のセリアはRRとSPが同じ登場時回復を使う",async()=>{
   assert.match(html,/<optgroup label="ヴァイスシュヴァルツロゼ">[\s\S]*?<\/optgroup>\s*<optgroup label="オリジナル">\s*<option value="ORG">オリジナル1<\/option>/);
   const page=await launchStellaAbility();

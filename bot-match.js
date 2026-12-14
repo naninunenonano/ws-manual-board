@@ -462,7 +462,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(effect.id==="org-celia-combo")autoRuleCeliaCombo(p,card,resume);
-    else if(effect.reorderTop)autoRuleReorderTop(p,resume);
+    else if(effect.reorderTop)autoRuleReorderTop(p,resume,effect.reorderTop==="upToTwo");
     else if(effect.clockSearchCost)autoRuleClockSearch(p,card,effect,resume);
     else if(effect.traitLoot)autoRuleTraitLoot(p,card,effect,resume);
     else botGuide(card,effect,(success,result)=>{
