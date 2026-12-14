@@ -97,6 +97,7 @@ function update(message = "") {
   insertClimaxBuff.disabled = pending || card.sourceText.split("\n").includes(climaxBuffText);
   fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image, logo?.image);
   form.querySelectorAll("input, select, textarea").forEach(input => {input.disabled = pending;});
+  field("sideFrame").disabled = pending || OriginalCardArt.isFullArt(card);
   form.querySelectorAll("[data-card-types]").forEach(group => {
     group.hidden = !group.dataset.cardTypes.split(" ").includes(card.type);
     group.querySelectorAll("input").forEach(input => {input.disabled = group.hidden || pending;});
