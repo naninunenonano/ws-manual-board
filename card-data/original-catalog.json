@@ -213,6 +213,56 @@
       ]
     },
     {
+      "cardNumber": "ORG/S01-004",
+      "name": "星環都市ルミナリア",
+      "type": "event",
+      "color": "黄",
+      "rarity": "R",
+      "stats": {
+        "level": 1,
+        "cost": 1
+      },
+      "traits": [],
+      "triggers": [],
+      "sourceText": "［あなたの舞台のキャラを1枚控え室に置く］あなたはコストを払ってよい。そうしたら、あなたは自分の山札の上から3枚まで見て、カードを1枚まで選び、手札に加え、残りを控え室に置く。控え室の《オリジナル》のキャラを1枚まで選び、ストックに置く。このカードを思い出にする。\n【永】【記憶】思い出置場にこのカードがあるなら、あなたは【フォーカス】の効果で自分の控え室の、「”原初の魔法”セリア」を選んでよい。\n【永】【記憶】思い出置場にこのカードがあるなら、あなたのCXのレベルをXとして扱う。Xは思い出置場にある「星環都市ルミナリア」の枚数に等しい。",
+      "title": "オリジナル1",
+      "eventEffect": "org-luminalia",
+      "abilityText": [
+        "［あなたの舞台のキャラを1枚控え室に置く］あなたはコストを払ってよい。そうしたら、あなたは自分の山札の上から3枚まで見て、カードを1枚まで選び、手札に加え、残りを控え室に置く。控え室の《オリジナル》のキャラを1枚まで選び、ストックに置く。このカードを思い出にする。",
+        "【永】【記憶】思い出置場にこのカードがあるなら、あなたは【フォーカス】の効果で自分の控え室の、「”原初の魔法”セリア」を選んでよい。",
+        "【永】【記憶】思い出置場にこのカードがあるなら、あなたのCXのレベルをXとして扱う。Xは思い出置場にある「星環都市ルミナリア」の枚数に等しい。"
+      ],
+      "effects": [
+        {
+          "id": "org-luminalia-effect",
+          "category": "キャラ1枚を控え室へ・3ルック・ストック補充・思い出へ",
+          "type": "auto",
+          "timing": "on_event_play",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "org-luminalia-focus",
+          "category": "思い出にいる間、フォーカスで「“原初の魔法” セリア」を回収可能",
+          "type": "continuous",
+          "timing": "in_memory",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "org-luminalia-cx-level",
+          "category": "自分のCXのレベルは思い出のルミナリアの枚数",
+          "type": "continuous",
+          "timing": "in_memory",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
       "cardNumber": "ORG/S01-009",
       "name": "君の隣で",
       "type": "climax",

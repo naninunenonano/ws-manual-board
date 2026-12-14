@@ -386,7 +386,7 @@ const lilyActions={
     render();
     stellaRevealTop(p,top=>{
       if(!top){done();return}
-      const level=top.cx?0:botDefinition(top)?.stats?.level??0;
+      const level=top.cx?autoRuleLuminaliaCount(p):botDefinition(top)?.stats?.level??0;
       stellaSalvage(p,card=>sfnCharacter(card)&&stellaLevel(card)<=level,done);
     });
   },done),

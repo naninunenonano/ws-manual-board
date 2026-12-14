@@ -156,7 +156,7 @@ function stellaFreesia(p,source,done){
   stellaConfirm(p,"手札1枚を控え室に置いて山札の上を公開する？",use=>{
     if(!use){done();return}
     stellaDiscard(p,()=>stellaRevealTop(p,top=>{
-      const level=top?.cx?0:botDefinition(top)?.stats?.level;
+      const level=top?.cx?autoRuleLuminaliaCount(p):botDefinition(top)?.stats?.level;
       if(level==null){done();return}
       stellaSalvage(p,card=>stellaAlly(card)&&(botDefinition(card).stats.level??Infinity)<=level,done);
     }));
@@ -338,7 +338,7 @@ function stellaFirenHoliday(p,source,done){
     if(!discarded){done();return}
     function finish(){
       if(board.level.length>=4){done();return}
-      const level=milled.reduce((sum,card)=>sum+(card.cx?0:botEffectCard(card).level??0),0);
+      const level=milled.reduce((sum,card)=>sum+(botEffectCard(card,p).level??0),0);
       const candidates=board.waiting.filter(card=>botDefinition(card)?.type==="character"&&stellaAlly(card)&&botEffectCard(card).level<=level);
       stellaChoose(p,"控え室からLv"+level+"以下のキャラを回収",candidates,target=>{
         if(target)stellaMove(board,"waiting",target,"hand");
@@ -493,7 +493,7 @@ function stellaNazunaCombo(p,source,done){
   const board=players[p];
   stellaRevealTop(p,top=>{
     if(!top){done();return}
-    const level=top.cx?0:botEffectCard(top).level;
+    const level=top.cx?autoRuleLuminaliaCount(p):botEffectCard(top).level;
     const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(card=>
       botDefinition(card)?.type==="character"&&botEffectCard(card).level<=level));
     stellaChoose(p,"控え室から手札に戻すキャラ（Lv"+level+"以下）",candidates,card=>{

@@ -433,7 +433,7 @@ function personaArseneEncore(p,source,done){
       if(!left||players[target].level.length>=4){finish();return}
       stellaRevealTop(p,top=>{
         if(!top||board.level.length>=4){finish();return}
-        const amount=top.cx?0:Math.max(0,personaLevel(top));
+        const amount=top.cx?autoRuleLuminaliaCount(p):Math.max(0,personaLevel(top));
         botMove(board,"deck",board.deck.length-1,"deck","bottom");
         if(amount)botAbilityDamage(target,amount,()=>reveal(left-1),source);
         else reveal(left-1);

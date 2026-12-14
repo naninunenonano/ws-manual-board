@@ -193,13 +193,19 @@ function startBotMatch(deck,scenario,editedOpponent){
   message("Bot戦を開始しました");
 }
 
-function botEffectCard(card){
+function botEffectCard(card,knownOwner){
   const def=botDefinition(card);
   const owner=card.id.startsWith("OS10/")?players.findIndex(board=>stellaStageSlot(board,card)):-1;
   const traits=owner>=0?navelTraits(owner,card,def?.traits):def?.traits??null;
+  const type=def?.type??(card.cx?"climax":null);
   const level=card.botLevel??def?.stats?.level??null;
-  return {uid:card.uid,cardNumber:card.id,faceUp:card.faceUp,orientation:card.orientation,name:def?.name??null,type:def?.type??(card.cx?"climax":null),
-    level:level==null?null:level+Number(sfnActive(card,"sakuraLevel"))-(mjsIs(card,"T17")&&players.some(board=>stellaStageSlot(board,card))?3:0),cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
+  const cxOwner=type==="climax"?(knownOwner??players.findIndex((board,index)=>autoRuleLuminaliaCount(index)>0&&
+    zones.some(zone=>board[zone].some(entry=>entry.uid===card.uid)))):-1;
+  const memoryLevel=cxOwner>=0?autoRuleLuminaliaCount(cxOwner):0;
+  const currentLevel=level==null?null:level+Number(sfnActive(card,"sakuraLevel"))-
+    (mjsIs(card,"T17")&&players.some(board=>stellaStageSlot(board,card))?3:0);
+  return {uid:card.uid,cardNumber:card.id,faceUp:card.faceUp,orientation:card.orientation,name:def?.name??null,type,
+    level:memoryLevel||currentLevel,cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
     soul:card.botSoul??def?.stats?.soul??null,turnLevelBonus:card.turnLevelBonus??0,
     traits:sfnActive(card,"sakuraMonster")?[...new Set([...(traits??[]),"怪獣"])]:traits,keywords:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
 }
@@ -209,8 +215,8 @@ function botEffectBoard(p){
     const board=players[owner];
     for(const zone of Object.keys(result[label])){
       result[label][zone]=zone==="stage"?botSlots.flatMap(slot=>board[slot].map(card=>({
-        ...botEffectCard(card),row:slot.startsWith("front")?"front":"back",faceUp:card.faceUp
-      }))):board[zone].map(botEffectCard);
+        ...botEffectCard(card,owner),row:slot.startsWith("front")?"front":"back",faceUp:card.faceUp
+      }))):board[zone].map(card=>botEffectCard(card,owner));
     }
   }
   return result;
@@ -233,11 +239,14 @@ function botApplyEffect(state,destinations,p){
   const next=Object.fromEntries(zones.map(zone=>[zone,[]]));
   const releasedMarkers={waiting:[],memory:[]};
   const moves=[];
+  const cxMemoryLevel=autoRuleLuminaliaCount(p);
   for(const [zone,cards] of Object.entries(state.self)){
     for(const entry of cards){
       const old=all.get(entry.uid);
       if(!old)return false;
-      const card={...old.card,botPower:entry.power,botSoul:entry.soul,botLevel:entry.level,turnLevelBonus:entry.turnLevelBonus};
+      // The level from Luminalia applies only while it remains in memory.
+      const botLevel=entry.type==="climax"&&cxMemoryLevel?old.card.botLevel:entry.level;
+      const card={...old.card,botPower:entry.power,botSoul:entry.soul,botLevel,turnLevelBonus:entry.turnLevelBonus};
       if(zone==="stage"&&entry.gainedAbilities?.length)card.gainedAbilities=entry.gainedAbilities;
       else delete card.gainedAbilities;
       if(isAutoRules()){
@@ -588,8 +597,12 @@ function botResolveTriggerIcon(p,icon,context,done){
           next();
         },{optional:true});
       });return;
-    case "フォーカス":
-      botRecoverTrigger(p,"フォーカス・控え室から手札に戻すカード",c=>sfnEvent(c)||costZero(c),done);return;
+    case "フォーカス":{
+      const hasLuminalia=autoRuleLuminaliaCount(p)>0;
+      botRecoverTrigger(p,"フォーカス・控え室から手札に戻すカード",c=>sfnEvent(c)||costZero(c)||
+        hasLuminalia&&sameBotCardNumber(c.id,"ORG/S01-002"),done);
+      return;
+    }
     case "リカバリー":{
       const actions=[];
       if(board.clock.length)actions.push(["クロックの一番下を控え室へ",()=>{

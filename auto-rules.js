@@ -512,6 +512,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.eventEffect==="org-luminalia")return autoRuleLuminalia;
   if(definition?.mjsEvent)return mjsEvent;
   if(definition?.sakuraEvent)return sakuraEvent;
   if(definition?.prdEvent)return prdEvent;
@@ -554,6 +555,26 @@ function autoRuleResolveEvent(p,index,definition,effect,done,{free=false,attacke
     const finish=()=>autoRuleDispatchBoard(p,"on_own_event",done);
     if(afterPlacement)afterPlacement(finish);else finish();
   },card,{attacker,target});
+}
+function autoRuleLuminaliaCount(p){
+  return players[p].memory.filter(card=>card.faceUp&&card.id==="ORG/S01-004").length;
+}
+function autoRuleLuminalia(p,done){
+  const board=players[p],candidates=stellaStage(p).filter(sfnCharacter);
+  if(p===1)candidates.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b))||
+    Number(b.orientation===180)-Number(a.orientation===180));
+  stellaChoose(p,"ルミナリア・コストで控え室に置くキャラ",candidates,paid=>{
+    if(!paid){done();return}
+    stellaMove(board,stellaStageSlot(board,paid),paid,"waiting");
+    stellaLookAndTake(p,3,()=>true,false,()=>{
+      if(players.some(player=>player.level.length>=4)){done();return}
+      const originals=board.waiting.filter(card=>matchesPracticeTrait(card,"オリジナル"));
+      stellaChoose(p,"ルミナリア・ストックに置くキャラ",originals,target=>{
+        if(target)stellaMove(board,"waiting",target,"stock");
+        done("memory");
+      },{optional:true});
+    },undefined,{reveal:false});
+  },{optional:true});
 }
 function resolveKoukei(p,done){
   const target=1-p,rival=players[target];
@@ -1094,7 +1115,7 @@ function autoRuleCeliaCancelActions(owner,source){
     frierenMill(owner,1,false,([milled])=>{
       stellaShow(owner,"初めての魔法・山札の上を控え室へ",milled?[milled]:[],()=>{
         if(!milled||!isMatchActive()||players.some(board=>board.level.length>=4)){next();return}
-        const amount=milled.cx?0:botEffectCard(milled).level??0;
+        const amount=botEffectCard(milled,owner).level??0;
         botAbilityDamage(1-owner,amount,next,source);
       });
     });
@@ -1802,6 +1823,7 @@ function autoRuleBotMain(p,done){
     const hasRear=["back0","back1"].some(slot=>board[slot].length);
     const index=board.hand.findIndex(card=>{
       if(!autoRuleEventEffect(botDefinition(card))||autoRuleLegalPlay(p,card,"main","event"))return false;
+      if(botDefinition(card)?.eventEffect==="org-luminalia")return hasRear&&frontCount>0&&board.deck.length>0;
       if(botDefinition(card)?.mjsEvent)return board.memory.length<=2&&board.waiting.some(entry=>entry.cx);
       if(botDefinition(card)?.sakuraEvent)return board.hand.length<=6;
       if(botDefinition(card)?.prdEvent||botDefinition(card)?.thpEvent||botDefinition(card)?.gbfEvent==="story")return board.hand.length<=5;

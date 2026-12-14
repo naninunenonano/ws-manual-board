@@ -7295,6 +7295,111 @@ test("優しい微笑みセリアの4ルックは途中で止めて加えずに�
   assert.equal(page.run('opponent.deck.at(-1)?.uid'),"bot-reserve");
 });
 
+test("星環都市ルミナリアは舞台コストで3ルックし、キャラをストックに置いて思い出になる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(number,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+number});
+    const city=original("004","city"), asteria=original("001","asteria");
+    own.hand.push(city);
+    own.level.push(original("001","yellow"));
+    own.stock.push(card("001","pay-1"),card("001","pay-2"));
+    own.back0.push(asteria);
+    own.back1.push(card("001","spare-ally"));
+    own.deck.push(card("001","reserve"),original("009","kept",true),card("001","mill"),card("001","take"));
+    setTurnPhase("main");
+    autoRulePlayEvent(0,city.uid);
+  `);
+  assert.equal(page.run('cardImageUrl(city.id)'),"original-card/ORG-S01-004.png");
+  ruleButton(page,"1．セリア・アステリア");
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"ここでやめる");
+  assert.equal(page.get("dialogBody").children.some(el=>el.textContent==="選ばない"),true);
+  ruleButton(page,"1．黎明の刻 レイス");
+  ruleButton(page,"1．セリア・アステリア");
+  assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"take");
+  assert.equal(page.run('own.memory.at(-1)?.uid'),"city");
+  assert.equal(page.run('own.stock.at(-1)?.uid+":"+own.stock.at(-1)?.faceUp'),"asteria:false");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"pay-2,mill");
+  assert.equal(page.run('own.deck.at(-1)?.uid'),"kept");
+  assert.equal(page.run('botEffectCard(own.deck.at(-1)).level'),1);
+  page.run('own.hand.push(original("004","declined")); autoRulePlayEvent(0,"declined")');
+  ruleButton(page,"選ばない");
+  assert.equal(page.run('own.waiting.at(-1)?.uid'),"declined");
+  assert.equal(page.run('own.memory.length'),1);
+});
+
+test("ルミナリアは手札とストックを見送り、見たカードだけを控え室に置いて思い出になる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(number,uid)=>({...card("",uid),id:"ORG/S01-"+number});
+    own.hand.push(original("004","city"));
+    own.level.push(original("001","yellow"));
+    own.stock.push(card("001","stock-cost"));
+    own.back0.push(original("001","stage-cost"));
+    own.deck.push(card("001","reserve"),original("003","not-seen"),card("001","seen-2"),card("001","seen-1"));
+    setTurnPhase("main");
+    autoRulePlayEvent(0,"city");
+  `);
+  ruleButton(page,"1．セリア・アステリア");
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"ここでやめる");
+  ruleButton(page,"選ばない");
+  assert.equal(page.get("dialogBody").children.some(el=>el.textContent==="1．セリア・アステリア"),true);
+  ruleButton(page,"選ばない");
+  assert.equal(page.run('own.hand.length+":"+own.stock.length'),"0:0");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"stock-cost,stage-cost,seen-1,seen-2");
+  assert.equal(page.run('own.deck.at(-1)?.uid'),"not-seen");
+  assert.equal(page.run('own.memory.at(-1)?.uid'),"city");
+});
+
+test("ルミナリアの記憶でフォーカスにセリアRR・SPを追加する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(number,uid)=>({...card("",uid),id:"ORG/S01-"+number});
+    own.waiting.push(original("002","rr"),original("002SP","sp"),original("001","zero"),original("004","event"));
+    own.deck.push(card("001","reserve"));
+    let focus=()=>runRuleOperation(done=>botResolveTriggerIcon(0,"フォーカス",{},done));
+    focus();
+  `);
+  const countCelia=()=>page.get("dialogBody").children.filter(el=>el.textContent.includes("原初の魔法")).length;
+  assert.equal(countCelia(),0);
+  ruleButton(page,"選ばない");
+  page.run('opponent.memory.push(original("004","rival-city")); focus()');
+  assert.equal(countCelia(),0);
+  ruleButton(page,"選ばない");
+  page.run('own.memory.push(original("004","city")); focus()');
+  assert.equal(countCelia(),2);
+  ruleButton(page,"2．“原初の魔法” セリア");
+  assert.equal(page.run('own.hand.at(-1)?.uid'),"sp");
+});
+
+test("ルミナリアの枚数を自分のCXのレベルとして参照し、原初の魔法の追撃に使う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(number,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+number});
+    const source=original("002SP","source");
+    source.gainedAbilities=[celiaShot];
+    own.front0.push(source);
+    own.memory.push(original("004","city-1"),original("004","city-2"),{...original("004","hidden"),faceUp:false});
+    own.deck.push(card("001","reserve"),original("010","mill",true));
+    own.waiting.push(original("009","saved-cx",true));
+    opponent.deck.push(card("001","reserve"),card("001","damage-1"),card("001","damage-2"));
+    opponent.waiting.push(original("009","rival-cx",true));
+  `);
+  assert.equal(page.run('botEffectBoard(0).self.deck.at(-1).level'),2);
+  assert.equal(page.run('botEffectBoard(0).opponent.waiting[0].level'),null);
+  page.run('botApplyEffect(botEffectBoard(0),new Map(),0); own.memory.shift()');
+  assert.equal(page.run('botEffectCard(own.waiting[0]).level'),1);
+  page.run('own.memory.unshift(original("004","city-3")); runRuleOperation(done=>botResolveTriggered(0,autoRuleCeliaCancelActions(0,own.front0[0]),done))');
+  ruleButton(page,"確認して進む");
+  assert.equal(page.run('opponent.clock.length'),2);
+  assert.equal(page.run('own.waiting.at(-1)?.uid'),"mill");
+  page.run('own.memory.length=0');
+  assert.equal(page.run('botEffectCard(own.waiting[0]).level'),null);
+});
+
 test("試作CXは通常どおりプレイでき、カード固有のトリガー定義なしでリカバリーが動く",async()=>{
   const page=await launchStellaAbility();
   page.run(`
