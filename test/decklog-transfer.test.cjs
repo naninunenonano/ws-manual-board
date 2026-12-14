@@ -7314,7 +7314,7 @@ test("星環都市ルミナリアは舞台コストで3ルックし、キャラ�
   ruleButton(page,"1枚見る");
   ruleButton(page,"次の1枚を見る");
   ruleButton(page,"ここでやめる");
-  assert.equal(page.get("dialogBody").children.some(el=>el.textContent==="選ばない"),false);
+  assert.equal(page.get("dialogBody").children.some(el=>el.textContent==="選ばない"),true);
   ruleButton(page,"1．黎明の刻 レイス");
   ruleButton(page,"1．セリア・アステリア");
   assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"take");
@@ -7327,6 +7327,31 @@ test("星環都市ルミナリアは舞台コストで3ルックし、キャラ�
   ruleButton(page,"選ばない");
   assert.equal(page.run('own.waiting.at(-1)?.uid'),"declined");
   assert.equal(page.run('own.memory.length'),1);
+});
+
+test("ルミナリアは手札とストックを見送り、見たカードだけを控え室に置いて思い出になる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(number,uid)=>({...card("",uid),id:"ORG/S01-"+number});
+    own.hand.push(original("004","city"));
+    own.level.push(original("001","yellow"));
+    own.stock.push(card("001","stock-cost"));
+    own.back0.push(original("001","stage-cost"));
+    own.deck.push(card("001","reserve"),original("003","not-seen"),card("001","seen-2"),card("001","seen-1"));
+    setTurnPhase("main");
+    autoRulePlayEvent(0,"city");
+  `);
+  ruleButton(page,"1．セリア・アステリア");
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"ここでやめる");
+  ruleButton(page,"選ばない");
+  assert.equal(page.get("dialogBody").children.some(el=>el.textContent==="1．セリア・アステリア"),true);
+  ruleButton(page,"選ばない");
+  assert.equal(page.run('own.hand.length+":"+own.stock.length'),"0:0");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"stock-cost,stage-cost,seen-1,seen-2");
+  assert.equal(page.run('own.deck.at(-1)?.uid'),"not-seen");
+  assert.equal(page.run('own.memory.at(-1)?.uid'),"city");
 });
 
 test("ルミナリアの記憶でフォーカスにセリアRR・SPを追加する",async()=>{

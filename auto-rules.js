@@ -572,8 +572,8 @@ function autoRuleLuminalia(p,done){
       stellaChoose(p,"ルミナリア・ストックに置くキャラ",originals,target=>{
         if(target)stellaMove(board,"waiting",target,"stock");
         done("memory");
-      });
-    },undefined,{reveal:false,optional:false});
+      },{optional:true});
+    },undefined,{reveal:false});
   },{optional:true});
 }
 function resolveKoukei(p,done){

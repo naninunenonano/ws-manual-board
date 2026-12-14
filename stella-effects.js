@@ -76,7 +76,7 @@ function stellaRevealTop(p,done){
     stellaShow(p,"山札の上を公開",top?[top]:[],()=>done(top));
   });
 }
-function stellaLookAndTake(p,max,filter,stockSecond,done,prefer,{reveal=true,optional=true}={}){
+function stellaLookAndTake(p,max,filter,stockSecond,done,prefer,{reveal=true}={}){
   const board=players[p];
   botLookUpTo(p,max,viewed=>{
     const candidates=autoRuleBotOrderOpening(p,viewed.filter(filter));
@@ -92,7 +92,7 @@ function stellaLookAndTake(p,max,filter,stockSecond,done,prefer,{reveal=true,opt
       }
       if(stockSecond&&hand)stellaChoose(p,"ストックに置くカード",candidates.filter(card=>card!==hand),finish,{optional:true,shown:viewed});
       else finish(null);
-    },{optional,shown:viewed});
+    },{optional:true,shown:viewed});
   });
 }
 
