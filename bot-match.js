@@ -1151,7 +1151,9 @@ function showBotRevealResult(title,cards,done){
   deckButton(body,"確認して進む",()=>{closeResolution();done()});
 }
 
-function botAbilityDamage(target,amount,done,source){
+function botAbilityDamage(target,amount,done,source,{fromTrigger=false}={}){
+  const total=amount+(fromTrigger?0:autoRuleCeliaDamageBonus(source));
+  if(!total){done({cards:[],cancelled:false});return}
   if(autoRuleOpposingDamageBlocked(target,source)){
     autoRuleLog("正面のキャラの効果で能力ダメージを与えられない");
     done({cards:[],cancelled:false});
@@ -1165,7 +1167,7 @@ function botAbilityDamage(target,amount,done,source){
     done({cards:[],cancelled:false});
     return;
   }
-  botDamage(target,amount,result=>{
+  botDamage(target,total,result=>{
     autoRuleCollectDirectDamage(target,source,result);
     oshiRrDamageCancel(target,source,result,()=>autoRuleResolveShots(source,result,()=>done(result)));
   });

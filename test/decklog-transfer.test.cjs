@@ -7110,6 +7110,7 @@ test("アステリアが舞台に1体だけなら原初の魔法セリアの追�
     {source:"ORG/S01-002SP",supports:1,mill:0,expected:1},
     {source:"ORG/S01-002",supports:2,mill:3,expected:3},
     {source:"ORG/S01-002SP",supports:0,mill:3,expected:3},
+    {source:"ORG/S01-002SP",supports:0,mill:0,expected:0},
     {source:"STS/W140-001",supports:1,mill:3,expected:3}
   ];
   for(const {source,supports,mill,expected} of cases){
@@ -7130,6 +7131,29 @@ test("アステリアが舞台に1体だけなら原初の魔法セリアの追�
     assert.equal(page.run('own.waiting.at(-1).uid'),"mill");
     assert.equal(page.run('autoRuleCeliaCancelActions(0,source).length'),0);
   }
+});
+
+test("原初の魔法セリアの付与能力によるダメージは増え、通常ダメージとショットは増えない",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const celia={...card("","celia"),id:"ORG/S01-002SP"};
+    own.front0.push(celia);
+    own.back0.push({...card("","asteria"),id:"ORG/S01-001"});
+    own.deck.push(card("001","own-reserve"));
+    opponent.deck.push(...Array.from({length:7},(_,i)=>card("001","damage-"+i)));
+    const grantedBurn={id:"test-granted-burn",type:"auto",timing:"on_attack",optional:false,
+      steps:[{handler:"dealDamage",params:{side:"opponent",count:2}}]};
+    runRuleOperation(done=>botGuide(celia,grantedBurn,done,0,false));
+  `);
+  assert.equal(page.run("opponent.clock.length"),3);
+  page.run("runRuleOperation(done=>botDamage(1,1,done))");
+  assert.equal(page.run("opponent.clock.length"),4);
+  page.run(`
+    const attacker=own.front0[0];
+    runRuleOperation(done=>botResolveTriggerIcon(0,"ショット",{attacker:()=>attacker},
+      ()=>autoRuleResolveShots(attacker,{cards:["cancelled"],cancelled:true},done)));
+  `);
+  assert.equal(page.run("opponent.clock.length"),5);
 });
 
 test("オリジナル1のセリアはRRとSPが同じ登場時回復を使う",async()=>{
