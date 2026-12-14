@@ -4,9 +4,11 @@ const form = document.querySelector("#card");
 const preview = document.querySelector("#preview");
 const status = document.querySelector("#status");
 const artworkInput = document.querySelector("#art");
+const logoInput = document.querySelector("#logo");
 const importInput = document.querySelector("#import");
 const exportPng = document.querySelector("button[type=submit]");
 const remove = document.querySelector("#remove");
+const removeLogo = document.querySelector("#removeLogo");
 const save = document.querySelector("#save");
 const statsByType = {
   character: {level: 9, cost: 9, power: 999999, soul: 9},
@@ -46,13 +48,14 @@ for (const label of [...OriginalCardSymbols.labels, ...OriginalCardSymbols.keywo
 }
 
 let artwork = null;
+let logo = null;
 let pending = true;
 let request = 0;
 let fits = true;
 
 function readCard() {
   const type = field("type").value;
-  return {
+  const card = {
     schemaVersion: 1,
     type,
     cardNumber: field("cardNumber").value.trim().toUpperCase(),
@@ -64,8 +67,11 @@ function readCard() {
     triggers: triggerFields.map(key => field(key).value).filter(Boolean),
     traits: type === "character" ? traitFields.map(key => field(key).value.trim()) : [],
     sourceText: field("sourceText").value,
-    artwork: artwork?.data ?? null
+    artwork: artwork?.data ?? null,
+    logo: logo?.data ?? null
   };
+  if (type === "climax") card.logoPosition = field("logoPosition").value;
+  return card;
 }
 
 function updatePowerEstimate(card) {
@@ -89,7 +95,7 @@ function update(message = "") {
   if (reminderText.textContent !== explanation) reminderText.textContent = explanation;
   insertClimaxBuff.hidden = card.type !== "climax";
   insertClimaxBuff.disabled = pending || card.sourceText.split("\n").includes(climaxBuffText);
-  fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image);
+  fits = OriginalCardArt.draw(preview, {...card, ...card.stats}, artwork?.image, logo?.image);
   form.querySelectorAll("input, select, textarea").forEach(input => {input.disabled = pending;});
   form.querySelectorAll("[data-card-types]").forEach(group => {
     group.hidden = !group.dataset.cardTypes.split(" ").includes(card.type);
@@ -97,6 +103,7 @@ function update(message = "") {
   });
   updateTemplateFields();
   remove.disabled = !artwork || pending;
+  removeLogo.disabled = !logo || pending;
   exportPng.disabled = pending || !fits;
   save.disabled = pending;
   form.querySelectorAll("input[type=file]").forEach(input => {input.disabled = false;});
@@ -114,13 +121,17 @@ function validate(card) {
       !shortText(card.rarity, 12) || !card.rarity.trim() ||
       !Object.hasOwn(OriginalCardArt.colors, card.color) || !validStats ||
       !["auto", "white", "black"].includes(card.sideFrame ?? "auto") ||
+      (card.type === "climax" && card.logoPosition != null &&
+        (typeof card.logoPosition !== "string" || !Object.hasOwn(OriginalCardArt.climaxLogoPositions, card.logoPosition))) ||
       !Array.isArray(card.triggers) || card.triggers.length > triggerFields.length ||
       !card.triggers.every(trigger => Object.hasOwn(OriginalCardSymbols.triggers, trigger)) ||
       !Array.isArray(card.traits) || card.traits.length > 3 ||
       !card.traits.every(trait => shortText(trait, 36)) ||
       !shortText(card.sourceText, 1200) ||
       (card.artwork !== null && (!shortText(card.artwork, 2_000_000) ||
-        !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(card.artwork)))) {
+        !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(card.artwork))) ||
+      (card.logo != null && (!shortText(card.logo, 650_000) ||
+        !/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(card.logo)))) {
     throw new Error("このカードの編集用JSONを読み込めません。");
   }
 }
@@ -134,15 +145,18 @@ async function decode(url) {
 
 async function loadCard(card, current) {
   validate(card);
-  const image = card.artwork ? await decode(card.artwork) : null;
+  const [image, logoImage] = await Promise.all([card.artwork && decode(card.artwork), card.logo && decode(card.logo)]);
   if (current !== request) return;
   artwork = image ? {image, data: card.artwork} : null;
+  logo = logoImage ? {image: logoImage, data: card.logo} : null;
   field("sideFrame").value = card.sideFrame ?? "auto";
+  field("logoPosition").value = card.type === "climax" ? card.logoPosition ?? "top-right" : "top-right";
   for (const key of ["type", "name", "cardNumber", "color", "rarity", "sourceText"]) field(key).value = card[key];
   for (const key of Object.keys(statsByType[card.type])) field(key).value = card.stats[key];
   triggerFields.forEach((key, i) => {field(key).value = card.triggers[i] ?? "";});
   traitFields.forEach((key, i) => {field(key).value = card.traits[i] ?? "";});
   artworkInput.value = "";
+  logoInput.value = "";
 }
 
 async function change(work, errorMessage) {
@@ -162,29 +176,50 @@ async function change(work, errorMessage) {
   }
 }
 
+async function readImageFile(file, maxSize, format) {
+  const url = URL.createObjectURL(file);
+  try {
+    const source = await decode(url);
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, maxSize / Math.max(source.naturalWidth, source.naturalHeight));
+    canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (format === "image/jpeg") {
+      ctx.fillStyle = "#253544";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL(format, .92);
+    return {image: await decode(data), data};
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 artworkInput.addEventListener("change", () => {
   const file = artworkInput.files[0];
   if (!file) return;
   artworkInput.value = "";
   change(async current => {
-    const url = URL.createObjectURL(file);
-    try {
-      const source = await decode(url);
-      const canvas = document.createElement("canvas");
-      const scale = Math.min(1, 1118 / Math.max(source.naturalWidth, source.naturalHeight));
-      canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#253544";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-      const data = canvas.toDataURL("image/jpeg", .92);
-      const image = await decode(data);
-      if (current === request) artwork = {image, data};
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    const picture = await readImageFile(file, 1118, "image/jpeg");
+    if (current === request) artwork = picture;
   }, "イラストを読み込めませんでした。ブラウザで開けるPNGまたはJPEGを選んでください。");
+});
+
+logoInput.addEventListener("change", () => {
+  const file = logoInput.files[0];
+  if (!file) return;
+  logoInput.value = "";
+  change(async current => {
+    const picture = await readImageFile(file, 320, file.type === "image/jpeg" ? "image/jpeg" : "image/png");
+    if (current === request) logo = picture;
+  }, "タイトルロゴを読み込めませんでした。PNG、JPEG、WebP画像を選んでください。");
+});
+
+removeLogo.addEventListener("click", () => {
+  logo = null;
+  update();
 });
 
 remove.addEventListener("click", () => {
@@ -199,7 +234,7 @@ importInput.addEventListener("change", () => {
   if (!file) return;
   importInput.value = "";
   change(async current => {
-    if (file.size > 2_010_000) throw new Error("JSONが大きすぎます");
+    if (file.size > 2_660_000) throw new Error("JSONが大きすぎます");
     await loadCard(JSON.parse(await file.text()), current);
   }, "編集用JSONを読み込めませんでした。");
 });
