@@ -1,6 +1,7 @@
 "use strict";
 
 const OriginalCardSymbols = (() => {
+  const japaneseSans = '"Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic", Meiryo, sans-serif';
   // Trigger motifs use a 24 × 24 grid. Each layer has its own fill color.
   const triggers = {
     ソウル: null,
@@ -202,7 +203,7 @@ const OriginalCardSymbols = (() => {
       ctx.fillStyle = "#a32e18";
       ctx.fillText("CX", -21, 0, 16);
       ctx.fillStyle = "#fff8df";
-      ctx.font = "bold 13px sans-serif";
+      ctx.font = "bold 13px " + japaneseSans;
       ctx.fillText("コンボ", 10, 0, 38);
     } else {
       ctx.fillStyle = "#211e24";
@@ -210,7 +211,7 @@ const OriginalCardSymbols = (() => {
       ctx.roundRect(-9, -9, 18, 18, 3);
       ctx.fill();
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 15px sans-serif";
+      ctx.font = "bold 15px " + japaneseSans;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(label, 0, 0, 16);

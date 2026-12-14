@@ -14,6 +14,7 @@ const OriginalCardArt = (() => {
   };
   const sans = 'system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
   const serif = '"Hiragino Mincho ProN", "Noto Serif CJK JP", Georgia, serif';
+  const isFullArt = card => card.type === "character" && card.rarity.trim().toUpperCase() === "SP";
 
   function path(ctx, points, fill, stroke, width = 1) {
     ctx.beginPath();
@@ -34,12 +35,21 @@ const OriginalCardArt = (() => {
     return paint;
   }
 
-  function text(ctx, value, x, y, width, font, fill, align = "left") {
+  function text(ctx, value, x, y, width, font, fill, align = "left", outlineWidth = 0) {
     ctx.font = font;
     ctx.fillStyle = fill;
     ctx.textAlign = align;
     ctx.textBaseline = "middle";
-    ctx.fillText(String(value ?? "").replace(/^NaN$/, ""), x, y, width);
+    const label = String(value ?? "").replace(/^NaN$/, "");
+    if (outlineWidth) {
+      ctx.save();
+      ctx.strokeStyle = "#101525";
+      ctx.lineWidth = outlineWidth;
+      ctx.lineJoin = "round";
+      ctx.strokeText(label, x, y, width);
+      ctx.restore();
+    }
+    ctx.fillText(label, x, y, width);
   }
 
   function soul(ctx, x, y, radius) {
@@ -163,7 +173,7 @@ const OriginalCardArt = (() => {
     return lines;
   }
 
-  function ability(ctx, content, {left = 18, right = 382, bottom = 488, maxHeight = 171} = {}) {
+  function ability(ctx, content, {left = 18, right = 382, bottom = 488, maxHeight = 171, fullArt = false} = {}) {
     if (!content.trim()) return true;
     let lines;
     let size = 12;
@@ -176,14 +186,24 @@ const OriginalCardArt = (() => {
     if (!fits) lines = [...lines.slice(0, Math.floor(maxHeight / (size + 1.5)) - 1), [{text: "…", width: size}]];
     const height = Math.max(34, lines.length * (size + 1.5) + 12);
     const top = bottom - height;
-    path(ctx, [[left, top+5], [left+5, top], [right-6, top], [right, top+6], [right, bottom], [left, bottom]],
-      "#f8f6efeb", "#a7bfd1");
+    if (fullArt) {
+      const shade = gradient(ctx, top - 8, bottom + 8, [[0, "#11182a00"], [.11, "#11182a38"],
+        [.89, "#11182a38"], [1, "#11182a00"]]);
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, top - 8, 400, height + 16);
+    } else {
+      path(ctx, [[left, top+5], [left+5, top], [right-6, top], [right, top+6], [right, bottom], [left, bottom]],
+        "#f8f6efeb", "#a7bfd1");
+    }
     lines.forEach((line, i) => {
       let x = left + 7;
       const y = top + 7 + (i + .5) * (size + 1.5);
       for (const part of line) {
         if (part.symbol) OriginalCardSymbols.draw(ctx, part.symbol, x + part.width/2, y, size * .96, soul);
-        else if (part.text.trim()) text(ctx, part.text, x, y, part.width, abilityFont(size, part.bold), "#211e1d");
+        else if (part.text.trim()) {
+          text(ctx, part.text, x, y, part.width, abilityFont(size, part.bold),
+            fullArt ? "#fff" : "#211e1d", "left", fullArt ? 2.1 : 0);
+        }
         x += part.width;
       }
     });
@@ -210,40 +230,46 @@ const OriginalCardArt = (() => {
     ctx.restore();
   }
 
-  function footer(ctx, card, palette, logo) {
+  function footer(ctx, card, palette, logo, fullArt) {
     const [dark, mid, light] = palette;
-    const metal = gradient(ctx, 492, 554, [[0, "#f8fdff"], [.3, "#93b6cf"], [.55, "#f9fbff"], [1, mid]]);
     const nameX = 127;
     const nameFont = 'bold 19px ' + serif;
     ctx.font = nameFont;
     const nameRight = Math.min(logo ? 304 : 388, nameX + Math.ceil(ctx.measureText(card.name).width) + 13);
-    const enamel = gradient(ctx, 498, 520, [[0, mid], [.48, dark], [1, mid]]);
-    path(ctx, [[0, 474], [19, 494], [381, 494], [400, 474], [400, 545], [379, 559], [21, 559], [0, 545]], metal);
-    path(ctx, [[15, 511], [24, 492], [120, 492], [382, 492], [392, 504], [392, 532],
-      [381, 542], [24, 542], [13, 533]], dark, "#fff", 1.25);
-    path(ctx, [[118, 503], [124, 498], [nameRight-6, 498], [nameRight, 503], [nameRight, 515],
-      [nameRight-6, 520], [118, 520]], enamel, light, .8);
-    path(ctx, [[22, 510], [31, 505], [106, 505], [112, 511], [112, 531], [105, 538],
-      [29, 538], [22, 531]], "#111b30", light);
-    text(ctx, card.power, 67, 523, 83, 'bold 31px "Times New Roman", "Liberation Serif", "Noto Serif", serif', "#fff", "center");
-    text(ctx, card.cardNumber + " " + card.rarity, 26, 499, 84, 'bold 9px ' + sans, "#fff");
-    text(ctx, card.name, nameX, 510, nameRight-nameX-9, nameFont, "#fff");
+    if (!fullArt) {
+      const metal = gradient(ctx, 492, 554, [[0, "#f8fdff"], [.3, "#93b6cf"], [.55, "#f9fbff"], [1, mid]]);
+      const enamel = gradient(ctx, 498, 520, [[0, mid], [.48, dark], [1, mid]]);
+      path(ctx, [[0, 474], [19, 494], [381, 494], [400, 474], [400, 545], [379, 559], [21, 559], [0, 545]], metal);
+      path(ctx, [[15, 511], [24, 492], [120, 492], [382, 492], [392, 504], [392, 532],
+        [381, 542], [24, 542], [13, 533]], dark, "#fff", 1.25);
+      path(ctx, [[118, 503], [124, 498], [nameRight-6, 498], [nameRight, 503], [nameRight, 515],
+        [nameRight-6, 520], [118, 520]], enamel, light, .8);
+      path(ctx, [[22, 510], [31, 505], [106, 505], [112, 511], [112, 531], [105, 538],
+        [29, 538], [22, 531]], "#111b30", light);
+    }
+    text(ctx, card.power, 67, 523, 83, 'bold 31px "Times New Roman", "Liberation Serif", "Noto Serif", serif',
+      "#fff", "center", fullArt ? 3.5 : 0);
+    text(ctx, card.cardNumber + " " + card.rarity, 26, 499, 84, 'bold 9px ' + sans, "#fff", "left", fullArt ? 2 : 0);
+    text(ctx, card.name, nameX, 510, nameRight-nameX-9, nameFont, "#fff", "left", fullArt ? 3 : 0);
     if (logo) titleLogo(ctx, logo, nameRight + 6, 495, 76, 28);
 
     const icons = card.soul > 3 ? 1 : card.soul;
     for (let i = 0; i < icons; i++) soul(ctx, 123 + 12*i, 532, 7);
-    if (card.soul > 3) text(ctx, "×" + card.soul, 134, 532, 50, 'bold 12px ' + sans, "#fff");
+    if (card.soul > 3) text(ctx, "×" + card.soul, 134, 532, 50, 'bold 12px ' + sans, "#fff", "left", fullArt ? 2 : 0);
     const traitWidth = 215 / 3;
     for (let i = 0; i < 3; i++) {
       const trait = card.traits[i] ?? "";
       const x = 172 + i * traitWidth;
-      path(ctx, [[x, 532], [x+4, 526], [x+traitWidth-5, 526], [x+traitWidth-1, 532],
+      if (!fullArt) path(ctx, [[x, 532], [x+4, 526], [x+traitWidth-5, 526], [x+traitWidth-1, 532],
         [x+traitWidth-5, 538], [x+4, 538]], "#f5d473", "#674d21");
-      text(ctx, trait, x+(traitWidth-1)/2, 532, traitWidth-11, 'bold 10px ' + sans, "#212038", "center");
+      text(ctx, trait, x+(traitWidth-1)/2, 532, traitWidth-11, 'bold 10px ' + sans,
+        fullArt ? "#fff" : "#212038", "center", fullArt ? 2 : 0);
     }
-    const side = sideFrame(card);
-    path(ctx, [[6, 544], [394, 544], [379, 559], [21, 559]], side.fill);
-    if (!logo) text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
+    if (!fullArt) {
+      const side = sideFrame(card);
+      path(ctx, [[6, 544], [394, 544], [379, 559], [21, 559]], side.fill);
+      if (!logo) text(ctx, "ORIGINAL CHARACTER", 200, 550, 150, 'bold 8px ' + sans, side.ink, "center");
+    }
   }
 
   function eventFooter(ctx, card, palette, logo) {
@@ -337,10 +363,11 @@ const OriginalCardArt = (() => {
       eventFooter(ctx, card, palette, logo);
       return fits;
     }
-    const fits = ability(ctx, card.sourceText);
-    footer(ctx, card, palette, logo);
+    const fullArt = isFullArt(card);
+    const fits = ability(ctx, card.sourceText, {fullArt});
+    footer(ctx, card, palette, logo, fullArt);
     return fits;
   }
 
-  return {draw, colors, climaxLogoPositions};
+  return {draw, colors, climaxLogoPositions, isFullArt};
 })();
