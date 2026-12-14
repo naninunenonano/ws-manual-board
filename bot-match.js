@@ -954,7 +954,7 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
       for(let n=0;n<=prompt.max;n++)respond(n===0?"回復しない":n+"枚回復",n);
     }else if(prompt.kind==="optional-top"){
       body.append(document.createTextNode(prompt.label));
-      if(ability.id==="on-play-heal"){
+      if(ability.id==="on-play-heal"||ability.id==="on-marker-entry-heal"){
         respond("回復する",true);
         respond("回復しない",false);
       }else{

@@ -7156,7 +7156,7 @@ test("原初の魔法セリアの付与能力によるダメージは増え、�
   assert.equal(page.run("opponent.clock.length"),5);
 });
 
-test("オリジナル1のセリアはRRとSPが同じ登場時回復を使う",async()=>{
+test("オリジナル1のセリアはRR・SPともに手札かマーカーから登場すると回復できる",async()=>{
   assert.match(html,/<optgroup label="ヴァイスシュヴァルツロゼ">[\s\S]*?<\/optgroup>\s*<optgroup label="オリジナル">\s*<option value="ORG">オリジナル1<\/option>/);
   const page=await launchStellaAbility();
   page.run(`
@@ -7175,6 +7175,12 @@ test("オリジナル1のセリアはRRとSPが同じ登場時回復を使う",a
   page.run('runRuleOperation(done=>botStageEntry(0,sp,"hand",done))');
   ruleButton(page,"回復しない");
   assert.equal(page.run('own.clock.at(-1)?.uid'),"bottom");
+  page.run('runRuleOperation(done=>botStageEntry(0,sp,"marker",done))');
+  ruleButton(page,"回復する");
+  assert.equal(page.run('own.waiting.at(-1)?.uid'),"bottom");
+  page.run('own.clock.push(card("001","new-top")); runRuleOperation(done=>botStageEntry(0,rr,"waiting",done))');
+  assert.equal(page.run('own.clock.at(-1)?.uid'),"new-top");
+  assert.equal(page.run('ruleBusy'),false);
 });
 
 test("セリアのCXコンボは前列・思い出3枚で3面に付与し、付与先ごとにキャンセル時の追撃を1回行う",async()=>{
