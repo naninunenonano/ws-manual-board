@@ -85,7 +85,7 @@ function stellaLookAndTake(p,max,filter,stockSecond,done,prefer,{reveal=true}={}
       function finish(stock){
         function move(){
           for(const card of viewed)stellaMove(board,"deck",card,card===hand?"hand":card===stock?"stock":"waiting");
-          resolveBoardRules(p,()=>done(Boolean(hand)));
+          resolveBoardRules(p,()=>done(Boolean(hand),viewed.length));
         }
         if(reveal)stellaShow(p,"選んだカードを公開",[hand,stock].filter(Boolean),move);
         else move();

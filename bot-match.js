@@ -476,8 +476,8 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(effect.id==="org-celia-combo")autoRuleCeliaCombo(p,card,resume);
     else if(effect.id==="org-celia-inviting-marker")autoRuleCeliaInvitingMarker(p,card,resume);
     else if(effect.id==="org-celia-inviting-combo")autoRuleCeliaInvitingCombo(p,card,resume);
-    else if(effect.id==="org-celia-resolve-look")oshiHandCost(p,0,()=>true,paid=>{
-      if(paid)stellaLookAndTake(p,4,entry=>matchesPracticeTrait(entry,"オリジナル"),false,resume);
+    else if(effect.id==="org-celia-resolve-look")stellaLookAndTake(p,3,entry=>stellaLevel(entry)>=1,false,(_taken,viewedCount)=>{
+      if(viewedCount)stellaDiscard(p,resume);
       else resume();
     });
     else if(effect.id==="org-celia-resolve-cx-swap")sfnPay(p,"1ストックと手札のCXを払ってCXを回収",

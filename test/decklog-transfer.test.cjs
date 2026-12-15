@@ -7759,28 +7759,29 @@ test("戦う覚悟セリアの登場時CX交換は任意で捨てたCXも回収�
   assert.equal(page.run('own.hand.at(-1).uid'),"cost-cx");
 });
 
-test("戦う覚悟セリアのアタック時4ルックは任意で《オリジナル》のキャラだけを加える",async()=>{
+test("戦う覚悟セリアの3ルックはレベル1以上のイベントを加えてから手札を捨てられる",async()=>{
   const page=await launchStellaAbility();
   page.run(`
     const original=(no,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+no});
     const celia=original("005","celia"), dispatch=()=>runRuleOperation(done=>botDispatch(celia,"on_attack",done));
     own.front0.push(celia);
-    own.hand.push(card("001","cost"));
-    own.deck.push(card("001","reserve"),original("001","take"),original("009","cx",true),
-      original("004","event"),card("001","unrelated"));
+    own.deck.push(card("001","reserve"),original("003","fourth"),original("004","event"),original("009","cx",true),original("001","zero"));
     dispatch();
   `);
-  ruleButton(page,"選ばない");
-  assert.equal(page.run('own.hand.length+":"+own.deck.length+":"+own.waiting.length'),"1:5:0");
+  assert.equal(page.run('botStats(0,celia).power'),2000);
+  ruleButton(page,"見ない");
+  assert.equal(page.run('own.hand.length+":"+own.deck.length+":"+own.waiting.length'),"0:5:0");
   page.run('dispatch()');
-  ruleButton(page,"1．黎明の刻 レイス");
   ruleButton(page,"1枚見る");
-  for(let i=1;i<4;i++)ruleButton(page,"次の1枚を見る");
-  for(const position of [1,2,3])assert.equal(page.get("dialogBody").children.some(el=>
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"次の1枚を見る");
+  for(const position of [1,2])assert.equal(page.get("dialogBody").children.some(el=>
     el.textContent.startsWith(position+"．")&&el.textContent.endsWith("（対象外）")&&el.disabled),true);
-  ruleButton(page,"4．セリア・アステリア");
+  ruleButton(page,"3．星環都市ルミナリア");
   ruleButton(page,"確認して進む");
-  assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"take");
-  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"cost,unrelated,event,cx");
-  assert.equal(page.run('own.deck.at(-1).uid'),"reserve");
+  assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"event");
+  ruleButton(page,"1．星環都市ルミナリア");
+  assert.equal(page.run('own.hand.length'),0);
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"zero,cx,event");
+  assert.equal(page.run('own.deck.at(-1).uid'),"fourth");
 });
