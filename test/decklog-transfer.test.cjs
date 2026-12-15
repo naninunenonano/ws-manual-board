@@ -7732,3 +7732,56 @@ test("原初セリアのアタックフェイズ開始時連動は対応CX・前
     assert.equal(page.run('ruleBusy'),false);
   }
 });
+
+test("戦う覚悟セリアの登場時CX交換は任意で捨てたCXも回収できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const celia={...card("","celia"),id:"ORG/S01-005"};
+    const costCx={...card("","cost-cx",true),id:"ORG/S01-010"};
+    own.hand.push(celia,costCx,card("001","unrelated"));
+    own.stock.push(card("001","cost-stock"),card("001","spare-stock"));
+    own.deck.push(card("001","reserve"));
+    setTurnPhase("main");
+    autoRulePlace(0,celia.uid,"front0");
+  `);
+  assert.equal(page.run('cardImageUrl(celia.id)'),"original-card/ORG-S01-005.png");
+  assert.equal(page.get("dialogBody").children.some(el=>el.textContent.includes("レイス")),false);
+  ruleButton(page,"選ばない");
+  assert.equal(page.run('own.stock.length'),2);
+  assert.equal(page.run('own.hand.some(c=>c.uid==="cost-cx")'),true);
+  page.run('runRuleOperation(done=>botStageEntry(0,celia,"marker",done))');
+  assert.equal(page.run('ruleBusy'),false);
+  page.run('runRuleOperation(done=>botStageEntry(0,celia,"hand",done))');
+  ruleButton(page,"1．初めての魔法");
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"spare-stock,cost-cx");
+  ruleButton(page,"1．初めての魔法");
+  assert.equal(page.run('own.stock.length'),1);
+  assert.equal(page.run('own.hand.at(-1).uid'),"cost-cx");
+});
+
+test("戦う覚悟セリアの3ルックはレベル1以上のイベントを加えてから手札を捨てられる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const original=(no,uid,cx=false)=>({...card("",uid,cx),id:"ORG/S01-"+no});
+    const celia=original("005","celia"), dispatch=()=>runRuleOperation(done=>botDispatch(celia,"on_attack",done));
+    own.front0.push(celia);
+    own.deck.push(card("001","reserve"),original("003","fourth"),original("004","event"),original("009","cx",true),original("001","zero"));
+    dispatch();
+  `);
+  assert.equal(page.run('botStats(0,celia).power'),2000);
+  ruleButton(page,"見ない");
+  assert.equal(page.run('own.hand.length+":"+own.deck.length+":"+own.waiting.length'),"0:5:0");
+  page.run('dispatch()');
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"次の1枚を見る");
+  ruleButton(page,"次の1枚を見る");
+  for(const position of [1,2])assert.equal(page.get("dialogBody").children.some(el=>
+    el.textContent.startsWith(position+"．")&&el.textContent.endsWith("（対象外）")&&el.disabled),true);
+  ruleButton(page,"3．星環都市ルミナリア");
+  ruleButton(page,"確認して進む");
+  assert.equal(page.run('own.hand.map(c=>c.uid).join()'),"event");
+  ruleButton(page,"1．星環都市ルミナリア");
+  assert.equal(page.run('own.hand.length'),0);
+  assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"zero,cx,event");
+  assert.equal(page.run('own.deck.at(-1).uid'),"fourth");
+});
