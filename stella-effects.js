@@ -18,13 +18,14 @@ const stellaStage=p=>botSlots.flatMap(slot=>players[p][slot].filter(card=>card.f
 const stellaName=card=>botCardInfo(card)?.name??card.id;
 
 function stellaChoose(p,title,cards,done,{optional=false,shown=[]}={}){
+  title=soloChoiceTitle(p,title);
   if(!cards.length){
-    if(p===1||!shown.length){done(null);return}
+    if(isBotControlled(p)||!shown.length){done(null);return}
     const body=showResolution(title+"・選べるカードなし",shown,effectChoiceImageUrl);
     deckButton(body,"確認して進む",()=>{closeResolution();done(null)});
     return;
   }
-  if(p===1){done(cards[0]);return}
+  if(isBotControlled(p)){done(cards[0]);return}
   const body=showResolution(title,[]);
   for(const [index,card] of (shown.length?shown:cards).entries()){
     const eligible=cards.includes(card);
@@ -38,8 +39,8 @@ function stellaChoose(p,title,cards,done,{optional=false,shown=[]}={}){
   if(optional)deckButton(body,"選ばない",()=>{closeResolution();done(null)});
 }
 function stellaConfirm(p,title,done){
-  if(p===1){done(true);return}
-  const body=showResolution(title,[]);
+  if(isBotControlled(p)){done(true);return}
+  const body=showResolution(soloChoiceTitle(p,title),[]);
   for(const [label,value] of [["使う",true],["使わない",false]])
     deckButton(body,label,()=>{closeResolution();done(value)});
 }
@@ -50,7 +51,7 @@ function stellaMove(board,from,card,to,position="top"){
 function stellaDiscard(p,done,onlyCx=false){
   const board=players[p];
   const candidates=board.hand.filter(card=>!onlyCx||card.cx);
-  const choices=p===1&&candidates.some(card=>card.id.startsWith("PRS/"))?personaDiscardOrder(p,candidates):candidates;
+  const choices=isBotControlled(p)&&candidates.some(card=>card.id.startsWith("PRS/"))?personaDiscardOrder(p,candidates):candidates;
   stellaChoose(p,"控え室に置く手札を選ぶ",choices,card=>{
     if(card)stellaMove(board,"hand",card,"waiting");
     done(card);
@@ -66,7 +67,7 @@ function stellaSalvage(p,test,done){
 function stellaShow(p,title,cards,done){
   if(!cards.length){done();return}
   if(isAutoRules())autoRuleLog(title+"："+cards.map(stellaName).join("、"));
-  if(p===1){done();return}
+  if(isBotControlled(p)){done();return}
   const body=showResolution(title,cards);
   deckButton(body,"確認して進む",()=>{closeResolution();done()});
 }
@@ -80,7 +81,7 @@ function stellaLookAndTake(p,max,filter,stockSecond,done,prefer,{reveal=true}={}
   const board=players[p];
   botLookUpTo(p,max,viewed=>{
     const candidates=autoRuleBotOrderOpening(p,viewed.filter(filter));
-    if(p===1&&prefer)candidates.sort((a,b)=>Number(prefer(b))-Number(prefer(a)));
+    if(isBotControlled(p)&&prefer)candidates.sort((a,b)=>Number(prefer(b))-Number(prefer(a)));
     stellaChoose(p,"手札に加えるカード",candidates,hand=>{
       function finish(stock){
         function move(){
@@ -121,14 +122,14 @@ function stellaT03Retreat(p,source,done){
     const destinations=["back0","back1"].filter(slot=>!board[slot].length);
     function move(slot){stellaMove(board,from,target,slot);done()}
     if(!destinations.length||!oshiCanMove(target)){done();return}
-    if(p===1||destinations.length===1){move(destinations[0]);return}
+    if(isBotControlled(p)||destinations.length===1){move(destinations[0]);return}
     const body=showResolution("空いている後列を選ぶ",[target]);
     for(const slot of destinations)deckButton(body,labels[slot],()=>{closeResolution();move(slot)});
   });
 }
 function stellaReis(p,source,done){
   const board=players[p],others=stellaStage(p).filter(card=>card.uid!==source.uid);
-  const sacrifices=p===1?others.filter(card=>
+  const sacrifices=isBotControlled(p)?others.filter(card=>
     ["back0","back1"].some(slot=>board[slot].includes(card))||
     botSlots.slice(0,3).some(slot=>board[slot].some(entry=>entry.uid!==card.uid&&entry.orientation===0))):others;
   if(!sacrifices.length||!board.hand.some(card=>card.cx)){done();return}
@@ -184,7 +185,7 @@ function stellaVerge(p,done){
   const board=players[p];
   const stage=stellaStage(p);
   const back=["back0","back1"].flatMap(slot=>board[slot]).filter(card=>card.faceUp);
-  const candidates=p===1?(back.length?back:stage.length>1?stage:[]):stage;
+  const candidates=isBotControlled(p)?(back.length?back:stage.length>1?stage:[]):stage;
   stellaChoose(p,"ヴェルジュ・控え室に置く舞台のキャラ",candidates,card=>{
     if(!card){done("memory");return}
     stellaMove(board,botSlots.find(slot=>board[slot].includes(card)),card,"waiting");
@@ -239,12 +240,12 @@ function stellaOtohaBackup(p,source,done,{attacker,defender}){
     if(!ally){done();return}
     autoRulePay(p,1);
     stellaMove(board,stellaStageSlot(board,ally),ally,"waiting");
-    stellaChoose(p,"オトハ・ソウルを－1する相手キャラ",p===1?[attacker]:enemies,target=>{
+    stellaChoose(p,"オトハ・ソウルを－1する相手キャラ",isBotControlled(p)?[attacker]:enemies,target=>{
       autoRuleAddTurnStat(target,"soul",-1);
       done();
     });
   }
-  if(p===1){
+  if(isBotControlled(p)){
     const sacrifice=allies.find(card=>card!==defender&&stellaStageSlot(board,card).startsWith("back"))??
       allies.find(card=>card!==defender&&botDefinition(card).stats.power<=1000);
     pay(enemies.includes(attacker)&&botStats(1-p,attacker).soul>0?sacrifice:null);
@@ -255,7 +256,7 @@ function stellaOtohaBackup(p,source,done,{attacker,defender}){
 function stellaKohakuDeploy(p,source,done){
   const board=players[p];
   const eligible=card=>stellaAlly(card)&&botDefinition(card)?.type==="character"&&botEffectCard(card).level<=0;
-  if(p===1&&!board.waiting.some(eligible)&&!board.hand.some(eligible)){done();return}
+  if(isBotControlled(p)&&!board.waiting.some(eligible)&&!board.hand.some(eligible)){done();return}
   stellaDiscardForAbility(p,discarded=>{
     if(!discarded){done();return}
     const targets=board.waiting.filter(eligible);
@@ -266,7 +267,7 @@ function stellaKohakuDeploy(p,source,done){
         const entrant=stellaMove(board,"waiting",target,slot);
         botStageEntry(p,entrant,"waiting",()=>resolveBoardRules(p,done));
       }
-      if(p===1){place(botSlots.find(slot=>!board[slot].length)??"front0");return}
+      if(isBotControlled(p)){place(botSlots.find(slot=>!board[slot].length)??"front0");return}
       const body=showResolution("登場させる枠を選ぶ",[target],effectChoiceImageUrl);
       for(const slot of botSlots){
         const current=board[slot].at(-1);
@@ -289,7 +290,7 @@ function stellaKohakuSwap(p,source,done){
     [board[slot],board[other]]=[board[other],board[slot]];
     done();
   }
-  if(p===1){
+  if(isBotControlled(p)){
     const opposing=slot.startsWith("front")?players[1-p][autoRuleOpposite(slot)].at(-1):null;
     const threat=opposing?botStats(1-p,opposing).power??0:0;
     const currentPower=botStats(p,source).power??0;
@@ -388,7 +389,7 @@ function stellaLookAndTakeSeveral(p,max,limit,done){
 function stellaTrialAyameExit(p,source,done){
   const board=players[p];
   if(!board.stock.length||(!board.deck.length&&!board.waiting.length)){done();return}
-  if(p===1&&board.level.length===3&&board.clock.length>=6){done();return}
+  if(isBotControlled(p)&&board.level.length===3&&board.clock.length>=6){done();return}
   stellaConfirm(p,"巡遊者 アヤメ・1ストックを払い、山札の上1枚をクロックに置く？",use=>{
     if(!use){done();return}
     autoRulePay(p,1);
@@ -407,7 +408,7 @@ function stellaPayCombo(p,title,cost,filter,apply,done){
   const board=players[p];
   const candidates=board.hand.filter(filter);
   if(board.stock.length<cost||!candidates.length){done();return}
-  if(p===1){
+  if(isBotControlled(p)){
     candidates.sort((a,b)=>Number(Boolean(b.cx))-Number(Boolean(a.cx))||
       (botEffectCard(b).level??0)-(botEffectCard(a).level??0));
     if(candidates.some(card=>card.id.startsWith("PRS/")))candidates.splice(0,candidates.length,...personaDiscardOrder(p,candidates));
@@ -528,7 +529,7 @@ function stellaChitoseCombo(p,source,done){
     },done)
   });
   if(!options.length){done();return}
-  if(p===1){(count>=3?options.at(-1):options[0]).run();return}
+  if(isBotControlled(p)){(count>=3?options.at(-1):options[0]).run();return}
   const body=showResolution("チトセ・CXコンボ",[]);
   for(const option of options)deckButton(body,option.label,()=>{closeResolution();option.run()});
   deckButton(body,"使わない",()=>{closeResolution();done()});
@@ -603,7 +604,7 @@ function stellaPlace(p,from,card,done,{placed,optional=false}={}){
     placed?.(entrant);
     botStageEntry(p,entrant,from,()=>autoRuleResolveWaiting(done));
   }
-  if(p===1){place(botSlots.find(zone=>!board[zone].length)??"back0");return}
+  if(isBotControlled(p)){place(botSlots.find(zone=>!board[zone].length)??"back0");return}
   const body=showResolution("舞台に置く枠を選ぶ",[card]);
   for(const zone of botSlots)deckButton(body,labels[zone]+(board[zone].length?"・入れ替え":""),()=>{
     closeResolution();place(zone);
@@ -612,7 +613,7 @@ function stellaPlace(p,from,card,done,{placed,optional=false}={}){
 }
 
 function stellaChoiceCount(p,title,max,done){
-  if(p===1||!max){done(max);return}
+  if(isBotControlled(p)||!max){done(max);return}
   const body=showResolution(title,[]);
   for(let n=0;n<=max;n++)deckButton(body,n+"枚",()=>{closeResolution();done(n)});
 }
@@ -629,7 +630,7 @@ function stellaDraw(p,count,done){
 function stellaMillChoice(p,source,done){
   if(stellaIs(source,"011")&&!stellaStage(p).some(stellaAlly)){done();return}
   function mill(target){frierenMill(target,3,false,()=>done())}
-  if(p===1){mill(p);return}
+  if(isBotControlled(p)){mill(p);return}
   const body=showResolution(stellaName(source)+"・どちらの山札を3枚控え室に置く？",[]);
   for(const [label,target] of [["自分の山札",p],["相手の山札",1-p]])deckButton(body,label,()=>{
     closeResolution();mill(target);
@@ -677,7 +678,7 @@ function stellaNanohaDeploy(p,source,done){
       },{optional:true});
     }
     const candidates=board.waiting.filter(card=>stellaAlly(card)&&botDefinition(card).stats.cost<=0);
-    if(p===1)candidates.sort((a,b)=>Number(stellaIs(a,"017"))-Number(stellaIs(b,"017")));
+    if(isBotControlled(p))candidates.sort((a,b)=>Number(stellaIs(a,"017"))-Number(stellaIs(b,"017")));
     stellaChoose(p,"控え室から出すキャラ",candidates,card=>{
       if(!card){attach();return}
       stellaPlace(p,"waiting",card,attach,{placed:entrant=>{entrant.stellaTemporaryTurn=match.turn.number}});
@@ -744,7 +745,7 @@ function stellaJinglinReverse(p,source,done){
       stellaSalvage(p,stellaAlly,done);
     },{optional:true});
   }
-  if(p===1){(allies.some(card=>stellaStageSlot(board,card).startsWith("back"))&&board.waiting.some(stellaAlly)?salvage:look)();return}
+  if(isBotControlled(p)){(allies.some(card=>stellaStageSlot(board,card).startsWith("back"))&&board.waiting.some(stellaAlly)?salvage:look)();return}
   const body=showResolution("ジンリン・1ストックで使う効果を選ぶ",[]);
   deckButton(body,"山札を4枚まで見る",()=>{closeResolution();look()});
   if(allies.length)deckButton(body,"味方をレストして控え室から回収",()=>{closeResolution();salvage()});
@@ -836,7 +837,7 @@ function stellaToMemory(p,source,done){
 function stellaRecallBoost(p,source,done){
   const board=players[p],key=source.uid+":stella-recall-boost";
   if(stellaMemoryTotal(p)>1||match.bot.uses[key]){done();return}
-  const allies=stellaStage(p).filter(card=>stellaRecallCard(card)&&(p===0||card.uid!==source.uid));
+  const allies=stellaStage(p).filter(card=>stellaRecallCard(card)&&(!isBotControlled(p)||card.uid!==source.uid));
   stellaChoose(p,"思い出にする回想キャラ",allies,card=>{
     if(card){
       match.bot.uses[key]=1;
@@ -860,7 +861,7 @@ function stellaKanacheSalvage(p,source,done){
 function stellaKanacheOrder(p,done){
   const deck=players[p].deck;
   const top=deck.at(-1);
-  if(p===1||!top){done();return}
+  if(isBotControlled(p)||!top){done();return}
   function finish(seen=0,swap=false){
     closeResolution();
     if(swap){
@@ -964,7 +965,7 @@ function stellaNazunaRecoversCx(card){
 }
 
 function stellaNazunaOrder(p,source,done){
-  if(p===0){frierenTopMove(p,p,false,done);return}
+  if(!isBotControlled(p)){frierenTopMove(p,p,false,done);return}
   resolveBoardRules(p,()=>{
     const board=players[p],top=board.deck.at(-1);
     if(top&&board.stock.length&&board.hand.length){
@@ -1010,7 +1011,7 @@ function stellaNanohaRetreat(p,source,done){
       stellaMove(board,slot,source,zone);
       done();
     }
-    if(p===1||destinations.length===1){move(destinations[0]);return}
+    if(isBotControlled(p)||destinations.length===1){move(destinations[0]);return}
     const body=showResolution("移動先の後列を選ぶ",[source]);
     for(const zone of destinations)deckButton(body,labels[zone],()=>{closeResolution();move(zone)});
   }
@@ -1022,7 +1023,7 @@ function stellaNanohaRetreat(p,source,done){
     stellaMove(board,stellaStageSlot(board,card),card,"waiting");
     retreat();
   }
-  if(p===1){
+  if(isBotControlled(p)){
     const threat=slot.startsWith("front")&&players[1-p][autoRuleOpposite(slot)].at(-1);
     if(!threat||!autoRuleReadyAttacker(threat)||!oshiCanMove(source)||
       (botStats(1-p,threat).power??0)<(botStats(p,source).power??0)){done();return}

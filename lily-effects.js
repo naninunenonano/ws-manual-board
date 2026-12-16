@@ -103,7 +103,7 @@ function lilyShenlinLook(p,done){
 
 function lilyClockFromWaiting(p,stock,done,resolve){
   const board=players[p];
-  if(board.stock.length<stock||p===1&&board.level.length===3&&board.clock.length>=6){done();return}
+  if(board.stock.length<stock||isBotControlled(p)&&board.level.length===3&&board.clock.length>=6){done();return}
   stellaChoose(p,"クロックの下に置く《リリィ》",board.waiting.filter(lilyAlly),card=>{
     if(!card){done();return}
     autoRulePay(p,stock);
@@ -137,13 +137,13 @@ function lilyLaplace(p,done){
   if(!top){done();return}
   function replace(){
     stellaMove(board,"stock",top,"waiting");
-    const options=p===1?[...board.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):board.waiting;
+    const options=isBotControlled(p)?[...board.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):board.waiting;
     stellaChoose(p,"ストックの一番下に置くカード",options,card=>{
       if(card)stellaMove(board,"waiting",card,"stock","bottom");
       done();
     });
   }
-  if(p===1){if(top.cx&&board.waiting.some(card=>!card.cx))replace();else done();return}
+  if(isBotControlled(p)){if(top.cx&&board.waiting.some(card=>!card.cx))replace();else done();return}
   const body=showResolution("ラプラス・ストックの一番上を確認",[top]);
   deckButton(body,"ストックに戻す",()=>{closeResolution();done()});
   deckButton(body,"控え室に置く",()=>{closeResolution();replace()});
@@ -235,8 +235,8 @@ function lilyCxSwap(p,done){
   const board=players[p];
   const plan=autoRuleBotEarlyPlan(p);
   const desired=board.level.length>=3?"ALL/S127-069":board.level.length===2?"ALL/S127-026":plan?.cx;
-  const choices=p===1?board.deck.filter(card=>card.cx&&sameBotCardNumber(card.id,desired)):board.deck.filter(card=>card.cx);
-  if(p===1&&(!choices.length||board.hand.some(card=>sameBotCardNumber(card.id,desired)))){done();return}
+  const choices=isBotControlled(p)?board.deck.filter(card=>card.cx&&sameBotCardNumber(card.id,desired)):board.deck.filter(card=>card.cx);
+  if(isBotControlled(p)&&(!choices.length||board.hand.some(card=>sameBotCardNumber(card.id,desired)))){done();return}
   if(!board.hand.some(card=>card.cx)){done();return}
   sfnPay(p,"CX交換に1ストック払う？",1,0,()=>true,()=>
     stellaChoose(p,"山札のCXを選ぶ",choices,entry=>{
@@ -286,11 +286,11 @@ function lilyWaitingGift(p,card,done){
 function lilyRaimuSachieLook(p,source,done){
   const board=players[p],hand=board.hand.filter(lilyAlly);
   const other=botSlots.flatMap(slot=>board[slot]).filter(card=>card!==source);
-  const costs=p===1?other.filter(card=>card.orientation===180||(
+  const costs=isBotControlled(p)?other.filter(card=>card.orientation===180||(
     !sfnFront(p,card)&&!botDefinition(card)?.effects?.some(effect=>effect.brainstorm)
   )):other;
   if(!hand.length||!costs.length||!board.deck.length){done();return}
-  if(p===1)hand.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
+  if(isBotControlled(p))hand.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
   stellaChoose(p,"コストで山札の下に置く他のキャラ",costs,stageCost=>{
     if(!stageCost){done();return}
     stellaChoose(p,"コストで控え室に置く手札の《リリィ》",hand,handCost=>{
@@ -311,8 +311,8 @@ function lilyRaimuSachieLook(p,source,done){
 function lilyFumiCxSwap(p,done){
   const board=players[p];
   const desired=autoRuleBotEarlyPlan(p)?.cx??(board.level.length>=3?"ALL/S127-069":null);
-  const target=card=>card.cx&&(p!==1||sameBotCardNumber(card.id,desired));
-  if(p===1&&(!board.waiting.some(target)||board.hand.some(target))){done();return}
+  const target=card=>card.cx&&(!isBotControlled(p)||sameBotCardNumber(card.id,desired));
+  if(isBotControlled(p)&&(!board.waiting.some(target)||board.hand.some(target))){done();return}
   sfnPay(p,"1ストックと手札のCX1枚を払う",1,1,card=>card.cx,()=>
     stellaSalvage(p,target,done),done);
 }
@@ -320,7 +320,7 @@ function lilyFumiCxSwap(p,done){
 function lilyMumeBackupRefill(p,done){
   const board=players[p];
   if(!board.waiting.length){done();return}
-  if(p===1){
+  if(isBotControlled(p)){
     const countCx=cards=>cards.filter(card=>card.cx).length;
     const waiting=board.waiting.concat(board.stock.slice(-2));
     if(countCx(waiting)*board.deck.length<=countCx(board.deck)*waiting.length){done();return}
@@ -347,9 +347,9 @@ const lilyActions={
   "lily-noble-kaede-search":lilyNobleKaedeSearch,
   "lily-shizuka-stock":(p,_source,done)=>{
     const board=players[p];
-    const candidates=p===1?board.hand.filter(card=>!card.cx&&!autoRuleBotKeepsCombo(p,card)&&
+    const candidates=isBotControlled(p)?board.hand.filter(card=>!card.cx&&!autoRuleBotKeepsCombo(p,card)&&
       (botDefinition(card)?.stats.level??0)>board.level.length):board.hand;
-    if(p===1&&board.hand.length<=4){done();return}
+    if(isBotControlled(p)&&board.hand.length<=4){done();return}
     stellaChoose(p,"ストックに置く手札",candidates,card=>{
       if(card)stellaMove(board,"hand",card,"stock");
       done();
@@ -523,7 +523,7 @@ const lilyActions={
   },
   "lily-raimu-bond":(p,card,done)=>{
     const filter=entry=>lilyIs(entry,"S127-002");
-    if(p===1&&!players[p].waiting.some(filter)){done();return}
+    if(isBotControlled(p)&&!players[p].waiting.some(filter)){done();return}
     sfnPay(p,"絆に1ストック払う？",1,0,()=>true,()=>stellaSalvage(p,filter,done),done);
   },
   "lily-raimu-search":(p,card,done)=>{
@@ -539,7 +539,7 @@ const lilyActions={
     if(!lilyCx(p,"S127-026")||lilyOthers(p,card).length<2){done();return}
     const rival=players[1-p];
     lilyRecover(p,1,()=>stellaChoose(p,"相手の山札の上に置くカード",
-      p===1?rival.waiting.filter(entry=>!entry.cx):rival.waiting,target=>{
+      isBotControlled(p)?rival.waiting.filter(entry=>!entry.cx):rival.waiting,target=>{
         if(target){
           recordBotBattleAction("相手の山札の上へ置く",p,[target]);
           stellaMove(rival,"waiting",target,"deck");
@@ -553,7 +553,7 @@ const lilyActions={
         use?stellaDraw(p,1,()=>lilyCounterLock(p,done)):lilyCounterLock(p,done))],
       ["相手のストックを入れ替える",()=>sfnPay(p,"1ストック払う？",1,0,()=>true,()=>resolveKoukei(p,done),done)]
     ];
-    if(p===1&&players[p].stock.length&&players[1-p].stock.length>=5)options.reverse();
+    if(isBotControlled(p)&&players[p].stock.length&&players[1-p].stock.length>=5)options.reverse();
     sfnChoice(p,"鶴紗＆梅・登場時",options,done);
   },
   "lily-sesuyo-loot":(p,card,done)=>lilyOthers(p,card).length<2?done():

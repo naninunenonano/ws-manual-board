@@ -129,7 +129,7 @@ function prepareBotScenario(board){
   return true;
 }
 
-function startBotMatch(deck,scenario,editedOpponent){
+function startBotMatch(deck,scenario,editedOpponent,{solo=false}={}){
   if(!isDeckSetup())return;
   if(onlineMatch?.active()){message("オンラインルームを退出してから開始してください");return}
   const rules=isAutoRules(scenario);
@@ -152,7 +152,7 @@ function startBotMatch(deck,scenario,editedOpponent){
   for(const [p,entry] of [deck,opponentDeck].entries()){
     const issues=WSDeckRestrictions.violations(entry.cards,findBotCard);
     if(issues.length){
-      message((p===0?"自分":"Bot")+"のデッキが使用制限に抵触しています。"+issues.map(issue=>issue.message).join(" ／ "));
+      message((solo?"プレイヤー"+(p+1):p===0?"自分":"Bot")+"のデッキが使用制限に抵触しています。"+issues.map(issue=>issue.message).join(" ／ "));
       return;
     }
   }
@@ -190,14 +190,15 @@ function startBotMatch(deck,scenario,editedOpponent){
       botMove(opponent,"deck",first,"deck");
     }
   }
+  const firstPlayer=solo?randomIndex(2):0;
   const snapshot={version:1,phase:opening?"mulligan":"active",screen:opening?"mulligan":"battle",
-    side:0,firstPlayer:0,mulliganPlayer:0,openingHandDealt:true,decks:[deck,opponentDeck],players:boards,result:null,
-    turn:{player:0,number:opening?1:rules?3:1,phase:opening?"stand":"main",drawPending:false},bot:{scenario,uses:{},...(rules?{log:[redBlue?mirrorDeck.title+"・初手から開始":scenario===backupScenario?"赤Lv3を前列①にプレイできます。青Lv2の助太刀は相手のフロントアタック時に使えます":scenario===waitingScenario?"青Lv0を控え室へ移動して誘発を確認。赤Lv0を出すと公開と任意ドローを順に試せます":scenario===bondScenario?"赤Lv0を出すと絆で控え室の赤Lv1を回収できます。青Lv2を前列①に出すと相手のLv3にアタックできます":scenario===stockScenario?"赤Lv3は控え室のCXが2枚以下ならLv2で登場できます。青のイベントで相手のストックを入れ替えられます":scenario===entryScenario?"手札の青Lv0で山札調整とCX回収、赤Lv0でクロックサーチを確認できます":scenario===levelThreeScenario?"青Lv3を前列①に出し、ゲートCXを置いてアタックできます":scenario===levelTwoScenario?"手札のLv2を後列①に置き、前のLv0とLv1のパワーを確認できます":scenario===levelOneScenario?"赤はレベル置場、青はクロックにあります。手札のLv1とカムバックCXをプレイできます":scenario===practiceScenario?"後列の「仮キャラ 集中」をタップ。2枚引くと続くトリガーで両方の仮CXを確認できます":"手札の仮キャラをタップしてプレイ"]}:{})}};
+    side:0,firstPlayer,mulliganPlayer:0,openingHandDealt:true,decks:[deck,opponentDeck],players:boards,result:null,
+    turn:{player:firstPlayer,number:opening?1:rules?3:1,phase:opening?"stand":"main",drawPending:false},bot:{scenario,...(solo?{solo:true}:{}),uses:{},...(rules?{log:[redBlue?mirrorDeck.title+"・初手から開始":scenario===backupScenario?"赤Lv3を前列①にプレイできます。青Lv2の助太刀は相手のフロントアタック時に使えます":scenario===waitingScenario?"青Lv0を控え室へ移動して誘発を確認。赤Lv0を出すと公開と任意ドローを順に試せます":scenario===bondScenario?"赤Lv0を出すと絆で控え室の赤Lv1を回収できます。青Lv2を前列①に出すと相手のLv3にアタックできます":scenario===stockScenario?"赤Lv3は控え室のCXが2枚以下ならLv2で登場できます。青のイベントで相手のストックを入れ替えられます":scenario===entryScenario?"手札の青Lv0で山札調整とCX回収、赤Lv0でクロックサーチを確認できます":scenario===levelThreeScenario?"青Lv3を前列①に出し、ゲートCXを置いてアタックできます":scenario===levelTwoScenario?"手札のLv2を後列①に置き、前のLv0とLv1のパワーを確認できます":scenario===levelOneScenario?"赤はレベル置場、青はクロックにあります。手札のLv1とカムバックCXをプレイできます":scenario===practiceScenario?"後列の「仮キャラ 集中」をタップ。2枚引くと続くトリガーで両方の仮CXを確認できます":"手札の仮キャラをタップしてプレイ"]}:{})}};
   if(!writeMatch(snapshot))return;
   match=snapshot;players=boards;side=0;selected=null;mulliganSelection=new Set();
   showMatchScreen();
   if(!rules)botMessage("");
-  message("Bot戦を開始しました");
+  message(solo?"1人回しを開始しました":"Bot戦を開始しました");
 }
 
 function botEffectCard(card,knownOwner){
@@ -332,7 +333,7 @@ function paletteAiriCanRun(p,card){
 function paletteAiriRun(p,card,done){
   if(!paletteAiriCanRun(p,card)){done();return}
   const targets=botSlots.slice(0,3);
-  if(p===1)targets.sort((a,b)=>Number(players[0][autoRuleOpposite(a)].length>0)-Number(players[0][autoRuleOpposite(b)].length>0));
+  if(isBotControlled(p))targets.sort((a,b)=>Number(players[0][autoRuleOpposite(a)].length>0)-Number(players[0][autoRuleOpposite(b)].length>0));
   navelRun(p,card,targets,done);
 }
 function paletteKonamiComboReady(p){
@@ -374,7 +375,7 @@ function paletteSakunoBurn(p,source,done,attackNumber){
   const options=[["相手に1ダメージ",()=>botAbilityDamage(1-p,1,done,source)],
     [attackNumber===4?"相手に2ダメージ":"4回目のアタック用の効果を選ぶ",()=>attackNumber===4?
       botAbilityDamage(1-p,2,done,source):done()]];
-  if(p===1&&attackNumber===4)options.reverse();
+  if(isBotControlled(p)&&attackNumber===4)options.reverse();
   sfnChoice(p,"まだ色の決まってない二人",options,done);
 }
 function botStats(p,card){
@@ -432,7 +433,7 @@ function botResolveRecall(p,entrant,done){
     }
     done();
   }
-  if(p===1){attach(choices[0]);return}
+  if(isBotControlled(p)){attach(choices[0]);return}
   const body=showResolution("回想・登場したキャラの下に置く",[current]);
   choices.forEach((card,index)=>effectCardButton(body,card,"思い出の"+(index+1)+"枚目をマーカーにする",()=>{
     closeResolution();attach(card);
@@ -464,8 +465,8 @@ function botResolveTriggered(p,actions,done,collect){
       const [action]=pending.splice(index,1);
       action.run(next);
     }
-    if(p===1||pending.every(action=>action===pending[0])){resolve(0);return}
-    const body=showResolution("次に解決する効果を選ぶ",[]);
+    if(isBotControlled(p)||pending.every(action=>action===pending[0])){resolve(0);return}
+    const body=showResolution(soloChoiceTitle(p,"次に解決する効果を選ぶ"),[]);
     for(const [index,action] of pending.entries()){
       const button=deckButton(body,(index+1)+"．"+action.label,()=>{
         closeResolution();resolve(index);
@@ -547,14 +548,14 @@ function botAttackTriggeredActions(p,attacker,context={}){
           if(stocked)botMove(board,"deck",board.deck.length-1,"stock");
           resolveBoardRules(p,next);
         }
-        if(p===1){
+        if(isBotControlled(p)){
           autoRuleLog("山札の上を公開："+(info.name??info.cardNumber)+(stocked?"（ストックへ）":"（元に戻す）"));
           finish();return;
         }
         const body=showResolution(effect.category,[top]);
         deckButton(body,stocked?"ストックに置く":"元に戻す",()=>{closeResolution();finish()});
       }
-      if(p===1){apply(board.stock.length<2&&(botStats(p,current).soul??0)>1);return}
+      if(isBotControlled(p)){apply(board.stock.length<2&&(botStats(p,current).soul??0)>1);return}
       stellaConfirm(p,"魔王ちゃん・ソウル－1と山札上の公開を行う？",apply);
     }});
   }
@@ -696,7 +697,7 @@ function botResolveWind(p,done){
     if(index>=0)botMove(rival,slot,index,"hand");
     done();
   }
-  if(p===1){bounce(targets[0]);return}
+  if(isBotControlled(p)){bounce(targets[0]);return}
   const body=showResolution("風・相手のキャラを手札に戻す",[]);
   for(const target of targets)effectCardButton(body,target.card,labels[target.slot]+"の"+(botCardInfo(target.card)?.name??target.card.id),()=>{
     closeResolution();bounce(target);
@@ -755,7 +756,7 @@ function botResolveTriggerIcon(p,icon,context,done){
       stellaConfirm(p,"ドローのトリガーで1枚引く？",use=>use?stellaDraw(p,1,done):done());return;
     case "トレジャー":{
       context.moveTrigger("hand");
-      if(p===1){sfnStockTop(p,1,done);return}
+      if(isBotControlled(p)){sfnStockTop(p,1,done);return}
       const body=showResolution("トレジャー・山札の上をストックに置く？",context.trigger?[context.trigger]:[]);
       if(board.deck.length)deckButton(body,"ストックに置く",()=>{closeResolution();sfnStockTop(p,1,done)});
       deckButton(body,"ストックに置かない",()=>{closeResolution();done()});
@@ -839,9 +840,9 @@ function botResolveTriggerIcons(p,trigger,done,{attacker=()=>null,icons=botTrigg
         },p);
       }else botResolveTriggerIcon(p,icon,context,advance);
     };
-    if(p===1||remaining.every(icon=>icon===remaining[0])){
+    if(isBotControlled(p)||remaining.every(icon=>icon===remaining[0])){
       const wind=remaining.indexOf("風");
-      resolveAt(p===1&&wind>=0?wind:0);
+      resolveAt(isBotControlled(p)&&wind>=0?wind:0);
       return;
     }
     const treasureWind=remaining.length===2&&remaining.includes("風")&&remaining.includes("トレジャー");
@@ -908,7 +909,7 @@ function botLookUpTo(p,max,done,{owner=p,bottom=false,review=false}={}){
   function next(more){
     const step=iterator.next(more);
     if(step.done){done(step.value);return}
-    if(p===1)next(true);
+    if(isBotControlled(p))next(true);
     else botShowLookStep({...step.value,bottom},next);
   }
   next();
@@ -981,7 +982,7 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
     }
     const candidates=entry=>[...new Set(replaceable.has(entry.uid)?[...available,...botSlots]:available)]
       .filter(slot=>![...destinations.values()].includes(slot));
-    if(p===1&&isAutoRules()){
+    if(isBotControlled(p)&&isAutoRules()){
       for(const entry of entering){
         const slot=candidates(entry)[0];
         if(!slot){finish(result);return}
@@ -1044,14 +1045,14 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
       if(p===side)render();
     }
     if(prompt.kind==="look-next"){
-      if(p===1&&isAutoRules())step(prompt.canContinue);
+      if(isBotControlled(p)&&isAutoRules())step(prompt.canContinue);
       else botShowLookStep(prompt,more=>{
         if(more)abortable=false;
         step(more);
       });
       return;
     }
-    if(p===1&&isAutoRules()&&firenDuplicate&&prompt.kind==="optional"){
+    if(isBotControlled(p)&&isAutoRules()&&firenDuplicate&&prompt.kind==="optional"){
       const {hand,waiting}=players[p];
       const canDeploy=hand.length>0&&(waiting.some(isSameFiren)||hand.some(isSameFiren));
       step(canDeploy);return;
@@ -1068,7 +1069,7 @@ function botGuide(card,ability,done,p=0,abortable=true,context={}){
       step();
       return;
     }
-    if(p===1&&isAutoRules()){
+    if(isBotControlled(p)&&isAutoRules()){
       switch(prompt.kind){
         case "optional":case "optional-top":step(true);break;
         case "branch":step(players[p].clock.length>=5?Math.min(1,prompt.labels.length-1):0);break;
@@ -1267,7 +1268,8 @@ function botRevealTop(p,receive,done,{draw=false}={}){
     resolveBoardRules(p,()=>done(!!card));
   });
 }
-const botPlayerLabel=p=>p===0?"自分":"Bot";
+const botPlayerLabel=p=>isSoloPractice()?"プレイヤー"+(p+1):p===0?"自分":"Bot";
+const soloChoiceTitle=(p,title)=>isSoloPractice()?botPlayerLabel(p)+"・"+title:title;
 function recordBotBattleAction(text,p=match?.turn?.player,cards=[],snapshot=match){
   if(!snapshot?.bot||!snapshot.turn)return;
   const {number,phase}=snapshot.turn;
@@ -1485,7 +1487,7 @@ function botAttack(zone){
   });
 }
 function botCanStep(){
-  if(!isMatchActive()||!match.bot||ruleBusy||document.getElementById("dialog").open)return false;
+  if(!isMatchActive()||!match.bot||isSoloPractice()||ruleBusy||document.getElementById("dialog").open)return false;
   if(match.turn.phase==="encore")return match.encore?.actor===1||
     match.encore?.step==="complete"&&match.turn.player===1;
   return match.turn.player===1;
@@ -1508,9 +1510,9 @@ function scheduleBotTurn(){
 function renderBotControls(){
   document.getElementById("botControls").hidden=false;
   renderBotRecovery();
-  document.getElementById("botModeName").textContent="Bot戦 · "+((match.bot.scenario===stellaCustomScenario?match.decks.map(deck=>deck.title).join(" vs "):match.bot.scenario===stellaScenario?stellaDeck.title:match.bot.scenario===redBlueScenario?redBlueDeck.title:practiceTitles[match.bot.scenario])??(isAutoRules()?autoRuleTitle:botScenarioNames[match.bot.scenario]));
+  document.getElementById("botModeName").textContent=(isSoloPractice()?"1人回し":"Bot戦")+" · "+((match.bot.scenario===stellaCustomScenario?match.decks.map(deck=>deck.title).join(" vs "):match.bot.scenario===stellaScenario?stellaDeck.title:match.bot.scenario===redBlueScenario?redBlueDeck.title:practiceTitles[match.bot.scenario])??(isAutoRules()?autoRuleTitle:botScenarioNames[match.bot.scenario]));
   const button=document.getElementById("botStep");
-  button.hidden=isDeckMirror(match.bot.scenario);
+  button.hidden=isSoloPractice()||isDeckMirror(match.bot.scenario);
   button.disabled=!botCanStep();
   scheduleBotTurn();
   const phase=match.turn.phase;
@@ -1518,24 +1520,24 @@ function renderBotControls(){
   const steps={stand:"Botのドロー",draw:isAutoRules()?"Botのクロックへ":"Botがキャラを出す",clock:"Botのメインへ",climax:"Botのアタックへ",main:isAutoRules()?"Botがキャラを出す":"Botのアタックへ",
     attack:"Botのアタックを進める",encore:"Botのアンコールを進める",end:"自分のターンへ"};
   button.textContent=button.disabled?"Botの行動を進める":steps[phase];
-  const card=selected?.p===0&&(isStageZone(selected.z)||selected.z==="memory")?players[0][selected.z][selected.index]:null;
+  const card=selected?.p===side&&(isStageZone(selected.z)||selected.z==="memory")?players[side][selected.z][selected.index]:null;
   const abilities=botDefinitionForAbilities(card);
   document.getElementById("botAbility").hidden=!abilities.length;
-  document.getElementById("stellaWaitingPlay").hidden=ruleBusy||!stellaWaitingPlays(0).length;
+  document.getElementById("stellaWaitingPlay").hidden=ruleBusy||!stellaWaitingPlays(side).length;
 }
-function botDefinitionForAbilities(card){
-  if(!card?.faceUp||match.turn.player!==0||match.turn.phase!=="main"||ruleBusy)return [];
-  const paletteGranted=paletteHasSanaAbility(0,card)?[paletteSanaGrantedAbility]:[];
-  return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(0,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[0].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(0,card,ability.id)&&
-    oshiTournamentAbilityReady(0,card,ability.id)&&oshiRareMainReady(0,card,ability.id)&&stellaCanActivate(0,card,ability)&&
+function botDefinitionForAbilities(card,p=side){
+  if(!card?.faceUp||match.turn.player!==p||match.turn.phase!=="main"||ruleBusy)return [];
+  const paletteGranted=paletteHasSanaAbility(p,card)?[paletteSanaGrantedAbility]:[];
+  return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
+    oshiTournamentAbilityReady(p,card,ability.id)&&oshiRareMainReady(p,card,ability.id)&&stellaCanActivate(p,card,ability)&&
     (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
-    paletteRareActivationReady(0,card,ability.id)&&
-    (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(0,card))&&
-    (ability.id!=="lily-renka-stock"||lilyRenkaRestCost(0).length>=2)&&
-    (ability.id!=="teresa-recall"||card.orientation===0&&players[0].hand.length>0)&&
-    (ability.id!=="replace-with-natsuka"||players[0].level.length>=3)&&
-    (ability.id!=="frieren-statue"||card.orientation===0&&players[0].stock.length>0)&&
-    (ability.id!=="frieren-heiter-search"||stellaStage(0).some(other=>other!==card))&&
+    paletteRareActivationReady(p,card,ability.id)&&
+    (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(p,card))&&
+    (ability.id!=="lily-renka-stock"||lilyRenkaRestCost(p).length>=2)&&
+    (ability.id!=="teresa-recall"||card.orientation===0&&players[p].hand.length>0)&&
+    (ability.id!=="replace-with-natsuka"||players[p].level.length>=3)&&
+    (ability.id!=="frieren-statue"||card.orientation===0&&players[p].stock.length>0)&&
+    (ability.id!=="frieren-heiter-search"||stellaStage(p).some(other=>other!==card))&&
     (!ability.conditions?.some(step=>step.handler==="sourceStanding")||card.faceUp!==false&&(card.orientation??0)===0));
 }
 
@@ -1603,7 +1605,7 @@ function botReplaceWithNatsuka(p,source,done){
   deckButton(body,"使わない",()=>{closeResolution();done()});
 }
 function runBotActivatedAbility(work){
-  const p=0,watch=stellaStage(p).some(card=>paletteIs(card,"046")&&!sfnActive(card,"palettePannyaUsed"));
+  const p=side,watch=stellaStage(p).some(card=>paletteIs(card,"046")&&!sfnActive(card,"palettePannyaUsed"));
   const snapshot=()=>JSON.stringify([players,match.bot.uses]);
   const before=watch?snapshot():null;
   runRuleOperation(done=>work(success=>{
@@ -1612,7 +1614,8 @@ function runBotActivatedAbility(work){
   }));
 }
 function openBotAbility(){
-  const card=selected?.p===0&&(isStageZone(selected.z)||selected.z==="memory")?players[0][selected.z][selected.index]:null;
+  const p=side;
+  const card=selected?.p===p&&(isStageZone(selected.z)||selected.z==="memory")?players[p][selected.z][selected.index]:null;
   const abilities=botDefinitionForAbilities(card);
   if(!abilities.length)return;
   const details=botCardDetails(card);
@@ -1620,32 +1623,32 @@ function openBotAbility(){
   setRuleModal(false);
   for(const ability of abilities)deckButton(body,ability.category??ability.id,()=>{
     closeResolution();
-    if(ability.brainstorm){activateBrainstorm(0,card,ability.brainstorm);return}
-    if(ability.id==="replace-with-natsuka"){runBotActivatedAbility(done=>botReplaceWithNatsuka(0,card,done));return}
-    if(stellaIs(card,"024")&&ability.id==="salvage"){runBotActivatedAbility(done=>stellaKanacheSalvage(0,card,done));return}
-    if(Object.hasOwn(paletteCommonActions,ability.id)){runBotActivatedAbility(done=>paletteCommonActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(paletteRareActions,ability.id)){runBotActivatedAbility(done=>paletteRareActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(paletteActions,ability.id)){runBotActivatedAbility(done=>paletteActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(personaActions,ability.id)){runBotActivatedAbility(done=>personaActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(stellaActions,ability.id)){runBotActivatedAbility(done=>stellaActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(frierenActions,ability.id)){runBotActivatedAbility(done=>frierenActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(frierenExpansionActions,ability.id)){runBotActivatedAbility(done=>frierenExpansionActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(oshiActions,ability.id)){runBotActivatedAbility(done=>oshiActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(oshiTournamentActions,ability.id)){runBotActivatedAbility(done=>oshiTournamentActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(sbyActions,ability.id)){runBotActivatedAbility(done=>sbyActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(lilyActions,ability.id)){runBotActivatedAbility(done=>lilyActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(navelActions,ability.id)){runBotActivatedAbility(done=>navelActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(navelActivated,ability.id)){runBotActivatedAbility(done=>navelActivated[ability.id](0,card,done));return}
-    if(Object.hasOwn(purpleActions,ability.id)){runBotActivatedAbility(done=>purpleActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(sakuraActions,ability.id)){runBotActivatedAbility(done=>sakuraActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(prdActions,ability.id)){runBotActivatedAbility(done=>prdActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(gbfActions,ability.id)){runBotActivatedAbility(done=>gbfActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(thpActions,ability.id)){runBotActivatedAbility(done=>thpActions[ability.id](0,card,done));return}
-    if(Object.hasOwn(mjsActions,ability.id)){runBotActivatedAbility(done=>mjsActions[ability.id](0,card,done));return}
-    runBotActivatedAbility(done=>botGuide(card,ability,done));
+    if(ability.brainstorm){activateBrainstorm(p,card,ability.brainstorm);return}
+    if(ability.id==="replace-with-natsuka"){runBotActivatedAbility(done=>botReplaceWithNatsuka(p,card,done));return}
+    if(stellaIs(card,"024")&&ability.id==="salvage"){runBotActivatedAbility(done=>stellaKanacheSalvage(p,card,done));return}
+    if(Object.hasOwn(paletteCommonActions,ability.id)){runBotActivatedAbility(done=>paletteCommonActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(paletteRareActions,ability.id)){runBotActivatedAbility(done=>paletteRareActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(paletteActions,ability.id)){runBotActivatedAbility(done=>paletteActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(personaActions,ability.id)){runBotActivatedAbility(done=>personaActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(stellaActions,ability.id)){runBotActivatedAbility(done=>stellaActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(frierenActions,ability.id)){runBotActivatedAbility(done=>frierenActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(frierenExpansionActions,ability.id)){runBotActivatedAbility(done=>frierenExpansionActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(oshiActions,ability.id)){runBotActivatedAbility(done=>oshiActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(oshiTournamentActions,ability.id)){runBotActivatedAbility(done=>oshiTournamentActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(sbyActions,ability.id)){runBotActivatedAbility(done=>sbyActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(lilyActions,ability.id)){runBotActivatedAbility(done=>lilyActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(navelActions,ability.id)){runBotActivatedAbility(done=>navelActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(navelActivated,ability.id)){runBotActivatedAbility(done=>navelActivated[ability.id](p,card,done));return}
+    if(Object.hasOwn(purpleActions,ability.id)){runBotActivatedAbility(done=>purpleActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(sakuraActions,ability.id)){runBotActivatedAbility(done=>sakuraActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(prdActions,ability.id)){runBotActivatedAbility(done=>prdActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(gbfActions,ability.id)){runBotActivatedAbility(done=>gbfActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(thpActions,ability.id)){runBotActivatedAbility(done=>thpActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(mjsActions,ability.id)){runBotActivatedAbility(done=>mjsActions[ability.id](p,card,done));return}
+    runBotActivatedAbility(done=>botGuide(card,ability,done,p));
   });
   if(details)appendBotCardDetails(body,details);
 }
 document.getElementById("botAbility").onclick=openBotAbility;
 
-document.getElementById("stellaWaitingPlay").onclick=()=>runRuleOperation(done=>stellaPlayWaiting(0,done));
+document.getElementById("stellaWaitingPlay").onclick=()=>runRuleOperation(done=>stellaPlayWaiting(side,done));

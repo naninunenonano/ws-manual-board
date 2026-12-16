@@ -707,7 +707,7 @@ const purpleActions=Object.freeze({
     const targets=stellaStage(1-p).filter(card=>sfnCharacter(card)&&stellaLevel(card)>rival.level.length);
     if(board.stock.length<2){done();return}
     const costs=stellaStage(p).filter(sfnCharacter);
-    if(p===1){
+    if(isBotControlled(p)){
       if(!targets.length){done();return}
       costs.sort((a,b)=>Number(a===defender)-Number(b===defender)||botStats(p,a).power-botStats(p,b).power);
     }
@@ -737,7 +737,7 @@ const purpleActions=Object.freeze({
     const board=players[p],from=stellaStageSlot(board,source);
     if(!from){done();return}
     const open=botSlots.slice(0,3).filter(slot=>!board[slot].length);
-    if(p===1)open.sort((a,b)=>Number(!players[1-p][autoRuleOpposite(b)].length)-Number(!players[1-p][autoRuleOpposite(a)].length));
+    if(isBotControlled(p))open.sort((a,b)=>Number(!players[1-p][autoRuleOpposite(b)].length)-Number(!players[1-p][autoRuleOpposite(a)].length));
     sfnChoice(p,"琴子の移動先",open.map(slot=>[labels[slot],()=>{
       stellaMove(board,from,source,slot);
       done();
@@ -804,7 +804,7 @@ const purpleActions=Object.freeze({
 
 function purpleKotodama(p,done){
   const allies=stellaStage(p).filter(sfnCharacter);
-  if(p===1)allies.sort((a,b)=>Number(sfnFront(p,b)&&b.orientation===0)-Number(sfnFront(p,a)&&a.orientation===0));
+  if(isBotControlled(p))allies.sort((a,b)=>Number(sfnFront(p,b)&&b.orientation===0)-Number(sfnFront(p,a)&&a.orientation===0));
   stellaChoose(p,"アタック時能力を与えるキャラ",allies,card=>{
     if(card)sfnApply(card,"purpleKotodama");
     done("stock-bottom");

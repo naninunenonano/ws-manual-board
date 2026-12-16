@@ -54,7 +54,7 @@ function frierenRustMagic(p,done){
 }
 function frierenHeiterCosts(p,source){
   const targets=stellaStage(p).filter(card=>card!==source);
-  if(p!==1)return targets;
+  if(!isBotControlled(p))return targets;
   const priority=card=>Number(frierenIs(card,"S136-006")&&!frierenEisenCount(p))*4+
     Number(card.orientation===180)*2+Number(frierenIs(card,"S136-065"));
   return targets.filter(card=>!frierenIs(card,"S136-001")&&!frierenIs(card,"S108-T04"))
@@ -75,7 +75,7 @@ function frierenHeiterSearch(p,source,done,preferredNumber){
 }
 function frierenChooseSlot(p,card,title,place,cancel,{botOrder=botSlots,optional=true}={}){
   const board=players[p];
-  if(p===1){place(botOrder.find(slot=>!board[slot].length)??botOrder[0]);return}
+  if(isBotControlled(p)){place(botOrder.find(slot=>!board[slot].length)??botOrder[0]);return}
   const body=showResolution(title,[card]);
   for(const slot of botSlots){
     const occupant=board[slot].at(-1);
@@ -143,7 +143,7 @@ function frierenBottomLook(p,source,done){
       }
       resolveBoardRules(1-p,done);
     }
-    if(p===1){
+    if(isBotControlled(p)){
       place(viewed.filter(card=>card.cx));
       return;
     }
@@ -170,7 +170,7 @@ function frierenTopMove(actor,owner,canMill,done){
       if(zone!=="top")botMove(board,"deck",board.deck.length-1,zone==="bottom"?"deck":zone,zone);
       resolveBoardRules(owner,done);
     }
-    if(actor===1){
+    if(isBotControlled(actor)){
       move(actor!==owner&&top.cx?"bottom":canMill&&!top.cx?"waiting":"top");
       return;
     }
@@ -198,12 +198,12 @@ function frierenBotCanPayVow(p){
 }
 function frierenVowSearch(p,source,done){
   const board=players[p];
-  if(!board.stock.length||!board.deck.length||p===1&&!frierenBotCanPayVow(p)){done();return}
+  if(!board.stock.length||!board.deck.length||isBotControlled(p)&&!frierenBotCanPayVow(p)){done();return}
   stellaConfirm(p,"1ストックと山札の上1枚をクロックに置いて、Lv1以下のキャラを探す？",use=>{
     if(!use){done();return}
     autoRulePay(p,1);
     botMove(board,"deck",board.deck.length-1,"clock");
-    if(p===1)match.bot.frierenVowClockPaid=(match.bot.frierenVowClockPaid??0)+1;
+    if(isBotControlled(p))match.bot.frierenVowClockPaid=(match.bot.frierenVowClockPaid??0)+1;
     resolveBoardRules(p,()=>{
       if(board.level.length>=4){done();return}
       frierenSearch(p,"Lv1以下のキャラを山札から選ぶ",
@@ -221,7 +221,7 @@ function frierenVowLeave(p,source,done){
 }
 function frierenMoonLeave(p,source,done){
   const board=players[p];
-  const candidates=p===1?board.hand.filter(card=>!autoRuleBotKeepsCombo(p,card)):board.hand;
+  const candidates=isBotControlled(p)?board.hand.filter(card=>!autoRuleBotKeepsCombo(p,card)):board.hand;
   stellaChoose(p,"クロックに置く手札を選ぶ",candidates,card=>{
     if(!card){done();return}
     stellaMove(board,"hand",card,"clock");
@@ -281,7 +281,7 @@ function frierenGrant(p,title,targets,{power=0,ability},done){
 }
 function frierenSpellPower(p,source,done){
   const allies=stellaStage(p).filter(frierenAlly);
-  if(p===1){
+  if(isBotControlled(p)){
     const board=players[p];
     const candidates=allies.filter(card=>autoRuleAttackAllowed(p,stellaStageSlot(board,card),card));
     const ranked=candidates.map(card=>({card,score:autoRuleBestBotFront(p,card).score}));
@@ -292,7 +292,7 @@ function frierenSpellPower(p,source,done){
 }
 function frierenSpellRetreat(p,source,done){
   let targets=stellaStage(p);
-  if(p===1){
+  if(isBotControlled(p)){
     const plans=autoRuleBestBotFront(p).plans.filter(plan=>plan.target&&
       !plan.attacker.gainedAbilities?.includes("frieren-reverse-retreat"));
     plans.sort((a,b)=>autoRuleBotAttackScore(b)-autoRuleBotAttackScore(a));
@@ -305,8 +305,8 @@ function frierenRetreat(p,source,done){
   const empty=["back0","back1"].filter(slot=>!board[slot].length);
   if(!empty.length){done();return}
   const others=stellaStage(p).filter(card=>card.uid!==source.uid&&oshiCanMove(card)&&
-    (p!==1||stellaStageSlot(board,card).startsWith("front")&&card.orientation===90));
-  if(p===1){
+    (!isBotControlled(p)||stellaStageSlot(board,card).startsWith("front")&&card.orientation===90));
+  if(isBotControlled(p)){
     const priority=card=>Number(frierenIs(card,"S136-001"))*10+
       Number(autoRuleBotHasCombo(card,board.hand))*5+(botDefinition(card)?.stats.level??0);
     others.sort((a,b)=>priority(b)-priority(a));
@@ -318,7 +318,7 @@ function frierenRetreat(p,source,done){
       card.orientation=90;
       done();
     }
-    if(empty.length===1||p===1){place(empty[0]);return}
+    if(empty.length===1||isBotControlled(p)){place(empty[0]);return}
     const body=showResolution("移動先の後列を選ぶ",[card]);
     for(const slot of empty)deckButton(body,labels[slot],()=>{closeResolution();place(slot)});
   });
@@ -331,7 +331,7 @@ function frierenTriggerActions(p,trigger,attacker){
       const targets=stellaStage(p).filter(frierenAlly);
       const preferred=attacker();
       frierenGrant(p,"パワー＋1000と思い出送りを与えるキャラ",
-        p===1&&targets.includes(preferred)?[preferred]:targets,{power:1000,ability:"frieren-reverse-memory"},done);
+        isBotControlled(p)&&targets.includes(preferred)?[preferred]:targets,{power:1000,ability:"frieren-reverse-memory"},done);
     }
   }));
 }
@@ -340,7 +340,7 @@ function frierenHeiterAttackActions(p,attacker,context){
   return frierenOther(p,attacker).filter(card=>frierenIs(card,"S136-005")).map(card=>({
     location:botActionLocation(p,card),label:"旅の日常 ハイター・トリガーチェック2回",
     run:done=>{
-      if(p===1&&context.hasDoubleTrigger?.()){done();return}
+      if(isBotControlled(p)&&context.hasDoubleTrigger?.()){done();return}
       autoRuleTriggerCount(p,1,count=>{if(count===2)context.setTriggerChecks?.(count);done()});
     }
   }));
@@ -352,11 +352,11 @@ function frierenChoiceTrigger(p,done){
     botDefinition(card)?.type==="character"&&botDefinition(card).triggers?.includes("ソウル")||
     heiter&&frierenIs(card,"S128-021")||
     stellaStage(p).some(source=>oshiIs(source,"S107-010"))&&oshiFirstStage(card));
-  if(p===1)eligible.sort((a,b)=>autoRuleBotRecoveryPriority(p,b)-autoRuleBotRecoveryPriority(p,a));
+  if(isBotControlled(p))eligible.sort((a,b)=>autoRuleBotRecoveryPriority(p,b)-autoRuleBotRecoveryPriority(p,a));
   stellaChoose(p,"チョイス・控え室から選ぶ",eligible,card=>{
     if(!card){done();return}
     function move(to){stellaMove(board,"waiting",card,to);done()}
-    if(p===1){
+    if(isBotControlled(p)){
       if(board.hand.length<4){move("hand");return}
       const playableAttackers=board.hand.filter(entry=>!botDefinition(entry)?.cannotAttack&&
         !autoRuleLegalPlay(p,entry,"main","character",{planning:true})).length;
@@ -388,7 +388,7 @@ function frierenEisenActions(p,cx){
         done();
       }
       if(!copies.length){done();return}
-      if(p===1){resolve(copies);return}
+      if(isBotControlled(p)){resolve(copies);return}
       if(copies.length===1){
         stellaChoose(p,"旅の日常 アイゼンを思い出にする",copies,card=>resolve(card?[card]:[]),{optional:true});
         return;
@@ -428,7 +428,7 @@ function frierenFlowersDamage(p,source,done){
     for(const card of cards)stellaMove(board,"hand",card,"waiting");
     botAbilityDamage(1-p,4,done,source);
   }
-  if(p===1){
+  if(isBotControlled(p)){
     if(board.hand.length<3&&players[0].level.length<3){done();return}
     pay([...board.hand].sort((a,b)=>Number(b.cx)-Number(a.cx)).slice(0,2));
     return;
@@ -454,7 +454,7 @@ const frierenHasPartner=(p,source)=>stellaStage(p).some(card=>card!==source&&fri
 function frierenPartnerDeploy(p,source,done){
   const board=players[p],partner=frierenPartner(source);
   const choices=board.deck.filter(card=>frierenIs(card,partner));
-  if(p===1&&(!choices.length||frierenHasPartner(p,source)||botSlots.every(slot=>board[slot].length))){done();return}
+  if(isBotControlled(p)&&(!choices.length||frierenHasPartner(p,source)||botSlots.every(slot=>board[slot].length))){done();return}
   stellaDiscardForAbility(p,discarded=>{
     if(!discarded){done();return}
     function finish(){
@@ -512,7 +512,7 @@ function frierenProphecy(p,done){
 function frierenProphecyRecover(p,source,done){
   const board=players[p],eligible=card=>frierenIs(card,"S136-048");
   if(!board.waiting.some(eligible)&&!board.hand.some(eligible)){done();return}
-  if(p===1&&!board.waiting.some(eligible)){done();return}
+  if(isBotControlled(p)&&!board.waiting.some(eligible)){done();return}
   stellaDiscardForAbility(p,discarded=>{
     if(!discarded){done();return}
     stellaChoose(p,"控え室の「未来を予知できる能力」を回収",board.waiting.filter(eligible),card=>{
@@ -524,7 +524,7 @@ function frierenProphecyRecover(p,source,done){
 function frierenMageSwap(p,source,done){
   const board=players[p];
   if(!board.stock.length){done();return}
-  if(p===1&&!(board.waiting.some(card=>card.cx)&&board.hand.filter(card=>card.cx).length>=2)){done();return}
+  if(isBotControlled(p)&&!(board.waiting.some(card=>card.cx)&&board.hand.filter(card=>card.cx).length>=2)){done();return}
   stellaChoose(p,"1ストックと手札のCXを払う",board.hand.filter(card=>card.cx),discarded=>{
     if(!discarded){done();return}
     autoRulePay(p,1);

@@ -2595,7 +2595,7 @@ test("Bot戦専用ページは両デッキの枚数を別々に編集し、保�
   page.click("editOpponentBotDeck");
   adjust(page,"黎明告げる凱旋歌",-1);
   adjust(page,"カモメのポテト ラール",1);
-  assert.match(page.get("botDeckTotals").textContent,/Bot 50\/50枚（CX 7\/8枚）/);
+  assert.match(page.get("botDeckTotals").textContent,/相手 50\/50枚（CX 7\/8枚）/);
   assert.equal(page.get("startEditedBotBattle").disabled,true);
   adjust(page,"カモメのポテト ラール",-1);
   adjust(page,"黎明告げる凱旋歌",1);
@@ -2686,7 +2686,7 @@ test("オンライン用の新規作成はBotデッキと独立し、50枚とCX8
   assert.equal(page.get("botDeckEditorScreen").hidden,false);
   page.click("editOwnBotDeck");
   assert.equal(page.get("startEditedBotBattle").hidden,false);
-  assert.match(page.get("botDeckTotals").textContent,/Bot 50\/50枚/);
+  assert.match(page.get("botDeckTotals").textContent,/相手 50\/50枚/);
   const kohaku=page.get("botDeckCardRows").children.find(row=>row.children[0].textContent==="銃弾のロンド コハク");
   assert.equal(kohaku.children[1].children[1].textContent,"0");
 });
@@ -6373,7 +6373,7 @@ test("Bot未対応カードを含む大会入賞レシピは元の50枚を新規
     assert.equal(page.get("saveBuiltOnlineDeck").disabled,true);
   }
   page.click("editOwnBotDeck");
-  assert.match(page.get("botDeckTotals").textContent,/^自分 50\/50枚（CX 8\/8枚） ／ Bot 50\/50枚/);
+  assert.match(page.get("botDeckTotals").textContent,/^自分 50\/50枚（CX 8\/8枚） ／ 相手 50\/50枚/);
   assert.equal(page.get("startEditedBotBattle").disabled,false);
 });
 
@@ -8607,4 +8607,134 @@ test("別れの言葉 夕莉は悠真をコストに山札上を加え、自身�
     runRuleOperation(done=>autoRuleDispatchBoard(1,"at_encore_start",done));
   `);
   assert.equal(page.run('opponent.hand.map(card=>card.uid).join()'),"top,yuma");
+});
+
+test("1人回しは双方がマリガンし、先攻とターン交代で操作盤面を切り替える",async()=>{
+  const page=launch("",new Map(),null,101,null,true);
+  await page.click("openBotDeckEditor");
+  assert.equal(page.get("startSoloPractice").disabled,false);
+  page.click("startSoloPractice");
+  assert.equal(page.run("isSoloPractice()"),true);
+  assert.equal(page.run("match.firstPlayer"),1);
+  page.click("confirmMulligan");
+  assert.equal(page.run("match.phase"),"mulligan");
+  assert.equal(page.run("match.mulliganPlayer"),1);
+  page.run("mulliganSelection.add(0)");
+  page.click("confirmMulligan");
+  assert.equal(page.run("match.phase"),"active");
+  assert.equal(page.run("side"),1);
+  assert.equal(page.run("players[1].waiting.length"),1);
+  assert.equal(page.run("botCanStep()"),false);
+  assert.equal(page.get("nextPhase").disabled,false);
+  assert.deepEqual(page.get("boards").children.map(section=>section.dataset.player),["1","0"]);
+  page.click("nextPhase");
+  assert.equal(page.run("match.turn.phase"),"draw");
+  assert.equal(page.run("players[1].hand.length"),6);
+  page.click("nextPhase");
+  assert.equal(page.run("match.turn.phase"),"clock");
+  const before=page.run("players[1].hand.length");
+  page.run('cardClick(1,"hand",0)');
+  page.click("clockAction");
+  assert.equal(page.run("match.turn.phase"),"main");
+  assert.equal(page.run("players[1].clock.length"),1);
+  assert.equal(page.run("players[1].hand.length"),before+1);
+  const resumed=launch("",page.storage,null,101,null,true);
+  await resumed.settle();
+  assert.equal(resumed.run("side"),1);
+  assert.equal(resumed.run("isSoloPractice()"),true);
+  resumed.run('match.turn.phase="end"; finishEndTurn()');
+  assert.equal(resumed.run("side"),0);
+  assert.equal(resumed.run("match.turn.player"),0);
+});
+
+test("1人回しのプレイヤー2はプレイと起動能力を自分で選択できる",async()=>{
+  const page=launch("",new Map(),null,101,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("startSoloPractice");
+  page.click("confirmMulligan");
+  page.click("confirmMulligan");
+  page.run(`
+    const board=players[1], own=players[0];
+    const card=(id,uid,cx=false)=>({id:"STS/W140-"+id,uid,cx,faceUp:true,orientation:0});
+    for(const zone of zones)board[zone]=[];
+    board.hand.push(card("008","brainstorm"),card("032","climax",true));
+    board.stock.push(card("001","cost"));
+    for(let i=0;i<6;i++)board.deck.push(card("001","deck-"+i));
+    own.deck.push(card("001","extra"));
+    setTurnPhase("main");
+    cardClick(1,"hand",0);
+    autoRulePlace(1,"brainstorm","back0");
+  `);
+  assert.equal(page.run('board.back0[0].uid'),"brainstorm");
+  page.run('cardClick(1,"back0",0)');
+  assert.equal(page.get("botAbility").hidden,false);
+  page.click("botAbility");
+  const choice=page.get("dialogBody").children.find(el=>el.textContent.includes("集中"));
+  assert.ok(choice);
+  choice.onclick();
+  assert.equal(page.run("board.stock.length"),0);
+  assert.equal(page.run("board.back0[0].orientation"),90);
+  const confirm=page.get("dialogBody").children.find(el=>el.textContent==="確認して進む");
+  if(confirm)confirm.onclick();
+  page.run('board.clock.push({...card("008","color")}); setTurnPhase("climax"); cardClick(1,"hand",0)');
+  assert.equal(page.run('board.cx.at(-1)?.uid'),"climax");
+});
+
+test("1人回しのプレイヤー2のカウンターとアンコールは手動で選び、終了後にターン側へ戻る",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("startSoloPractice");
+  page.click("confirmMulligan");
+  page.click("confirmMulligan");
+  page.run(`
+    const own=players[0], other=players[1];
+    const card=(id,uid,cx=false)=>({id:"STS/W140-"+id,uid,cx,faceUp:true,orientation:0});
+    for(const board of players)for(const zone of zones)board[zone]=[];
+    own.front0.push(card("002","attacker"));
+    other.front2.push(card("001","defender"));
+    const backup={...card("001","backup"),id:"OS14/R14-012"};
+    other.hand.push(backup);
+    other.level.push(card("001","level1"),card("001","level2"));
+    other.stock.push(card("001","stock"));
+    for(const board of players)board.deck.push(card("001","deck"+players.indexOf(board)));
+    setTurnPhase("attack");
+    runRuleOperation(done=>autoRuleCounter(1,own.front0[0],other.front2[0],done));
+  `);
+  assert.equal(page.get("dialogTitle").textContent,"プレイヤー2・カウンター");
+  assert.equal(page.run("other.hand.length"),1);
+  ruleButton(page,"使わない");
+  page.run('other.front2[0].orientation=180; encoreAction("enter")');
+  assert.equal(page.run("side"),1);
+  assert.equal(page.get("encoreAction").disabled,false);
+  page.run('chooseEncoreCard(1,"front2",0)');
+  page.run('resolveEncore("decline")');
+  assert.equal(page.run("other.front2.length"),0);
+  assert.equal(page.run("side"),0);
+});
+
+test("1人回しではプレイヤー2のアタック宣言とトリガーを手動で進められる",async()=>{
+  const page=launch("",new Map(),null,101,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("startSoloPractice");
+  page.click("confirmMulligan");
+  page.click("confirmMulligan");
+  page.run(`
+    var own=players[0], other=players[1];
+    const card=(uid,id="002")=>({id:"STS/W140-"+id,uid,faceUp:true,orientation:0,cx:false});
+    for(const board of players)for(const zone of zones)board[zone]=[];
+    other.front0.push(card("p2-attacker"));
+    for(let i=0;i<5;i++){own.deck.push(card("damage-"+i));other.deck.push(card("trigger-"+i))}
+    setTurnPhase("attack");
+    startAutoAttack(1,"front0",0);
+  `);
+  assert.match(page.get("dialogTitle").textContent,/アタックを宣言/);
+  ruleButton(page,"ダイレクトアタック");
+  assert.equal(page.get("dialogTitle").textContent,"プレイヤー2のトリガーチェック");
+  ruleButton(page,"確認して進む");
+  const next=page.get("dialogBody").children.find(el=>el.textContent==="確認して進む");
+  if(page.get("dialog").open&&next)next.onclick();
+  assert.equal(page.run("other.front0[0].orientation"),90);
+  assert.equal(page.run("other.stock.length"),1);
+  assert.ok(page.run("own.clock.length")>0);
+  assert.equal(page.run("side"),1);
 });

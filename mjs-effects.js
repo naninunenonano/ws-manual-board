@@ -54,7 +54,7 @@ function mjsEvent(p,done){
 function mjsEventAttackStart(p,source,done){
   const board=players[p],choices=board.hand.filter(card=>mjsIs(card,"T09"));
   if(!source.faceUp||!board.memory.includes(source)||!board.cx.length){done();return}
-  if(p===1&&!choices.length){done();return}
+  if(isBotControlled(p)&&!choices.length){done();return}
   stellaConfirm(p,"今のCXを控え室に置き、このカードを裏向きにする？",use=>{
     if(!use){done();return}
     botMove(board,"cx",0,"waiting");
@@ -103,7 +103,7 @@ const mjsActions=Object.freeze({
   "mjs-emma-attack":(p,source,done)=>sfnBuffOne(p,()=>true,1000,done),
   "mjs-emma-leave":mjsEmmaRecover,
   "mjs-noa-look":(p,source,done)=>{
-    if(p===1){done();return}
+    if(isBotControlled(p)){done();return}
     const top=players[p].deck.at(-1);
     stellaConfirm(p,"山札の一番上を確認する？",use=>{
       if(!use||!top){done();return}
@@ -143,7 +143,7 @@ const mjsActions=Object.freeze({
     source.orientation=90;
     const board=players[p],top=board.deck.at(-1);
     const buff=()=>sfnBuffOne(p,()=>true,1000,done);
-    if(!top||p===1){buff();return}
+    if(!top||isBotControlled(p)){buff();return}
     const body=showResolution("山札の一番上を確認",[top],effectChoiceImageUrl);
     deckButton(body,"山札の上へ",()=>{closeResolution();buff()});
     deckButton(body,"山札の下へ",()=>{closeResolution();stellaMove(board,"deck",top,"deck","bottom");buff()});

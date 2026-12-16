@@ -4,6 +4,23 @@ const matchStorageKey = "ws-manual-match-v1";
 let match = null;
 let mulliganSelection = new Set();
 
+function isSoloPractice(snapshot=match){
+  return snapshot?.bot?.solo===true;
+}
+function isBotControlled(p){
+  return p===1&&!isSoloPractice();
+}
+function syncSoloSide(){
+  if(!isSoloPractice()||!match.turn||ruleBusy)return;
+  const actor=match.turn.phase==="encore"&&match.encore?.step!=="complete"?match.encore?.actor:null;
+  const next=actor??match.turn.player;
+  if(side!==next){
+    side=next;
+    selected=null;
+  }
+  matchElement("battleSide").value=String(side);
+}
+
 function isDeckSetup() {
   return match === null;
 }
@@ -139,6 +156,7 @@ function showMatchScreen() {
   if (isMatchActive()) {
     autoRuleCollectWaiting();
     ensureTurn();
+    syncSoloSide();
     const first = match.firstPlayer;
     matchElement("firstPlayerResult").textContent = "先攻：プレイヤー" + (first + 1) +
       " ／ 後攻：プレイヤー" + (2 - first);
@@ -153,7 +171,7 @@ function showMatchScreen() {
     matchElement("resultBattleLog").hidden=!match.bot;
     const { reason, winner } = match.result;
     matchElement("battleResult").textContent = reason === "level"
-      ? winner===0?"Botがレベル4になりました。あなたの勝ちです":"レベル4になりました。Botの勝ちです"
+      ? isSoloPractice()?"プレイヤー"+(2-winner)+"がレベル4になりました。勝者：プレイヤー"+(winner+1):winner===0?"Botがレベル4になりました。あなたの勝ちです":"レベル4になりました。Botの勝ちです"
       : reason === "surrender"
       ? "プレイヤー" + (2 - winner) + "が降参しました。勝者：プレイヤー" + (winner + 1)
       : "対戦を離れました。勝敗はありません";
@@ -265,16 +283,19 @@ function completeMulligan(){
   const p=match.mulliganPlayer;
   const {board,discarded}=mulliganBoard(match.players[p],mulliganSelection);
   const nextPlayers=match.players.map((entry,i)=>i===p?board:entry);
-  const bot=isDeckMirror(match.bot?.scenario)?mulliganBoard(match.players[1],autoRuleBotMulligan(1)):null;
+  const bot=isDeckMirror(match.bot?.scenario)&&isBotControlled(1)?mulliganBoard(match.players[1],autoRuleBotMulligan(1)):null;
   if(bot)nextPlayers[1]=bot.board;
-  const next={...match,players:nextPlayers,mulliganPlayer:p+1,phase:p===0&&!match.bot?"mulligan":"active",screen:p===0&&!match.bot?"mulligan":"battle"};
+  const remaining=p===0&&(!match.bot||isSoloPractice());
+  const next={...match,players:nextPlayers,mulliganPlayer:p+1,phase:remaining?"mulligan":"active",screen:remaining?"mulligan":"battle"};
+  if(isSoloPractice())next.side=remaining?1:next.firstPlayer;
   if(match.bot)next.bot={...match.bot,battleLog:[...(match.bot.battleLog??[])]};
   recordBotBattleAction("マリガンで"+discarded.length+"枚交換",p,discarded,next);
   if(bot)recordBotBattleAction("マリガンで"+bot.discarded.length+"枚交換",1,bot.discarded,next);
   if(!writeMatch(next))return;
   match=next;players=next.players;mulliganSelection=new Set();
+  if(isSoloPractice())side=next.side;
   showMatchScreen();
-  if(p===1||match.bot){ensureTurn();message(match.bot?"マリガンが完了しました":"両プレイヤーのマリガンが完了しました");}
+  if(!remaining){ensureTurn();message(match.bot&&!isSoloPractice()?"マリガンが完了しました":"両プレイヤーのマリガンが完了しました");}
 }
 function finishMatch(reason) {
   if (!isMatchActive()) return;

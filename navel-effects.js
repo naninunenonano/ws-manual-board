@@ -71,7 +71,7 @@ function navelKaedeCombo(p,source,done){
       done();
     })];
     const burn=["相手に3ダメージ",()=>botAbilityDamage(1-p,3,done,source)];
-    sfnChoice(p,"楓のCXコンボ",p===1&&board.clock.length<2?[burn,heal]:[heal,burn],done);
+    sfnChoice(p,"楓のCXコンボ",isBotControlled(p)&&board.clock.length<2?[burn,heal]:[heal,burn],done);
   },done);
 }
 
@@ -163,7 +163,7 @@ const navelActivated=Object.freeze({
     const board=players[p];
     if(!navelActivationReady(p,source,"navel-houshou-search")){done();return}
     const climaxes=board.hand.filter(card=>card.cx);
-    if(p===1)climaxes.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
+    if(isBotControlled(p))climaxes.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
     stellaChoose(p,"控え室に置く手札のCX",climaxes,cx=>{
       if(!cx){done();return}
       sfnChooseMany(p,"レストするキャラを2枚選ぶ",brainstormStanding(p),2,picks=>{
@@ -198,8 +198,8 @@ function navelKaruraSacrifice(p,source,done){
   const own=players[p],rival=players[1-p];
   const allies=navelOthers(p,source).filter(card=>!sfnNamed(card,"羽田小鳩"));
   const enemies=stellaStage(1-p).filter(sfnCharacter);
-  if(p===1&&allies.length>enemies.length)allies.length=enemies.length;
-  if(p===1&&!allies.length){done();return}
+  if(isBotControlled(p)&&allies.length>enemies.length)allies.length=enemies.length;
+  if(isBotControlled(p)&&!allies.length){done();return}
   sfnPay(p,"控え室に置く同じOSの手札",0,1,navelAlly,()=>{
     sfnChooseMany(p,"控え室に置く自分のキャラを選ぶ",allies,4,picks=>{
       const removed=picks.filter(card=>stellaMove(own,stellaStageSlot(own,card),card,"waiting")).length;
