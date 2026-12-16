@@ -31,7 +31,7 @@ async function main() {
   }
   const asset=new Map([["/","index.html"],["/cloud-decks.js","cloud-decks.js"],["/decklog-import.js","decklog-import.js"],
     ["/card-images.js","card-images.js"],["/online-match.js","online-match.js"],["/board-layout.css","board-layout.css"],["/match-state.js","match-state.js"],
-    ...["auto-rules.js","stella-effects.js","persona-effects.js","frieren-effects.js","frieren-expansion.js","oshi-effects.js","sby-effects.js","lily-effects.js","navel-effects.js","purple-effects.js","sakura-effects.js","prd-effects.js","thp-effects.js","mjs-effects.js","gbf-effects.js","palette-effects.js","bot-match.js","bot-deck-editor.js","card-catalog.js","effects/engine.js","card-data/load.js","card-data/catalog.json","card-data/original-catalog.json"].map(file=>["/"+file,file])]);
+    ...["deck-restrictions.js","auto-rules.js","stella-effects.js","persona-effects.js","frieren-effects.js","frieren-expansion.js","oshi-effects.js","sby-effects.js","lily-effects.js","navel-effects.js","purple-effects.js","sakura-effects.js","prd-effects.js","thp-effects.js","mjs-effects.js","gbf-effects.js","palette-effects.js","bot-match.js","bot-deck-editor.js","card-catalog.js","effects/engine.js","card-data/load.js","card-data/catalog.json","card-data/original-catalog.json"].map(file=>["/"+file,file])]);
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,"http://localhost");
     const field=asset.get(url.pathname);
@@ -88,12 +88,12 @@ async function main() {
     await $(b,"openBotDeckEditor").tap();
     await $(b,"editNewDeck").tap();
     await b.getByRole("heading",{name:"デッキ作成・管理",exact:true}).waitFor();
-    await $(b,"builtOnlineDeckName").fill("フリーレン検証");
+    await $(b,"builtOnlineDeckName").fill("ステラソラ検証");
     assert.equal(await $(b,"saveBuiltOnlineDeck").isDisabled(),true);
-    await $(b,"botDeckPreset").selectOption("frieren");
+    await $(b,"botDeckPreset").selectOption("daqbe");
     await $(b,"applyBotDeckPreset").tap();
     await $(b,"saveBuiltOnlineDeck").tap();
-    await $(b,"botDeckEditorNotice").filter({hasText:"フリーレン検証"}).waitFor();
+    await $(b,"botDeckEditorNotice").filter({hasText:"ステラソラ検証"}).waitFor();
     await $(b,"closeBotDeckEditor").tap();
     await $(a,"onlineCreate").click();
     await $(a,"onlineCodeOutput").waitFor();
@@ -102,7 +102,7 @@ async function main() {
     await $(b,"onlineCode").fill(code);
     await $(b,"onlineJoin").click();
     await $(b,"onlineReady").waitFor();
-    await $(b,"onlineDeck").selectOption({label:"フリーレン検証"});
+    await $(b,"onlineDeck").selectOption({label:"ステラソラ検証"});
     await $(c,"onlineCode").fill(code);
     await $(c,"onlineJoin").click();
     await c.getByText("ルームの参加枠が埋まっています",{exact:true}).first().waitFor();
@@ -113,8 +113,8 @@ async function main() {
     await Promise.all([$(a,"mulliganScreen").waitFor(),$(b,"mulliganScreen").waitFor()]);
     assert.equal(await a.locator("#mulliganCards .mulligan-choice").count(),5);
     assert.equal(await b.locator("#mulliganCards .mulligan-choice").count(),5);
-    assert.equal(await b.evaluate(()=>players[side].hand.every(card=>card.id.startsWith("SFN/"))),true);
-    assert.equal(await b.evaluate(()=>match.decks[side].cards.find(card=>card.id==="SFN/S128-003").num),4);
+    assert.equal(await b.evaluate(()=>players[side].hand.every(card=>card.id.startsWith("STS/"))),true);
+    assert.equal(await b.evaluate(()=>match.decks[side].cards.find(card=>card.id==="STS/W140-004").num),4);
     assert.doesNotMatch(await b.locator("#mulliganCards").innerText(),/HOST/);
     await $(a,"confirmMulligan").click();
     await a.getByText(/相手のマリガンを待っています/).first().waitFor();
