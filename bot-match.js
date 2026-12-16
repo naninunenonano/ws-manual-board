@@ -206,16 +206,15 @@ function botEffectCard(card,knownOwner){
     (mjsIs(card,"T17")&&players.some(board=>stellaStageSlot(board,card))?3:0);
   const keywords=def?.keywords??[];
   const extraKeywords=[];
-  if((knownOwner==null?[0,1]:[knownOwner]).some(p=>paletteMiuProtected(p,card)))extraKeywords.push("相手の効果に選ばれない");
+  if((knownOwner==null?[0,1]:[knownOwner]).some(p=>paletteMiuProtected(p,card)||paletteMiuMemoryProtected(p,card)))extraKeywords.push("相手の効果に選ばれない");
   if(!keywords.includes("ましろ色")&&paletteMemoryLinkName(card)){
     const linkOwner=knownOwner??players.findIndex(board=>zones.some(zone=>board[zone].some(entry=>entry.uid===card.uid)));
     if(linkOwner>=0&&paletteMashiroMemory(linkOwner))extraKeywords.push("リンク","ましろ色");
   }
-  return {uid:card.uid,cardNumber:card.id,faceUp:card.faceUp,orientation:card.orientation,name:def?.name??null,type,
+  return {uid:card.uid,cardNumber:card.id,faceUp:card.faceUp,orientation:card.orientation,name:def?.name??null,additionalName:paletteAdditionalName(card),type,
     level:memoryLevel||currentLevel,cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
     soul:card.botSoul??def?.stats?.soul??null,turnLevelBonus:card.turnLevelBonus??0,
-    traits:paletteIs(card,"005")&&players.some(board=>stellaStageSlot(board,card)?.startsWith("back"))?
-      [...new Set([...(traits??[]),"お弁当"])]:sfnActive(card,"sakuraMonster")?[...new Set([...(traits??[]),"怪獣"])]:traits,keywords:extraKeywords.length?[...new Set([...keywords,...extraKeywords])]:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
+    traits:paletteTraits(card,sfnActive(card,"sakuraMonster")?[...new Set([...(traits??[]),"怪獣"])]:traits,knownOwner),keywords:extraKeywords.length?[...new Set([...keywords,...extraKeywords])]:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
 }
 function botEffectBoard(p){
   const result=WSEffects.emptyBoard();
@@ -286,9 +285,15 @@ const paletteOthers=(p,source)=>stellaStage(p).filter(card=>card.uid!==source.ui
 function paletteMiuProtected(p,card){
   return paletteIs(card,"044")&&Boolean(stellaStageSlot(players[p],card))&&stellaStage(p).every(paletteAlly);
 }
+function paletteMiuMemoryProtected(p,card){
+  return sfnNamed(card,"みう")&&Boolean(stellaStageSlot(players[p],card))&&paletteMashiroMemory(p)&&
+    stellaStage(p).some(source=>source.uid!==card.uid&&paletteMarked(source,"054"));
+}
 function palettePower(p,card){
   if(!stellaStageSlot(players[p],card))return 0;
-  const partner=palettePartnerPower(p,card);
+  const stage=stellaStage(p);
+  if(!stage.some(source=>source.id.startsWith("OS14/")))return 0;
+  const partner=palettePartnerPower(p,card,stage)+paletteCommonPower(p,card,stage);
   if(paletteIs(card,"001"))return partner+(paletteOthers(p,card).length>=1?1500:0);
   if(paletteIs(card,"002"))return partner+(paletteOthers(p,card).length>=2?3000:0);
   if(paletteIs(card,"043"))return partner+(match.turn.player===p?3000:0);
@@ -394,7 +399,7 @@ function botStats(p,card){
   if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card)+palettePower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
-    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
+    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
 }
@@ -553,6 +558,7 @@ function botTriggeredActions(p,card,timing,context={}){
     &&(timing!=="on_own_climax_trigger"||item.id==="sfn-examiner-genau-trigger"||card.gainedAbilities?.includes(item.id))
     &&(!Object.hasOwn(paletteTriggeredConditions,item.id)||paletteTriggeredConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteRareConditions,item.id)||paletteRareConditions[item.id](p,card,context))
+    &&(!Object.hasOwn(paletteCommonConditions,item.id)||paletteCommonConditions[item.id](p,card,context))
     &&(item.id!=="palette-airi-run"||paletteAiriCanRun(p,card))
     &&(item.id!=="palette-konami-combo"||paletteKonamiComboReady(p))
     &&(item.id!=="palette-miushin-combo"||sfnFront(p,card)&&paletteOthers(p,card).length>0&&
@@ -587,6 +593,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(paletteCommonActions,effect.id))paletteCommonActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteRareActions,effect.id))paletteRareActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteActions,effect.id))paletteActions[effect.id](p,card,resume,context);
     else if(effect.id==="palette-airi-run")paletteAiriRun(p,card,resume);
@@ -661,6 +668,9 @@ function botTriggerIcons(p,card){
   if(paletteIs(card,"017"))for(const source of stellaStage(p)){
     if(paletteIs(source,"013"))icons.push("ソウル");
   }
+  if(paletteIs(card,"045")&&players[p].cx.some(cx=>botDefinition(cx)?.triggers?.includes("カムバック"))){
+    for(const source of stellaStage(p))if(source!==card&&paletteIs(source,"064"))icons.push("カムバック");
+  }
   if(navelIs(card,"072"))for(const c of stellaStage(p).filter(ally=>navelIs(ally,"067")))icons.push("ソウル");
   if(sbyIs(card,"W136-009")&&players[p].cx.some(cx=>sbyChoiceCx(p,cx)))return [...icons,"チョイス"];
   if(definition?.type!=="climax"||!icons.includes("トレジャー"))return icons;
@@ -671,7 +681,7 @@ function botTriggerIcons(p,card){
 function botResolveWind(p,done){
   const rival=players[1-p];
   const targets=botSlots.flatMap(slot=>rival[slot].map(card=>({slot,card}))).filter(({card})=>
-    card.faceUp&&!card.cx&&!navelProtectedMeryl(1-p,card)&&!paletteMiuProtected(1-p,card)&&!["event","climax"].includes(botDefinition(card)?.type)&&
+    card.faceUp&&!card.cx&&!navelProtectedMeryl(1-p,card)&&!paletteMiuProtected(1-p,card)&&!paletteMiuMemoryProtected(1-p,card)&&!["event","climax"].includes(botDefinition(card)?.type)&&
     !botDefinition(card)?.keywords?.includes("相手の効果に選ばれない"));
   if(!targets.length){done();return}
   function bounce({slot,card}){
@@ -1267,6 +1277,10 @@ function recordBotMovement(p,card,from,to){
   const text=movementLabel(from)+" → "+movementLabel(to)+(hidden?"（裏向き）":"");
   const entry=recordBotBattleAction(text,p,hidden?[]:[card]);
   if(to==="hand"&&publicZone(from))match.bot.latestRecovery=entry;
+  if(from==="waiting"&&to==="hand"&&isAutoRules()){
+    if(waitingBoard!==players)autoRuleCollectWaiting();
+    waitingAbilities.push(...paletteAngeRecovery(p,card));
+  }
 }
 function renderBotRecovery(){
   const host=document.getElementById("botRecovery"),entry=match.bot.latestRecovery;
@@ -1602,6 +1616,7 @@ function openBotAbility(){
     if(ability.brainstorm){activateBrainstorm(0,card,ability.brainstorm);return}
     if(ability.id==="replace-with-natsuka"){runBotActivatedAbility(done=>botReplaceWithNatsuka(0,card,done));return}
     if(stellaIs(card,"024")&&ability.id==="salvage"){runBotActivatedAbility(done=>stellaKanacheSalvage(0,card,done));return}
+    if(Object.hasOwn(paletteCommonActions,ability.id)){runBotActivatedAbility(done=>paletteCommonActions[ability.id](0,card,done));return}
     if(Object.hasOwn(paletteRareActions,ability.id)){runBotActivatedAbility(done=>paletteRareActions[ability.id](0,card,done));return}
     if(Object.hasOwn(paletteActions,ability.id)){runBotActivatedAbility(done=>paletteActions[ability.id](0,card,done));return}
     if(Object.hasOwn(personaActions,ability.id)){runBotActivatedAbility(done=>personaActions[ability.id](0,card,done));return}

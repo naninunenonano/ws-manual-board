@@ -389,7 +389,7 @@ function oshiAquaCover(p,target,done){
 }
 
 function oshiCanMove(card){
-  return !(isAutoRules()&&(card?.oshiLockedUntil>=match.turn.number||botDefinition(card)?.cannotMove));
+  return !(isAutoRules()&&(card?.oshiLockedUntil>=match.turn.number||sfnActive(card,"paletteMovementLock")||botDefinition(card)?.cannotMove));
 }
 
 const oshiExperience=p=>players[p].level.reduce((sum,card)=>sum+oshiLevel(card),0);
@@ -905,7 +905,7 @@ function oshiRrDamageCancel(target,source,result,done){
   const battle=autoRuleFrontBattle?.[target];
   const defender=battle&&board[battle.slot].find(card=>card.uid===battle.uid);
   const attackerSlot=stellaStageSlot(players[owner],source);
-  const actions=[...autoRuleCeliaCancelActions(owner,source),...paletteMiushinHealActions(owner,source)];
+  const actions=[...autoRuleCeliaCancelActions(owner,source),...paletteMiushinHealActions(owner,source),...paletteAiriCancel(owner,source)];
   if(sfnActive(source,"oshiKanaCancel")&&!sfnActive(source,"oshiKanaCancelUsed")){
     sfnApply(source,"oshiKanaCancelUsed");
     actions.push({label:"“B小町”有馬かな・キャンセル時追撃",run:next=>
