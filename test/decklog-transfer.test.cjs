@@ -8331,3 +8331,271 @@ test("瓜生新吾はストックの兄妹から恋人へ 桜乃を手札と交�
   page.run('match.turn.player=1; setTurnPhase("climax")');
   assert.equal(page.run('botStats(1,shingo).power'),1500);
 });
+
+async function launchPaletteCommon(){
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(number,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+number});
+    own.deck.push(card("001","own-reserve"));
+    opponent.deck.push(card("001","rival-reserve"));
+  `);
+  return page;
+}
+
+test("ぱれっとの通常100種と各色のCをデッキに採用できる",()=>{
+  const {cards}=require("../card-data/catalog.json");
+  const palette=cards.filter(card=>card.title==="ぱれっと");
+  assert.equal(palette.length,100);
+  assert.deepEqual(palette.filter(card=>card.catalogOnly).map(card=>card.cardNumber),[]);
+  assert.deepEqual(["黄","緑","赤","青"].map(color=>palette.filter(card=>card.color===color).length),[18,23,32,27]);
+});
+
+test("男性恐怖症 美桜はマーカーで応援と《涙》を得てレベルアップで解除する",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const mio=palette("010","mio"), ally=palette("002","ally");
+    opponent.back0.push(mio);
+    opponent.front0.push(ally);
+    opponent.waiting.push(palette("021","yuma"));
+    runRuleOperation(done=>paletteCommonActions["palette-c-gender-marker"](1,mio,done));
+  `);
+  assert.equal(page.run("botStats(1,ally).power"),3500);
+  assert.ok(page.run('botEffectCard(mio).traits.includes("涙")'));
+  page.run(`
+    opponent.clock.push(...Array.from({length:7},(_,i)=>card("001","clock-"+i)));
+    runRuleOperation(done=>openMandatoryLevel(1,done));
+  `);
+  assert.equal(page.run("botStats(1,ally).power"),2500);
+  assert.ok(page.run('opponent.waiting.some(card=>card.uid==="yuma")'));
+});
+
+test("プールでのひととき こなみは3色で回収し、2色以下なら公開した札を山札に残す",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const konami=palette("025","konami");
+    opponent.front0.push(konami);
+    opponent.deck.push(palette("042","red"),palette("076","blue"),palette("001","yellow"));
+    runRuleOperation(done=>botDispatch(konami,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.map(card=>card.uid).join()'),"yellow");
+  assert.equal(page.run('opponent.waiting.map(card=>card.uid).sort().join()'),"blue,red");
+  page.run(`
+    opponent.deck.push(palette("001","yellow-1"),palette("001","yellow-2"),palette("042","red-2"));
+    runRuleOperation(done=>botDispatch(konami,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run('opponent.deck.slice(-3).map(card=>card.uid).join()'),"yellow-1,yellow-2,red-2");
+});
+
+test("こなみの後列フロントアタックは後列だけをリバースし、大活躍があれば中央に向かう",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const konami=palette("036","konami");
+    own.front1.push(konami);
+    own.deck.push(card("001","trigger"));
+    opponent.deck.push(card("001","damage"));
+    opponent.back0.push(card("001","rear"));
+    opponent.front1.push(card("001","standout"));
+    const center=opponent.front1[0];
+    sfnApply(center,"greatPerformance");
+  `);
+  assert.equal(page.run('paletteRearAttackSlots(0,"front1",konami).length'),0);
+  assert.equal(page.run('autoRuleBotAttackPlan(0,"front1").target.uid'),"standout");
+  page.run(`
+    delete center.frierenUntil;
+    setTurnPhase("attack");
+    autoRuleAttack(0,"front1","konami","front","back0");
+  `);
+  assert.equal(page.run("opponent.back0[0].orientation"),180);
+  assert.equal(page.run("center.orientation"),0);
+});
+
+test("策に溺れる アンジェは相手のキャラ回収にターン1回だけ反応する",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    opponent.back0.push(palette("038","ange"));
+    opponent.deck.push(card("001","unused"),card("001","stock"));
+    own.waiting.push(card("001","first"),card("001","second"));
+    runRuleOperation(done=>{botMove(own,"waiting",0,"hand");botMove(own,"waiting",0,"hand");done()});
+  `);
+  assert.equal(page.run('opponent.stock.map(card=>card.uid).join()'),"stock");
+});
+
+test("子供扱いされたくない みうはクロックを支払い紗凪を実際の防御キャラにする",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    own.front0.push(palette("036","attacker"));
+    own.deck.push(card("001","trigger"));
+    opponent.deck.push(card("001","damage"));
+    opponent.front2.push(palette("052","miu"));
+    opponent.hand.push(palette("062","sana"));
+    setTurnPhase("attack");
+    autoRuleAttack(0,"front0","attacker","front");
+  `);
+  assert.ok(page.run('opponent.clock.some(card=>card.uid==="miu")'));
+  assert.equal(page.run('opponent.front2[0].uid'),"sana");
+  assert.equal(page.run('botStats(1,opponent.front2[0]).power'),7000);
+  assert.equal(page.run('own.front0[0].orientation'),180);
+});
+
+test("マーカーと記憶で他のみうを守り、相手に与えた2ストックアンコールは付与元が離れると消える",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const protect=palette("054","protect"),grant=palette("053","grant");
+    const miu=palette("052","miu"),rival=card("001","rival");
+    own.back0.push(protect);
+    own.back1.push(grant);
+    own.front0.push(miu);
+    opponent.front0.push(rival);
+    own.memory.push(palette("097","memory"));
+  `);
+  assert.equal(page.run("stellaCanTarget(miu)"),true);
+  page.run('protect.markers=[{card:palette("076","shingo"),faceUp:true}]');
+  assert.equal(page.run("stellaCanTarget(miu)"),false);
+  assert.equal(page.run("stellaCanTarget(protect)"),true);
+  assert.equal(page.run("autoRuleStockEncoreCost(1,rival)"),2);
+  page.run('stellaMove(own,"back1",grant,"waiting")');
+  assert.equal(page.run("autoRuleStockEncoreCost(1,rival)"),3);
+});
+
+test("結子と理央は指定名を強化し、紗凪への扉アイコンは自分のCX置場の扉を参照する",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const miu=palette("052","miu"),sana=palette("045","sana");
+    own.back0.push(palette("061","yuiko"));
+    own.back1.push(palette("064","assist"));
+    own.front0.push(miu);
+    own.front2.push(sana);
+    own.front1.push(palette("060","rio"));
+  `);
+  assert.equal(page.run("botStats(0,miu).power"),1500);
+  assert.ok(page.run('botEffectCard(miu).traits.includes("上手いキスの仕方")'));
+  assert.equal(page.run("botStats(0,sana).soul"),3);
+  assert.equal(page.run('botTriggerIcons(0,sana).includes("カムバック")'),false);
+  page.run('own.cx.push(palette("070","door",true))');
+  assert.equal(page.run('botTriggerIcons(0,sana).includes("カムバック")'),true);
+  assert.equal(page.run('botTriggerIcons(0,palette("042","other")).includes("カムバック")'),false);
+});
+
+test("TOP3独占 紗凪はBotのクロックドローを止め、ティナはイベントと助太刀のプレイを止める",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    opponent.front0.push(palette("068","sana"));
+    opponent.hand.push(palette("012","backup"));
+    match.turn.player=1;
+    match.turn.phase="clock";
+    autoRuleBotStep();
+  `);
+  assert.equal(page.run("match.turn.phase"),"main");
+  assert.equal(page.run("opponent.clock.length"),0);
+  assert.equal(page.run("opponent.hand.length"),1);
+  page.run(`
+    opponent.back0.push(palette("085","tina"));
+    opponent.level.push(palette("076","level1"),palette("082","level2"));
+    opponent.stock.push(card("001","stock"));
+    const attacker=palette("036","attacker");
+    runRuleOperation(done=>autoRuleCounter(1,attacker,opponent.front0[0],done));
+  `);
+  assert.equal(page.run("opponent.hand.length"),1);
+  assert.match(page.run('autoRuleLegalPlay(1,palette("097","event"),"main","event")'),/ティナ/);
+});
+
+test("桜乃のマーカーと記憶は桜乃だけの色条件を免除し、相手への移動制限はターン終了で切れる",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const sakuno=palette("083","support"),other=palette("088","other"),yuri=palette("092","yuri");
+    opponent.back0.push(sakuno);
+    opponent.level.push(palette("042","red"));
+    opponent.stock.push(card("001","stock1"),card("001","stock2"));
+    match.turn.player=1;
+    match.turn.phase="main";
+  `);
+  assert.match(page.run('autoRuleLegalPlay(1,other,"main","character")'),/色/);
+  page.run(`
+    opponent.memory.push(palette("097","memory"));
+    sakuno.markers=[{card:palette("076","shingo"),faceUp:true}];
+  `);
+  assert.equal(page.run('autoRuleLegalPlay(1,other,"main","character")'),"");
+  assert.match(page.run('autoRuleLegalPlay(1,yuri,"main","character")'),/レベル/);
+  page.run(`
+    own.front0.push(yuri);
+    const source=palette("086","source");
+    opponent.front0.push(source);
+    runRuleOperation(done=>botDispatch(source,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run("oshiCanMove(yuri)"),false);
+  page.run("match.turn.number++");
+  assert.equal(page.run("oshiCanMove(yuri)"),false);
+  page.run("match.turn.number++");
+  assert.equal(page.run("oshiCanMove(yuri)"),true);
+});
+
+test("コタローのチェンジは手札に戻り、真の姿の登場時効果も解決する",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const kotaro=palette("089","kotaro"),real=palette("095","real"),victim=card("001","victim");
+    opponent.front0.push(kotaro);
+    opponent.waiting.push(real);
+    opponent.hand.push(palette("042","sana"),palette("076","shingo"),palette("083","sakuno"));
+    opponent.stock.push(card("001","stock1"),card("001","stock2"));
+    own.front0.push(victim);
+    match.turn.player=1;
+    setTurnPhase("climax");
+  `);
+  assert.equal(page.run('opponent.front0[0].uid'),"real");
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("own.front0.length"),0);
+  assert.equal(page.run('own.deck.at(-1).uid'),"victim");
+});
+
+test("夕莉は悠真をマーカーにするとパワーとソウルを得てカード名も追加される",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const yuri=palette("092","yuri");
+    opponent.front0.push(yuri);
+    opponent.waiting.push(palette("021","yuma"));
+    runRuleOperation(done=>botDispatch(yuri,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run("botStats(1,yuri).power"),10500);
+  assert.equal(page.run("botStats(1,yuri).soul"),2);
+  assert.ok(page.run('sfnNamed(yuri,"手錠で急接近 夕莉＆悠真")'));
+  assert.ok(page.run('sfnNamed(yuri,"夕莉")'));
+});
+
+test("紗凪と桜乃の防御時能力は実際のバトル相手を強化し、桜乃はターン中に《嘘》を失う",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    own.front0.push(palette("036","attacker"));
+    own.deck.push(card("001","trigger"));
+    opponent.deck.push(card("001","damage"));
+    opponent.front2.push(palette("054","miu"));
+    opponent.back0.push(palette("062","sana"));
+    const sakuno=palette("088","sakuno");
+    opponent.back1.push(sakuno);
+    opponent.hand.push(palette("070","door",true));
+    opponent.front1.push(palette("042","ally"));
+    const basePower=botStats(1,opponent.front2[0]).power;
+    setTurnPhase("attack");
+    autoRuleAttack(0,"front0","attacker","front");
+  `);
+  assert.ok(page.run('opponent.waiting.some(card=>card.uid==="sana")'));
+  assert.equal(page.run("botStats(1,opponent.front2[0]).power-basePower"),5500);
+  assert.equal(page.run('botEffectCard(sakuno).traits.includes("嘘")'),false);
+});
+
+test("別れの言葉 夕莉は悠真をコストに山札上を加え、自身が離れてもアンコール開始時に悠真を回収する",async()=>{
+  const page=await launchPaletteCommon();
+  page.run(`
+    const yuri=palette("087","yuri"),yuma=palette("021","yuma");
+    opponent.front0.push(yuri);
+    opponent.back0.push(yuma);
+    opponent.deck.push(palette("001","top"));
+    match.turn.player=1;
+    runRuleOperation(done=>botDispatch(yuri,"on_attack",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.map(card=>card.uid).join()'),"top");
+  page.run(`
+    stellaMove(opponent,"front0",yuri,"waiting");
+    runRuleOperation(done=>autoRuleDispatchBoard(1,"at_encore_start",done));
+  `);
+  assert.equal(page.run('opponent.hand.map(card=>card.uid).join()'),"top,yuma");
+});
