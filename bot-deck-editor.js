@@ -158,7 +158,7 @@ const connectDeckBuilder=(()=>{
   }
   const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
   const groups=deck=>new Set(Object.keys(deck).map(titleCode));
-  const titles={ORG:"オリジナル1",STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software",CCS:"カードキャプターさくら",PRD:"アニメ プリンセスコネクト！Re:Dive",THP:"東方Project",GBF:"グランブルーファンタジー",MJS:"魔法少女ノ魔女裁判"};
+  const titles={ORG:"オリジナル1",STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software",OS14:"ぱれっと",CCS:"カードキャプターさくら",PRD:"アニメ プリンセスコネクト！Re:Dive",THP:"東方Project",GBF:"グランブルーファンタジー",MJS:"魔法少女ノ魔女裁判"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
   function showDeckTitle(deck){
@@ -216,7 +216,8 @@ const connectDeckBuilder=(()=>{
       const allIds=variants(card);
       const ids=adopted?allIds.filter(id=>deck[id]>0):allIds;
       const row=document.createElement("li");
-      let selectedId=ids.find(id=>currentDeck()[id])??card.cardNumber;
+      const palettePreview=titleCode(card.cardNumber)==="OS14"&&ids.find(id=>retailImageUrl(id));
+      let selectedId=ids.find(id=>deck[id])||(palettePreview||card.cardNumber);
       let previewId;
       row.className="bot-deck-card-row";
       const label=document.createElement("div");
@@ -360,6 +361,12 @@ const connectDeckBuilder=(()=>{
       if(!counts){
         cards=botCatalog.cards.filter(card=>Object.hasOwn(titles,card.cardNumber.split("/")[0])).sort((a,b)=>
           Number(a.type==="climax")-Number(b.type==="climax")||a.cardNumber.localeCompare(b.cardNumber));
+        if(cards.some(card=>titleCode(card.cardNumber)==="OS14")){
+          const option=document.createElement("option");
+          option.value="OS14";
+          option.textContent=titles.OS14;
+          titleFilter.append(option);
+        }
         copyLimitGroups.clear();
         for(const card of cards){
           if(!card.copyLimitGroup)continue;

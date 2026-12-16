@@ -623,6 +623,10 @@ const cardLaboFiles={
 };
 
 function officialImageUrl(id){
+  const palettePrint=String(id).trim().match(/^OS14\/R14-(\d{3}[A-Z0-9]*)$/i);
+  if(palettePrint){
+    return "https://ws-rose.com/wordpress/wp-content/images/cardlist/os14/r14/os14_r14_"+palettePrint[1].toLowerCase()+".png";
+  }
   const match=String(id).trim().match(/^([A-Za-z]+)\/([A-Za-z]+\d+)-([A-Za-z0-9]+)$/);
   if(!match)return null;
   const [,title,set,number]=match.map(part=>part.toLowerCase());
@@ -641,6 +645,85 @@ function cardLaboImageUrl(id){
 
 // Exact scans for printings with special filenames or alternate sources.
 const alternateImageUrls=Object.freeze({
+  "OS14/R14-001OFR":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/3/a/3aa4d3b3.png",
+  "OS14/R14-001SSP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/b/0/b069ed04.png",
+  "OS14/R14-002SP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/e/a/eafa9489.png",
+  "OS14/R14-003":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/f/c/fc70c9db.png",
+  "OS14/R14-004":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/5/45616c19.png",
+  "OS14/R14-006":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/b/9/b9dfafae.png",
+  "OS14/R14-007":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/e/6/e6ab1b1f.png",
+  "OS14/R14-008":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/9/2/92e4177d.png",
+  "OS14/R14-011":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/3/c/3cdca041.png",
+  "OS14/R14-012":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/3/3/3392ba02.png",
+  "OS14/R14-013":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/1/3/1393a7e2.png",
+  "OS14/R14-014":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/b/ab85b7ad.png",
+  "OS14/R14-015":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/2/e/2e6d1e85.png",
+  "OS14/R14-016":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/e/d/eda48421.png",
+  "OS14/R14-018":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/5/6/56c477a0-s.png",
+  "OS14/R14-019SSP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/e/e/ee5cf1ab.png",
+  "OS14/R14-020SP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/f/f/ffcad7b5.png",
+  "OS14/R14-021":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/0/9/09f00e6f.png",
+  "OS14/R14-022":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/2/2/22303813.png",
+  "OS14/R14-023SP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/a/4a55cf6f.png",
+  "OS14/R14-024":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/5/f/5f719efd.png",
+  "OS14/R14-025":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/b/2/b222dabe.png",
+  "OS14/R14-027":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/a/4a24f3b3.png",
+  "OS14/R14-029":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/5/8/589d872a.png",
+  "OS14/R14-030":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/6/a6028af5.png",
+  "OS14/R14-031S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/0/f/0f8735aa.png",
+  "OS14/R14-032":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/e/ae04eb3a.png",
+  "OS14/R14-036":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/7/9/797f3d8d.png",
+  "OS14/R14-037":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/c/f/cf5eb1fe.png",
+  "OS14/R14-038":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/f/5/f5d67f4a.png",
+  "OS14/R14-039":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/5/7/57c54cdf-s.png",
+  "OS14/R14-040":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/6/a644891b-s.png",
+  "OS14/R14-041S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/f/8/f811d917-s.png",
+  "OS14/R14-042SEC":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/6/e/6e58ea2f.png",
+  "OS14/R14-043SSP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/8/1/81de11f2.png",
+  "OS14/R14-044SEC":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/2/3/234e7f48.png",
+  "OS14/R14-045SSP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/4/444190cf.png",
+  "OS14/R14-046":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/6/3/636fbdbc.png",
+  "OS14/R14-047SP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/8/f/8f02abbd.png",
+  "OS14/R14-048":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/5/e/5ebd9c31.png",
+  "OS14/R14-049S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/1/a1bf14b4.png",
+  "OS14/R14-050S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/c/3/c3a0231f.png",
+  "OS14/R14-052":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/e/e/ee6647fc.png",
+  "OS14/R14-052S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/4/a4ec1508.png",
+  "OS14/R14-053":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/9/e/9e75a744.png",
+  "OS14/R14-053S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/c/4cc294f2.png",
+  "OS14/R14-054":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/f/4/f4985e0b.png",
+  "OS14/R14-056S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/c/d/cd431484.png",
+  "OS14/R14-057":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/1/7/17398f6a.png",
+  "OS14/R14-059":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/a/4a3d1d2b.png",
+  "OS14/R14-062":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/f/0/f064db84.png",
+  "OS14/R14-064":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/d/4dd02f59.png",
+  "OS14/R14-065":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/d/b/db5dfb5c.png",
+  "OS14/R14-067":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/0/c/0cc5f2cd.png",
+  "OS14/R14-068":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/c/d/cde7b1ee.png",
+  "OS14/R14-069":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/0/a/0a68d578.png",
+  "OS14/R14-070":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/7/c/7c54cfc0-s.png",
+  "OS14/R14-071S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/e/3/e34975ca-s.png",
+  "OS14/R14-072":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/1/412f4724-s.png",
+  "OS14/R14-073":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/d/ad826a4d-s.png",
+  "OS14/R14-074SP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/3/6/36847bd1.png",
+  "OS14/R14-075OFR":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/1/0/109a4342.png",
+  "OS14/R14-076":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/a/4a15729a.png",
+  "OS14/R14-077":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/d/3/d397bc45.png",
+  "OS14/R14-078":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/0/9/09f2f0c5.png",
+  "OS14/R14-079SP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/c/3/c3e2babe.png",
+  "OS14/R14-081":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/e/2/e27c0c63.png",
+  "OS14/R14-082":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/c/9/c9fe6119.png",
+  "OS14/R14-087":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/5/f/5f7082c6.png",
+  "OS14/R14-089":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/9/a/9a8a80ee.png",
+  "OS14/R14-090SP":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/b/0/b00674a2.png",
+  "OS14/R14-092":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/b/9/b988dcf1.png",
+  "OS14/R14-093":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/3/9/39ed3c97.png",
+  "OS14/R14-094":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/d/9/d92ecf29.png",
+  "OS14/R14-095":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/6/2/621c250f.png",
+  "OS14/R14-096":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/5/a/5a6e4356.png",
+  "OS14/R14-098S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/a/5/a570dd5b-s.png",
+  "OS14/R14-099S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/3/b/3b30aadb-s.png",
+  "OS14/R14-100S":"https://livedoor.blogimg.jp/nokubuta-ws/imgs/4/4/44ea4bcf-s.png",
   "MJS/S137-P01S":"https://img.colekana.com/h2vgykdc5j.jpg?v=1793770392",
   "MJS/S137-T01":"https://img.colekana.com/vr4bpgm8dy.jpg?v=1796742782",
   "MJS/S137-T01S":"https://img.colekana.com/r92b7tkkjx.jpg?v=1796742746",
@@ -1182,7 +1265,7 @@ function personaDigitalImageUrl(id){
 }
 
 function isKnownClimaxImage(id){
-  return /^(?:MJS\/S137-T(?:09|18|19)|GBF\/S134-(?:021|022|023|024|051|052|053|054|084|085|086|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|128|129|130|131|132|T14|T15)|THP\/S130-(?:025|026|027|028|056|057|058|083|084|085|086|087|088|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|P06|P16|P3[3-7]|T11|T22)|PRD\/W100-(?:022|023|024|053|054|055|078|079|107|108|109|110)|PRD\/W84-(?:025|026|027|051|052|053|054|080|081|082|108|109|110|T11|T12|T20)|CCS\/W113-(?:023|024|025|047|048|049|071|072|073|098|099|100)|CCS\/W66-(?:023|024|025|050|051|052|072|073|074|098|099|100|T10|T19|T20)|OS11\/R11-(?:02[5-7]|049|05[01]|07[5-7]|09[89]|100)|OS10\/R10-(?:02[4-7]|04[7-9]|07[4-6]|099|10[01]|P0[3-7]S)|ALL\/S127-(?:02[46]|069)|SBY\/W136-02[23]|PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T(?:09|10|20)|S(?:108|128)-(?:02[2-4]|04[45]|06[7-9]|070|10[89]|11[01])|S136-(?:02[2-5]|049|050|07[45]|09[7-9]|100))|OSK\/(?:S107-(?:03[0-3]|06[2-5]|09[7-9]|100|T11|T12|T20)|S121-(?:02[3-6]|06[1-4]|09[7-9]|10[01])|S133-(?:02[3-6]|05[7-9]|060|09[7-9]|100|10[5-8]))|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
+  return /^(?:MJS\/S137-T(?:09|18|19)|GBF\/S134-(?:021|022|023|024|051|052|053|054|084|085|086|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|128|129|130|131|132|T14|T15)|THP\/S130-(?:025|026|027|028|056|057|058|083|084|085|086|087|088|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124|125|126|127|P06|P16|P3[3-7]|T11|T22)|PRD\/W100-(?:022|023|024|053|054|055|078|079|107|108|109|110)|PRD\/W84-(?:025|026|027|051|052|053|054|080|081|082|108|109|110|T11|T12|T20)|CCS\/W113-(?:023|024|025|047|048|049|071|072|073|098|099|100)|CCS\/W66-(?:023|024|025|050|051|052|072|073|074|098|099|100|T10|T19|T20)|OS14\/R14-(?:017|018|039|040|041|070|071|072|073|098|099|100)|OS11\/R11-(?:02[5-7]|049|05[01]|07[5-7]|09[89]|100)|OS10\/R10-(?:02[4-7]|04[7-9]|07[4-6]|099|10[01]|P0[3-7]S)|ALL\/S127-(?:02[46]|069)|SBY\/W136-02[23]|PRS\/S138-09[46]|STS\/W140-(?:03[1-4]|06[4-7]|09[7-9]|100|T11|T20)|SFN\/(?:S108-T(?:09|10|20)|S(?:108|128)-(?:02[2-4]|04[45]|06[7-9]|070|10[89]|11[01])|S136-(?:02[2-5]|049|050|07[45]|09[7-9]|100))|OSK\/(?:S107-(?:03[0-3]|06[2-5]|09[7-9]|100|T11|T12|T20)|S121-(?:02[3-6]|06[1-4]|09[7-9]|10[01])|S133-(?:02[3-6]|05[7-9]|060|09[7-9]|100|10[5-8]))|AOH\/W127-0(?:25|58))[A-Z]*$/i.test(String(id));
 }
 
 function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){

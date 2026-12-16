@@ -7785,3 +7785,20 @@ test("戦う覚悟セリアの3ルックはレベル1以上のイベントを加
   assert.equal(page.run('own.waiting.map(c=>c.uid).join()'),"zero,cx,event");
   assert.equal(page.run('own.deck.at(-1).uid'),"fourth");
 });
+
+test("ぱれっとの通常100種をデッキ作成に表示し、効果未実装中は採用できない",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  const filter=page.get("builderTitleFilter");
+  assert.ok(filter.children.some(option=>option.value==="OS14"&&option.textContent==="ぱれっと"));
+  filter.value="OS14";
+  filter.onchange();
+  const rows=page.get("botDeckCardRows").children;
+  assert.equal(rows.length,100);
+  const row=rows.find(entry=>entry.children[0].textContent==="秋夜の出会い 愛理");
+  const editions=row.children[0].children.find(child=>child.value==="OS14/R14-001OFR");
+  assert.deepEqual(editions.children.map(option=>option.value),["OS14/R14-001","OS14/R14-001OFR","OS14/R14-001SSP"]);
+  assert.equal(row.children[1].children[2].disabled,true);
+  assert.match(page.run('cardImageUrl("OS14/R14-001OFR")'),/^https:\/\/livedoor\.blogimg\.jp\//);
+  assert.ok(page.run('isKnownClimaxImage("OS14/R14-100S")'));
+});
