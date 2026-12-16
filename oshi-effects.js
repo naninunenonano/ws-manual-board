@@ -28,7 +28,7 @@ function oshiStandby(p,done){
   const board=players[p];
   const candidates=board.waiting.filter(card=>botDefinition(card)?.type==="character"&&
     botEffectCard(card).level<=board.level.length+1);
-  if(p===1)candidates.sort((a,b)=>botEffectCard(b).level-botEffectCard(a).level);
+  if(isBotControlled(p))candidates.sort((a,b)=>botEffectCard(b).level-botEffectCard(a).level);
   stellaChoose(p,"スタンバイ・控え室から登場させるキャラ",candidates,card=>{
     if(!card){done();return}
     function place(slot){
@@ -39,7 +39,7 @@ function oshiStandby(p,done){
       entrant.orientation=90;
       botStageEntry(p,entrant,"waiting",()=>resolveBoardRules(p,done));
     }
-    if(p===1){
+    if(isBotControlled(p)){
       const slot=botSlots.find(zone=>!board[zone].length);
       if(slot)place(slot);
       else done();
@@ -62,7 +62,7 @@ function oshiRubyTop(p,done){
     if(discard)stellaMove(board,"deck",top,"waiting");
     resolveBoardRules(p,done);
   }
-  if(p===1){move(!botTriggerIcons(p,top).length);return}
+  if(isBotControlled(p)){move(!botTriggerIcons(p,top).length);return}
   const body=showResolution("山札の上を確認",[top]);
   deckButton(body,"山札の上に戻す",()=>{closeResolution();move(false)});
   deckButton(body,"控え室に置く",()=>{closeResolution();move(true)});
@@ -246,7 +246,7 @@ const oshiAdditionalActions={
       done();
     }
     function burn(){botAbilityDamage(1-p,1,()=>oshiTopTake(p,oshiAlly,done),card)}
-    if(p===1){if(board.clock.length>=2)heal();else burn();return}
+    if(isBotControlled(p)){if(board.clock.length>=2)heal();else burn();return}
     const body=showResolution("有馬かな・解決する効果",[card]);
     deckButton(body,"クロックの上をストックへ",()=>{closeResolution();heal()});
     deckButton(body,"1ダメージと山札上の公開",()=>{closeResolution();burn()});
@@ -450,7 +450,7 @@ function oshiKanaLookTwo(p,done){
 
 function oshiSlotOptions(p,title,slots,done){
   if(!slots.length){done(null);return}
-  if(p===1||slots.length===1){done(slots[0]);return}
+  if(isBotControlled(p)||slots.length===1){done(slots[0]);return}
   const body=showResolution(title,[]);
   for(const slot of slots)deckButton(body,labels[slot],()=>{closeResolution();done(slot)});
 }
@@ -632,7 +632,7 @@ function oshiLookActors(p,max,limit,filter,done){
 function oshiPayTwo(p,done,{prefer=()=>false}={}){
   const board=players[p];
   if(board.hand.length<2){done(false);return}
-  const choices=[...board.hand].sort((a,b)=>p===1?
+  const choices=[...board.hand].sort((a,b)=>isBotControlled(p)?
     (Number(prefer(b))-Number(prefer(a))||
       Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b))):0);
   sfnChooseMany(p,"コストで捨てる手札を2枚選ぶ",choices,2,picks=>{
@@ -853,7 +853,7 @@ Object.assign(oshiTournamentActions,{
     const board=players[p],slot=stellaStageSlot(board,source);
     const isRuby=card=>oshiIs(card,"S133-030");
     const rubyInWaiting=board.waiting.some(isRuby);
-    if(!slot||p===1&&!rubyInWaiting&&!board.hand.some(isRuby)){done();return}
+    if(!slot||isBotControlled(p)&&!rubyInWaiting&&!board.hand.some(isRuby)){done();return}
     function revealMemory(){
       stellaChoose(p,"表にする思い出",board.memory.filter(card=>!card.faceUp),card=>{
         if(card)card.faceUp=true;
@@ -894,7 +894,7 @@ Object.assign(oshiTournamentActions,{
       ["手札の《芸能界》を捨てて2ダメージと回復",()=>oshiHandCost(p,0,oshiAlly,paid=>
         paid?botAbilityDamage(1-p,2,()=>oshiRrHeal(p,source,done),source):done())]
     ];
-    if(p===1&&board.hand.length<3&&board.waiting.some(oshiIsCharacter))options.unshift(options.splice(1,1)[0]);
+    if(isBotControlled(p)&&board.hand.length<3&&board.waiting.some(oshiIsCharacter))options.unshift(options.splice(1,1)[0]);
     sfnChoice(p,"Happy Summer ルビーのCXコンボ",options,done);
   }
 });
@@ -1490,7 +1490,7 @@ function oshiRareAttackActions(p,attacker){
 function oshiTopToEither(p,owner,done){
   const board=players[owner],card=board.deck.at(-1);
   if(!card){done();return}
-  if(p===1){
+  if(isBotControlled(p)){
     if(owner!==p&&!card.cx)stellaMove(board,"deck",card,"deck","bottom");
     done();return;
   }
@@ -1510,7 +1510,7 @@ function oshiRareTriggerActions(p,attacker,trigger){
         (source.markers??=[]).push({card,faceUp:false});
         resolveBoardRules(p,next);
       }
-      if(p===1){place();return}
+      if(isBotControlled(p)){place();return}
       const body=showResolution("マーカーに置く山札のカード",[card]);
       deckButton(body,"裏向きに置く",()=>{closeResolution();place()});
     })
@@ -1791,7 +1791,7 @@ function oshiDateAquaDeploy(p,source,done){
       deckButton(body,remaining+"ストックを払う",()=>{closeResolution();pay()});
     deckButton(body,"キャンセル",()=>{closeResolution();done()});
   }
-  if(p===1){
+  if(isBotControlled(p)){
     spent.push(...markers.slice(0,oshiDateAquaCost));
     pay();
   }else choosePayment();

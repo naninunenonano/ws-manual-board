@@ -569,7 +569,7 @@ function autoRuleLuminaliaCount(p){
 }
 function autoRuleLuminalia(p,done){
   const board=players[p],candidates=stellaStage(p).filter(sfnCharacter);
-  if(p===1)candidates.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b))||
+  if(isBotControlled(p))candidates.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b))||
     Number(b.orientation===180)-Number(a.orientation===180));
   stellaChoose(p,"ルミナリア・コストで控え室に置くキャラ",candidates,paid=>{
     if(!paid){done();return}
@@ -680,7 +680,7 @@ function autoRuleDraw(p){
   runRuleOperation(done=>autoRuleDispatchBoard(1-p,"at_opponent_draw_start",()=>autoRuleDispatchBoard(p,"at_draw_start",()=>{
     botRevealTop(p,card=>{card.faceUp=true;players[p].hand.push(card)},found=>{
       match.turn.drawPending=false;
-      if(found)autoRuleLog((p===0?"自分":"Bot")+"が1枚ドロー");
+      if(found)autoRuleLog(botPlayerLabel(p)+"が1枚ドロー");
       done();
     });
   })));
@@ -704,7 +704,7 @@ function autoRuleAdvanceEncore(){
   match.encore={actor:actor??turn,step:actor===undefined?"complete":"choose"};
 }
 function autoRuleBeforeTurnEnd(){
-  if(players[0].hand.length>7)endHandConfirmation();
+  if(players[match.turn.player].hand.length>7)endHandConfirmation();
   else finishEndTurn();
 }
 function autoRuleOpposite(zone){return "front"+(2-Number(zone.slice(-1)))}
@@ -836,8 +836,8 @@ function autoRuleCounter(p,attacker,target,done){
     if(backup)botDispatch(card,"on_backup_used",()=>gbfActives(p,()=>autoRuleResolveWaiting(done)),p,{attacker,defender:target});
     else done();
   }
-  if(p===1){play(candidates[0]);return}
-  const body=showResolution("カウンター",[target]);
+  if(isBotControlled(p)){play(candidates[0]);return}
+  const body=showResolution(soloChoiceTitle(p,"カウンター"),[target]);
   for(const card of candidates)effectCardButton(body,card,botCardInfo(card).name+"を使う",()=>{closeResolution();play(card)});
   deckButton(body,"使わない",()=>{closeResolution();done()});
 }
@@ -851,7 +851,7 @@ function matchesPracticeTrait(card,trait){
 function autoRuleReorderTop(p,done,chooseCount=false){
   const deck=players[p].deck;
   if(!deck.length){done();return}
-  if(p===1){done();return}
+  if(isBotControlled(p)){done();return}
   function look(top){
     if(!top.length){done();return}
     const body=showResolution("山札の上"+top.length+"枚（1番が一番上）",top,effectChoiceImageUrl);
@@ -881,7 +881,7 @@ function autoRuleClockSearch(p,card,effect,done){
       botGuide(card,effect,done,p,false,{clockSearchPaid:true});
     });
   }
-  if(p===1){pay();return}
+  if(isBotControlled(p)){pay();return}
   const body=showResolution(effect.category,[]);
   deckButton(body,stock+"ストック払う",()=>{closeResolution();pay()});
   deckButton(body,"払わない",()=>{closeResolution();done()});
@@ -904,7 +904,7 @@ function autoRuleLookTop(p,max,label,targetLabel,matches,done){
       autoRuleLog(label+"で"+n+"枚確認"+(chosen?"・"+botCardInfo(chosen).name+"を手札へ":"・手札に加えない"));
       resolveBoardRules(p,done);
     }
-    if(p===1){finish(viewed.find(matches));return}
+    if(isBotControlled(p)){finish(viewed.find(matches));return}
     const result=showResolution(label+"・"+targetLabel+"を1枚まで選ぶ",[]);
     for(const [index,card] of viewed.entries()){
       const eligible=matches(card);
@@ -925,7 +925,7 @@ function autoRuleTraitLoot(p,source,effect,done){
       botMove(board,"deck",board.deck.length-1,"hand");
       resolveBoardRules(p,()=>botGuide(source,{...effect,steps:discardHandSteps()},done,p,false));
     }
-    if(p===1){apply();return}
+    if(isBotControlled(p)){apply();return}
     const body=showResolution(effect.category,[revealed]);
     deckButton(body,matched?"手札に加えて1枚捨てる":"山札の上に戻す",()=>{closeResolution();apply()});
   });
@@ -958,7 +958,7 @@ function autoRuleTriggerCount(p,cost,done){
     autoRuleLog(cost+"ストック支払い・トリガーチェック2回");
     done(2);
   }
-  if(p===1){pay();return}
+  if(isBotControlled(p)){pay();return}
   const body=showResolution(cost+"ストックでトリガーチェックを2回にする？",[]);
   deckButton(body,cost+"ストック払う",()=>{closeResolution();pay()});
   deckButton(body,"払わない",()=>{closeResolution();done(1)});
@@ -1051,7 +1051,7 @@ function autoRuleResolveReversals(reversals,done){
         autoRuleLog(botCardInfo(target).name+"を相手のクロックへ");
         resolveBoardRules(1-owner,next);
       }
-      if(owner===1){swapClock();return}
+      if(isBotControlled(owner)){swapClock();return}
       const body=showResolution("相手のクロックの一番上を控え室に置き、バトル相手をクロックに置く？",[rival.clock.at(-1),target]);
       deckButton(body,"クロックを入れ替える",()=>{closeResolution();swapClock()});
       deckButton(body,"使わない",()=>{closeResolution();next()});
@@ -1068,7 +1068,7 @@ function autoRuleResolveReversals(reversals,done){
         else next();
       }));
     }
-    if((!stock&&!effect.optional)||owner===1){moveReversed();return}
+    if((!stock&&!effect.optional)||isBotControlled(owner)){moveReversed();return}
     const destination=effect.position==="bottom"?"山札の下":labels[zone];
     const body=showResolution(effect.anyOrientation?"バトル相手を"+destination+"に置く？":"リバースしたキャラを"+destination+"へ置く？",[target]);
     deckButton(body,stock?stock+"ストック払う":destination+"に置く",()=>{closeResolution();moveReversed()});
@@ -1154,7 +1154,7 @@ function autoRuleCeliaInvitingCombo(p,source,done){
       if(sourceSlot!==slot)stellaMove(board,sourceSlot,source,"waiting");
       botStageEntry(p,card,marker?"marker":"hand",done);
     }
-    if(p===1){
+    if(isBotControlled(p)){
       place(botSlots.slice(0,3).find(slot=>!board[slot].length||slot===sourceSlot)??sourceSlot);
       return;
     }
@@ -1163,7 +1163,7 @@ function autoRuleCeliaInvitingCombo(p,source,done){
       closeResolution();place(slot);
     });
   }
-  if(p===1){chooseSlot(targets[0]);return}
+  if(isBotControlled(p)){chooseSlot(targets[0]);return}
   const body=showResolution("初めての魔法・舞台に置く原初セリアを選ぶ",[]);
   for(const target of targets){
     const {card}=target;
@@ -1342,7 +1342,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
           botResolveAttackTrigger(p,revealed,current,()=>checkpoint(()=>trigger(remaining-1)),icons);
         }
         if(!isDeckMirror(match.bot.scenario)){resolve();return}
-        const body=showResolution((p===side?"自分":"Bot")+"のトリガーチェック",[revealed]);
+        const body=showResolution((isSoloPractice()?botPlayerLabel(p):p===side?"自分":"Bot")+"のトリガーチェック",[revealed]);
         const note=document.createElement("p");
         note.className="trigger-icons";
         note.textContent="トリガーアイコン："+(icons.join("・")||"なし");
@@ -1517,7 +1517,7 @@ function autoRuleBotEarlyPlan(p){
   return autoRuleBotOpeningPlan(match.decks[p],stellaStage(p).concat(players[p].hand));
 }
 function autoRuleBotOrderOpening(p,cards){
-  if(p!==1||!isDeckMirror(match.bot.scenario))return cards;
+  if(!isBotControlled(p)||!isDeckMirror(match.bot.scenario))return cards;
   const plan=autoRuleBotEarlyPlan(p);
   const visible=players[p].hand.concat(stellaStage(p));
   const needed=plan?[plan.character,plan.cx].filter(number=>!visible.some(card=>autoRuleBotMatchesCombo(card.id,number))):[];
@@ -2218,8 +2218,8 @@ function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,require
   recordBotBattleAction("集中を使用・ストック−"+stock,p,[source]);
   function finishDraw(n){
     if(!n){
-      recordBotBattleAction("集中で"+drawn.length+"枚ドロー",p,p===0?drawn:[]);
-      if(p===0&&isDeckMirror(match.bot.scenario))showBotRevealResult("自分の集中・引いたカード",drawn,done);
+      recordBotBattleAction("集中で"+drawn.length+"枚ドロー",p,!isBotControlled(p)?drawn:[]);
+      if(!isBotControlled(p)&&isDeckMirror(match.bot.scenario))showBotRevealResult(botPlayerLabel(p)+"の集中・引いたカード",drawn,done);
       else done();
       return;
     }
@@ -2239,7 +2239,7 @@ function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,require
     recordBotBattleAction("集中・"+revealed.length+"枚公開・CX "+max+"枚",p,revealed);
     autoRuleLog(botPlayerLabel(p)+"・集中で"+revealed.length+"枚、CXが"+max+"枚（"+revealed.map(stellaName).join("、")+"）",false);
     resolveBoardRules(p,()=>{
-      const title=(p===0?"自分":"Bot")+"の集中・CX "+max+"枚";
+      const title=botPlayerLabel(p)+"の集中・CX "+max+"枚";
       const afterReveal=next=>isDeckMirror(match.bot.scenario)?showBotRevealResult(title,revealed,next):next();
       if(!max){afterReveal(done);return}
       if(personaIs(source,"062")){afterReveal(()=>personaNaviHits(p,max,done));return}
@@ -2270,7 +2270,7 @@ function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,require
         afterReveal(()=>repeat(max));return;
       }
       if(lookEach){afterReveal(()=>look(onceIfHit?1:max));return}
-      if(p===1){afterReveal(()=>salvage?resolveBrainstormSalvage(p,max,revealed,done,traits,extraRecovery,sameOs):finishDraw(max));return}
+      if(isBotControlled(p)){afterReveal(()=>salvage?resolveBrainstormSalvage(p,max,revealed,done,traits,extraRecovery,sameOs):finishDraw(max));return}
       if(salvage){resolveBrainstormSalvage(p,max,revealed,done,traits,extraRecovery,sameOs);return}
       const body=showResolution("集中・引く枚数を選ぶ（最大"+max+"枚）",revealed,effectChoiceImageUrl);
       for(let n=0;n<=max;n++)deckButton(body,n===0?"引かない":n+"枚引く",()=>{
@@ -2294,7 +2294,7 @@ function resolveBrainstormSalvage(p,max,revealed,done,traits,extraRecovery,sameO
     (sfnCharacter(card)&&(!sameOs||card.id.startsWith(sameOs+"/"))&&(!traits||traits.some(trait=>matchesPracticeTrait(card,trait)))));
   const limit=Math.min(max,candidates.length);
   if(!limit){
-    if(p===0&&isDeckMirror(match.bot.scenario))showBotRevealResult("集中・回収できるキャラがありません",revealed,done);
+    if(!isBotControlled(p)&&isDeckMirror(match.bot.scenario))showBotRevealResult("集中・回収できるキャラがありません",revealed,done);
     else done();
     return;
   }
@@ -2311,7 +2311,7 @@ function resolveBrainstormSalvage(p,max,revealed,done,traits,extraRecovery,sameO
     if(isDeckMirror(match.bot.scenario))showBotRevealResult(botPlayerLabel(p)+"の集中・手札に回収",recovered,done);
     else done();
   }
-  if(p===1){
+  if(isBotControlled(p)){
     const needsPlay=!autoRuleBotCanDevelop(p);
     const scores=new Map(candidates.map(card=>[card,[
       Number(needsPlay&&autoRuleBotCanDevelop(p,[...board.hand,card])),

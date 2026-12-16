@@ -38,7 +38,7 @@ function thpMarisaSearch(p,source,done){
   },done);
 }
 function thpNumber(p,apply){
-  if(p===1){apply(Math.max(1,Math.min(3,7-players[1-p].clock.length)));return}
+  if(isBotControlled(p)){apply(Math.max(1,Math.min(3,7-players[1-p].clock.length)));return}
   const body=showResolution("2回与えるダメージの数を宣言",[]);
   const input=document.createElement("input");
   input.type="number";input.min="0";input.step="1";input.value="2";

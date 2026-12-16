@@ -92,7 +92,7 @@ const connectDeckBuilder=(()=>{
   };
   const tabs=[get("editOwnBotDeck"),get("editOpponentBotDeck"),get("editNewDeck")];
   const list=get("botDeckCardRows"), totals=get("botDeckTotals"), notice=get("botDeckEditorNotice");
-  const start=get("startEditedBotBattle"), apply=get("applyBotDeckPreset");
+  const start=get("startEditedBotBattle"), solo=get("startSoloPractice"), apply=get("applyBotDeckPreset");
   const save=get("saveBuiltOnlineDeck"), deckName=get("builtOnlineDeckName");
   const presetSelect=get("botDeckPreset"), savedSelect=get("loadBuilderDeck");
   const load=get("applyBuilderDeck"), titleFilter=get("builderTitleFilter");
@@ -192,11 +192,13 @@ const connectDeckBuilder=(()=>{
     const currentPending=newDeck()?catalogOnlyCount(newDraft):pending[editing];
     const currentSummary=newDeck()?summarize(newDraft):summaries[editing];
     totals.textContent=newDeck()?describe(currentSummary)+(currentPending?"（Bot未対応 "+currentPending+"枚）":""):
-      summaries.map((summary,p)=>(p===0?"自分":"Bot")+" "+describe(summary)+
+      summaries.map((summary,p)=>(p===0?"自分":"相手")+" "+describe(summary)+
         (pending[p]?"（Bot未対応 "+pending[p]+"枚）":"")).join(" ／ ");
     save.disabled=!deckName.value.trim()||!playable(currentSummary)||currentPending>0;
     start.disabled=!summaries.every(playable)||pending.some(Boolean);
     start.hidden=newDeck();
+    solo.disabled=start.disabled;
+    solo.hidden=start.hidden;
     tabs.forEach((tab,p)=>tab.setAttribute("aria-pressed",String(p===editing)));
     rowUpdates.forEach(update=>update());
   }
@@ -435,15 +437,18 @@ const connectDeckBuilder=(()=>{
     if(pending)notice.textContent="入賞時の構成を表示しています。対戦や保存にはBot未対応カードの差し替えが必要です。";
   };
   get("clearBotDeck").onclick=()=>applyDeck({});
-  start.onclick=()=>{
-    if(start.disabled||!counts||newDeck())return;
+  function beginMatch(button,soloMode){
+    if(button.disabled||!counts||newDeck())return;
     if(onlineMatch?.active()){
       notice.textContent="オンラインルームを退出してから開始してください";
       return;
     }
-    startBotMatch(buildDeck(counts[0],gameTitle(counts[0])),stellaCustomScenario,buildDeck(counts[1],gameTitle(counts[1])));
+    startBotMatch(buildDeck(counts[0],gameTitle(counts[0])),stellaCustomScenario,
+      buildDeck(counts[1],gameTitle(counts[1])),{solo:soloMode});
     if(isDeckSetup())notice.textContent="対戦を開始できません。端末の保存設定を確認してください。";
-  };
+  }
+  start.onclick=()=>beginMatch(start,false);
+  solo.onclick=()=>beginMatch(solo,true);
   return (getDecks,storeDeck,deleteDeck)=>{
     readSavedDecks=getDecks;
     remove.onclick=()=>{

@@ -91,8 +91,8 @@ function gbfTripleZero(p,source,done){
   const rival=players[1-p];
   sfnPay(p,"1ストックと控え室に置く《グラブル》の手札",1,1,gbfAlly,()=>{
     const n=new Set((source.markers??[]).map(marker=>stellaName(marker.card))).size;
-    const options=p===1?[...rival.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):rival.waiting;
-    sfnChooseMany(p,"相手の山札の上に置く順番（上から）",p===1?options.filter(c=>!c.cx):options,n,chosen=>{
+    const options=isBotControlled(p)?[...rival.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):rival.waiting;
+    sfnChooseMany(p,"相手の山札の上に置く順番（上から）",isBotControlled(p)?options.filter(c=>!c.cx):options,n,chosen=>{
       for(const card of chosen.reverse())stellaMove(rival,"waiting",card,"deck");
       botAbilityDamage(1-p,4,done,source);
     });

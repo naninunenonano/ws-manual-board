@@ -25,15 +25,15 @@ function sfnChooseMany(p,title,candidates,limit,done,{optional=true,shown=[]}={}
 }
 function sfnChoice(p,title,options,done,{optional=false}={}){
   if(!options.length){done();return}
-  if(p===1){options[0][1]();return}
-  const body=showResolution(title,[]);
+  if(isBotControlled(p)){options[0][1]();return}
+  const body=showResolution(soloChoiceTitle(p,title),[]);
   for(const [label,run] of options)deckButton(body,label,()=>{closeResolution();run()});
   if(optional)deckButton(body,"使わない",()=>{closeResolution();done()});
 }
 function sfnPay(p,title,stock,count,filter,apply,done,{extra}={}){
   const board=players[p],candidates=board.hand.filter(filter);
   if(board.stock.length<stock||candidates.length<count){done();return}
-  if(p===1)candidates.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
+  if(isBotControlled(p))candidates.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
   const paid=cards=>{
     if(cards.length<count){done();return}
     autoRulePay(p,stock);
@@ -51,14 +51,14 @@ function sfnStockTop(p,count,done){
   });
 }
 function sfnNumber(p,title,max,apply,done){
-  if(p===1||max===0){apply(max);return}
+  if(isBotControlled(p)||max===0){apply(max);return}
   sfnChoice(p,title,Array.from({length:max+1},(_,n)=>[n+"枚",()=>apply(n)]),done);
 }
 function sfnLoot(p,draw,discard,then,done){
   const board=players[p];
   sfnNumber(p,"引く枚数を選ぶ",draw,n=>stellaDraw(p,n,()=>{
     const candidates=[...board.hand];
-    if(p===1)candidates.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
+    if(isBotControlled(p))candidates.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
     sfnChooseMany(p,"控え室に置く手札",candidates,Math.min(discard,candidates.length),picks=>{
       for(const card of picks)stellaMove(board,"hand",card,"waiting");
       then();
@@ -84,7 +84,7 @@ function sfnLook(p,max,limit,eligible,done,{stock=false,reveal=true}={}){
       }
       if(!stock||!picked.length){finish("hand");return}
       const options=[["手札へ",()=>finish("hand")],["ストックへ",()=>finish("stock")]];
-      if(p===1&&board.hand.length>=5)options.reverse();
+      if(isBotControlled(p)&&board.hand.length>=5)options.reverse();
       sfnChoice(p,"選んだカードの行き先",options,done);
     },{shown:viewed});
   });
@@ -101,7 +101,7 @@ function sfnSortTop(actor,owner,max,done,{mill=true,limit=max}={}){
       for(const card of cut){card.faceUp=true;board.waiting.push(card);recordBotMovement(owner,card,"deck","waiting")}
       resolveBoardRules(owner,done);
     }
-    if(actor===1&&owner!==actor&&mill){
+    if(isBotControlled(actor)&&owner!==actor&&mill){
       const cut=viewed.filter(card=>card.cx).slice(0,limit);
       place(viewed.filter(card=>!cut.includes(card)));
     }else sfnChooseMany(actor,"山札の上に残す順番（上から）",viewed,viewed.length,place);
@@ -115,7 +115,7 @@ function sfnMillRecover(p,count,rank,done){
 }
 function sfnReturnRival(p,count,done){
   const rival=players[1-p];
-  const candidates=p===1?[...rival.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):rival.waiting;
+  const candidates=isBotControlled(p)?[...rival.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):rival.waiting;
   sfnChooseMany(p,"相手の山札に戻すカード",candidates,count,cards=>{
     for(const card of cards)stellaMove(rival,"waiting",card,"deck");
     shuffle(rival.deck);
@@ -250,7 +250,7 @@ function frierenExpansionEvent(p,finish,card,{attacker,target}={}){
       const replace=()=>{
         const count=board.stock.length;
         while(board.stock.length)botMove(board,"stock",board.stock.length-1,"waiting");
-        const candidates=p===1?[...board.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):board.waiting;
+        const candidates=isBotControlled(p)?[...board.waiting].sort((a,b)=>Number(a.cx)-Number(b.cx)):board.waiting;
         const take=cards=>{
           for(const chosen of cards)stellaMove(board,"waiting",chosen,"stock");
           shuffle(board.stock);end();
@@ -430,7 +430,7 @@ const frierenExpansionActions={
   "sfn-elf-stock":(p,source,done)=>{
     const board=players[p],top=board.stock.at(-1);
     if(!top||frierenOther(p,source).length<2){done();return}
-    if(p===1){if(!top.cx)botMove(board,"stock",board.stock.length-1,"stock","bottom");done();return}
+    if(isBotControlled(p)){if(!top.cx)botMove(board,"stock",board.stock.length-1,"stock","bottom");done();return}
     const body=showResolution("ストックの上1枚",[top]);
     deckButton(body,"上に戻す",()=>{closeResolution();done()});
     deckButton(body,"下に置く",()=>{closeResolution();botMove(board,"stock",board.stock.length-1,"stock","bottom");done()});
@@ -446,7 +446,7 @@ const frierenExpansionActions={
     const thunder=board.hand.some(c=>frierenIs(c,"S136-018")&&!autoRuleLegalPlay(p,c,"main","event",{planning:true,ignoreStock:true}));
     const rival=players[1-p];
     if(fire)options[rival.level.length===2&&rival.clock.length>=4?"unshift":"push"](["業火を無料で使う",()=>sfnFreeEvent(p,fire,done)]);
-    if(p===1&&thunder&&board.stock.length>=8&&rival.level.length>=3){
+    if(isBotControlled(p)&&thunder&&board.stock.length>=8&&rival.level.length>=3){
       const activate=options.findIndex(([label])=>label.includes("雷の能力"));
       options.unshift(options.splice(activate,1)[0]);
     }
@@ -505,7 +505,7 @@ const frierenExpansionActions={
   "sfn-founder-cx":(p,source,done)=>{
     if(!frierenNamedCx(p,"S136-050")||!stellaStage(p).some(c=>c!==source&&matchesPracticeTrait(c,"魔法"))){done();return}
     const allies=stellaStage(p).filter(c=>c!==source);
-    if(p===1)allies.sort((a,b)=>Number(sfnFront(p,b))-Number(sfnFront(p,a))||botStats(p,b).power-botStats(p,a).power);
+    if(isBotControlled(p))allies.sort((a,b)=>Number(sfnFront(p,b))-Number(sfnFront(p,a))||botStats(p,b).power-botStats(p,a).power);
     stellaChoose(p,"リバース時に回収する能力を与えるキャラ",allies,chosen=>{
       if(chosen)sfnApply(chosen,"founderReverse");
       done();
@@ -551,7 +551,7 @@ const frierenExpansionActions={
     const board=players[p],top=board.deck.at(-1);
     if(!top){done();return}
     const mill=()=>{stellaMove(board,"deck",top,"waiting");resolveBoardRules(p,done)};
-    if(p===1){if(top.cx)done();else mill();return}
+    if(isBotControlled(p)){if(top.cx)done();else mill();return}
     const body=showResolution("山札の上1枚",[top]);
     deckButton(body,"山札の上に戻す",()=>{closeResolution();done()});
     deckButton(body,"控え室に置く",()=>{closeResolution();mill()});
@@ -597,7 +597,7 @@ const frierenExpansionActions={
       ["控え室から防御魔法を回収",()=>stellaSalvage(p,eligible,done)],
       ["山札から防御魔法を探す",()=>frierenSearch(p,"防御魔法",eligible,done)]
     ];
-    if(p===1&&!board.waiting.some(eligible))options.reverse();
+    if(isBotControlled(p)&&!board.waiting.some(eligible))options.reverse();
     sfnChoice(p,"防御魔法を探す領域",options,done);
   },
   "sfn-cx-draw-spread":(p,source,done)=>sfnNumber(p,"クライマックスで引く枚数",1,n=>stellaDraw(p,n,()=>
@@ -806,7 +806,7 @@ Object.assign(frierenExpansionActions,{
   "sfn-party-himmel-recover":(p,source,done)=>{
     const board=players[p],standing=stellaStage(p).filter(card=>card.orientation===0);
     if(!board.stock.length||standing.length<2){done();return}
-    if(p===1)standing.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b)));
+    if(isBotControlled(p))standing.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b)));
     sfnChooseMany(p,"レストするキャラ",standing,2,chosen=>{
       if(chosen.length!==2){done();return}
       autoRulePay(p,1);
@@ -876,7 +876,7 @@ function sfnSortTopToWaiting(p,done){
     const card=board.deck.at(-1);
     if(!card||board.level.length>=4){done();return}
     const mill=()=>{stellaMove(board,"deck",card,"waiting");resolveBoardRules(p,done)};
-    if(p===1){if(card.cx)done();else mill();return}
+    if(isBotControlled(p)){if(card.cx)done();else mill();return}
     const body=showResolution("自分の山札の上1枚",[card]);
     deckButton(body,"山札の上に戻す",()=>{closeResolution();done()});
     deckButton(body,"控え室に置く",()=>{closeResolution();mill()});

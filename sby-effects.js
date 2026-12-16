@@ -82,7 +82,7 @@ function sbySong(p,done){
     ["チョイスのCXを手札へ",()=>frierenSearch(p,"山札からチョイスCXを選ぶ",card=>sbyChoiceCx(p,card),done)]
   ];
   const desired=board.level.length>=3?"W136-023":"W136-022";
-  if(p===1&&!board.hand.some(card=>sbyIs(card,desired))&&board.deck.some(card=>sbyIs(card,desired))){
+  if(isBotControlled(p)&&!board.hand.some(card=>sbyIs(card,desired))&&board.deck.some(card=>sbyIs(card,desired))){
     frierenSearch(p,"山札からチョイスCXを選ぶ",card=>sbyIs(card,desired),done);return;
   }
   sfnChoice(p,"アイドルソング",searches,done);
@@ -110,7 +110,7 @@ const sbyActions={
       ["4ダメージ",()=>sfnPay(p,"1ストックと手札1枚を払う",1,1,()=>true,()=>sfnDamage(p,[4],done,card),done)],
       ["卯月と入れ替える",()=>sbySwapNodoka(p,card,done)]
     ];
-    if(p===1&&board.hand.length>=3&&board.stock.length>=3&&
+    if(isBotControlled(p)&&board.hand.length>=3&&board.stock.length>=3&&
        stellaStage(p).some(entry=>sbyIs(entry,"W136-005"))&&board.waiting.some(entry=>sbyIs(entry,"W136-008")))options.reverse();
     sfnChoice(p,"アタック終了時のCXコンボ",options,done,{optional:true});
   },
@@ -166,7 +166,7 @@ const sbyActions={
         done();
       })]
     ];
-    if(p===1&&!players[p].clock.length)options.reverse();
+    if(isBotControlled(p)&&!players[p].clock.length)options.reverse();
     sfnChoice(p,"踊る気持ち 豊浜 のどか",options,done);
   },
   "sby-sunset-stock":(p,card,done)=>stellaRevealTop(p,top=>{

@@ -66,8 +66,8 @@ function sakuraFinish(p,source,done){
 function sakuraLevelSwap(p,done){
   const board=players[p];
   const has=name=>board.level.some(card=>sakuraExperienceCard(card)&&stellaName(card)===name);
-  const waiting=p===1?board.waiting.filter(card=>sakuraExperienceCard(card)&&!has(stellaName(card))):board.waiting;
-  const level=p===1?board.level.filter(card=>!sakuraExperienceCard(card)):board.level;
+  const waiting=isBotControlled(p)?board.waiting.filter(card=>sakuraExperienceCard(card)&&!has(stellaName(card))):board.waiting;
+  const level=isBotControlled(p)?board.level.filter(card=>!sakuraExperienceCard(card)):board.level;
   if(!level.length||!waiting.length){done();return}
   stellaChoose(p,"入れ替えるレベル置場のカード",level,previous=>{
     if(!previous){done();return}
@@ -302,7 +302,7 @@ const sakuraActions=Object.freeze({
       if(!use){done();return}
       stellaDraw(p,2,()=>{
         const board=players[p],cards=board.hand.slice();
-        if(p===1)cards.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
+        if(isBotControlled(p))cards.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
         sfnChooseMany(p,"控え室に置く手札",cards,Math.min(2,cards.length),picks=>{
           picks.forEach(card=>stellaMove(board,"hand",card,"waiting"));done();
         },{optional:false});

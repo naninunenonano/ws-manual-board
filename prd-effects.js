@@ -97,7 +97,7 @@ function prdPecorineCombo(p,source,done){
 function prdLevelSwap(p,done){
   const board=players[p];
   const before=prdColors(board.level);
-  const candidate=fixed=>card=>p!==1||prdColors(board.level.filter(c=>c!==fixed).concat(card))>before;
+  const candidate=fixed=>card=>!isBotControlled(p)||prdColors(board.level.filter(c=>c!==fixed).concat(card))>before;
   const levels=board.level.filter(card=>board.waiting.some(candidate(card)));
   stellaChoose(p,"入れ替えるレベル置場のカード",levels,level=>{
     if(!level){done();return}
@@ -147,7 +147,7 @@ function prdClockSearch(p,done){
 function prdLoot(p,count,done){
   stellaDraw(p,count,()=>{
     const board=players[p],cards=[...board.hand];
-    if(p===1)cards.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
+    if(isBotControlled(p))cards.sort((a,b)=>Number(autoRuleBotKeepsCombo(p,a))-Number(autoRuleBotKeepsCombo(p,b)));
     sfnChooseMany(p,"控え室に置く手札",cards,Math.min(count,cards.length),picks=>{
       picks.forEach(card=>stellaMove(board,"hand",card,"waiting"));done();
     },{optional:false});
@@ -203,7 +203,7 @@ const prdActions=Object.freeze({
   "prd-monika-grant":(p,source,done)=>{
     if(!sfnFront(p,source)||!stellaStage(p).every(prdLand)){done();return}
     const targets=stellaStage(p);
-    if(p===1)targets.sort((a,b)=>Number(sfnFront(p,b)&&!prdGiftCount(b,"double"))-Number(sfnFront(p,a)&&!prdGiftCount(a,"double")));
+    if(isBotControlled(p))targets.sort((a,b)=>Number(sfnFront(p,b)&&!prdGiftCount(b,"double"))-Number(sfnFront(p,a)&&!prdGiftCount(a,"double")));
     stellaChoose(p,"パワー＋1000とトリガー2回の能力を与えるキャラ",targets,card=>{
       if(card){autoRuleAddTurnStat(card,"power",1000);prdGrant(card,"double")}
       done();
@@ -251,7 +251,7 @@ const prdActions=Object.freeze({
       ["クロックを1枚まで控え室へ",()=>stellaHealOnPlay(p,source,done)],
       ["《ランドソル》の数まで山札を見て1枚まで手札へ",()=>sfnLook(p,stellaStage(p).filter(prdLand).length,1,()=>true,done,{reveal:false})]
     ];
-    if(p===1&&!players[p].clock.length)options.reverse();
+    if(isBotControlled(p)&&!players[p].clock.length)options.reverse();
     sfnChoice(p,"コッコロの登場時能力",options,done);
   },
   "prd-back-run":(p,source,done)=>prdMoveToEmpty(p,source,botSlots.slice(3),done,1),
@@ -310,7 +310,7 @@ const prdActions=Object.freeze({
   "prd-tsumugi-grant":(p,source,done)=>{
     if(!prdCx(p,"W100-107")||!prdOthers(p,source).length){done();return}
     const targets=stellaStage(p).filter(prdLand);
-    if(p===1)targets.sort((a,b)=>Number(sfnFront(p,b))-Number(sfnFront(p,a)));
+    if(isBotControlled(p))targets.sort((a,b)=>Number(sfnFront(p,b))-Number(sfnFront(p,a)));
     stellaChoose(p,"リバース時の回収を与えるキャラ",targets,card=>{
       if(card)prdGrant(card,"salvage");
       done();

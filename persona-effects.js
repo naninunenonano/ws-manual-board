@@ -138,7 +138,7 @@ function personaStockCost(p,title,apply,done){
 }
 
 function personaJoker(p,source,done){
-  if(p===1&&(players[p].clock.length>=5||players[p].hand.length>=6||
+  if(isBotControlled(p)&&(players[p].clock.length>=5||players[p].hand.length>=6||
       players[p].stock.length<=personaWonderStockReserve(p))){done();return}
   personaStockCost(p,"1ストックと山札上1枚をクロックへ置いてLv1以下を探す？",()=>{
     botRevealTop(p,card=>{
@@ -173,7 +173,7 @@ function personaVioletMove(p,source,done){
   const slots=personaFront.filter(slot=>!board[slot].length);
   if(!slots.length){done();return}
   function move(slot){stellaMove(board,from,source,slot);done()}
-  if(p===1){
+  if(isBotControlled(p)){
     const safe=slots.find(slot=>!players[1-p][autoRuleOpposite(slot)].length);
     if(safe)move(safe);else done();
     return;
@@ -219,7 +219,7 @@ function personaReverseActions(owner,source,target,slot,sourceSlot){
 function personaBounce(p,title,eligible,done,{optional=true,prefer}={}){
   const rival=players[1-p];
   const candidates=stellaStage(1-p).filter(card=>stellaCanTarget(card)&&eligible(card));
-  if(p===1&&prefer)candidates.sort((a,b)=>prefer(b)-prefer(a));
+  if(isBotControlled(p)&&prefer)candidates.sort((a,b)=>prefer(b)-prefer(a));
   stellaChoose(p,title,candidates,card=>{
     if(card)stellaMove(rival,stellaStageSlot(rival,card),card,"hand");
     done();
@@ -234,10 +234,10 @@ function personaAnnEntry(p,source,done){
 function personaAnnDirect(p,source,done,{attackType}){
   if(attackType!=="direct"){done();return}
   const allies=stellaStage(p);
-  if(p===1&&(allies.length<2||!allies.some(card=>card.uid!==source.uid&&card.orientation===0))){done();return}
+  if(isBotControlled(p)&&(allies.length<2||!allies.some(card=>card.uid!==source.uid&&card.orientation===0))){done();return}
   stellaConfirm(p,"パワー3000とソウル1を味方に移す？",use=>{
     if(!use){done();return}
-    if(p===1)allies.sort((a,b)=>Number(b.uid!==source.uid&&b.orientation===0)-Number(a.uid!==source.uid&&a.orientation===0));
+    if(isBotControlled(p))allies.sort((a,b)=>Number(b.uid!==source.uid&&b.orientation===0)-Number(a.uid!==source.uid&&a.orientation===0));
     autoRuleAddTurnStat(source,"power",-3000);
     autoRuleAddTurnStat(source,"soul",-1);
     stellaChoose(p,"パワーとソウルを与えるキャラ",allies,card=>{
@@ -257,14 +257,14 @@ function personaFrontCombo(p,source,done){
       if(!card){done();return}
       stellaShow(p,"選んだイベントを公開",[card],()=>{
         function place(dest){stellaMove(board,zone,card,dest);resolveBoardRules(p,done)}
-        if(p===1){place(board.hand.some(card=>personaIs(card,"092"))?"stock":"hand");return}
+        if(isBotControlled(p)){place(board.hand.some(card=>personaIs(card,"092"))?"stock":"hand");return}
         const body=showResolution("選んだイベントをどこに置く？",[card]);
         deckButton(body,"手札",()=>{closeResolution();place("hand")});
         deckButton(body,"ストック",()=>{closeResolution();place("stock")});
       });
     },{optional:true});
   }
-  if(p===1){choose(board.waiting.some(card=>personaIs(card,"092"))?"waiting":"deck");return}
+  if(isBotControlled(p)){choose(board.waiting.some(card=>personaIs(card,"092"))?"waiting":"deck");return}
   const body=showResolution("指定イベントを探す領域を選ぶ",[]);
   deckButton(body,"山札",()=>{closeResolution();choose("deck")});
   deckButton(body,"控え室",()=>{closeResolution();choose("waiting")});
@@ -274,7 +274,7 @@ function personaChooseHidden(p,done){
   const rival=players[1-p],cards=personaMemory(1-p);
   if(!cards.length){done();return}
   function remove(card){stellaMove(rival,"memory",card,"waiting");done()}
-  if(p===1||cards.length===1){remove(cards[0]);return}
+  if(isBotControlled(p)||cards.length===1){remove(cards[0]);return}
   const body=showResolution("控え室に置く相手の裏向きの思い出",[]);
   cards.forEach((card,index)=>deckButton(body,"裏向きのカード "+(index+1),()=>{closeResolution();remove(card)}));
 }
@@ -308,9 +308,9 @@ function personaNaviDirect(p,source,done){
     board[slot].some(card=>card.orientation===0&&card.gainedAbilities?.includes("persona-wonder-direct")));
   const preparing=board.level.length>=2&&personaCopies(board.hand,"094")&&
     personaCopies([...board.hand,...personaFrontCards(p)],"061")>0&&!personaCopies(board.hand,"092");
-  if(p===1&&personaMemory(1-p).length===1&&(preparing||activeWonder&&board.hand.length>=2)){done();return}
+  if(isBotControlled(p)&&personaMemory(1-p).length===1&&(preparing||activeWonder&&board.hand.length>=2)){done();return}
   const candidates=board.waiting.filter(personaAlly);
-  if(p===1&&!candidates.length){done();return}
+  if(isBotControlled(p)&&!candidates.length){done();return}
   stellaConfirm(p,"相手の裏向きの思い出1枚を控え室に置いてキャラをストックに置く？",use=>{
     if(!use){done();return}
     personaChooseHidden(p,()=>stellaChoose(p,"ストックに置く控え室のキャラ",candidates,card=>{
@@ -324,12 +324,12 @@ function personaNaviHits(p,left,done){
   if(!left){done();return}
   const board=players[p];
   const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(personaAlly));
-  const nextPlay=p===1&&!personaBotHasFollowUp(p)?
+  const nextPlay=isBotControlled(p)&&!personaBotHasFollowUp(p)?
     candidates.find(card=>personaBotHasFollowUp(p,[...board.hand,card])):null;
   stellaChoose(p,"集中・控え室から手札に戻すキャラ",nextPlay?[nextPlay]:candidates,card=>{
     if(card)stellaMove(board,"waiting",card,"hand");
     const stage=stellaStage(p);
-    if(p===1)stage.sort((a,b)=>Number(b.orientation===0&&personaFront.includes(stellaStageSlot(board,b)))-
+    if(isBotControlled(p))stage.sort((a,b)=>Number(b.orientation===0&&personaFront.includes(stellaStageSlot(board,b)))-
       Number(a.orientation===0&&personaFront.includes(stellaStageSlot(board,a))));
     stellaChoose(p,"ソウル＋1を与えるキャラ",stage,ally=>{
       if(ally)autoRuleAddTurnStat(ally,"soul",1);
@@ -357,7 +357,7 @@ function personaEvent(p,done){
       if(board.level.length<2){done();return}
       personaBounce(p,"手札へ戻す相手キャラ",()=>true,done,{optional:false,prefer:card=>Number(front(card))*10+personaLevel(card)});
     }
-    if(p===1){
+    if(isBotControlled(p)){
       const open=personaFront.some(slot=>!rival[slot].length);
       const blockedWonder=personaFront.some(slot=>personaIs(board[slot].at(-1),"061")&&
         rival[autoRuleOpposite(slot)].some(stellaCanTarget));
@@ -382,7 +382,7 @@ function personaYusuke(p,source,done){
   if(!targets.length){done();return}
   const allies=stellaStage(p);
   if(!allies.length){done();return}
-  if(p===1)allies.sort((a,b)=>Number(personaFront.includes(stellaStageSlot(board,a)))-Number(personaFront.includes(stellaStageSlot(board,b))));
+  if(isBotControlled(p))allies.sort((a,b)=>Number(personaFront.includes(stellaStageSlot(board,a)))-Number(personaFront.includes(stellaStageSlot(board,b))));
   stellaPayCombo(p,"追加で舞台のキャラを控え室に置き早出しを除去",1,()=>true,()=>{
     stellaChoose(p,"控え室に置く舞台のキャラ",allies,ally=>{
       if(!ally){done();return}
@@ -398,7 +398,7 @@ function personaYusuke(p,source,done){
 function personaWind(p,source,done){
   const targets=stellaStage(p).filter(personaAlly);
   if(source.orientation!==0||!targets.length){done();return}
-  if(p===1){
+  if(isBotControlled(p)){
     const board=players[p];
     const score=card=>{
       const slot=stellaStageSlot(board,card);
@@ -423,7 +423,7 @@ function personaArseneEncore(p,source,done){
   }
   const board=players[p],target=1-p;
   const attacks=personaFront.flatMap(slot=>board[slot]).filter(card=>card.faceUp&&personaPhantomThief(card)).length;
-  if(p===1&&!attacks){done();return}
+  if(isBotControlled(p)&&!attacks){done();return}
   stellaPayCombo(p,"総攻撃・前列の《怪盗》"+attacks+"枚につき山札を公開",3,personaPhantomThief,()=>{
     function finish(){
       shuffle(board.deck);
@@ -451,7 +451,7 @@ function personaArseneClockIndex(p){
 }
 
 function personaPayExchange(p,title,apply,done){
-  stellaPayCombo(p,title,0,card=>p===0||!personaBotKeep(p,card),apply,done);
+  stellaPayCombo(p,title,0,card=>!isBotControlled(p)||!personaBotKeep(p,card),apply,done);
 }
 
 const personaActions={
@@ -465,16 +465,16 @@ const personaActions={
   "persona-cattle":(p,source,done)=>personaPayExchange(p,"手札1枚を捨てて山札を4枚まで見る",
     ()=>stellaLookAndTake(p,4,card=>personaAlly(card)||personaIs(card,"092"),false,done),done),
   "persona-ryuji":(p,source,done)=>{
-    if(p===1&&!players[p].waiting.some(card=>personaIs(card,"092"))){done();return}
+    if(isBotControlled(p)&&!players[p].waiting.some(card=>personaIs(card,"092"))){done();return}
     personaPayExchange(p,"手札を捨てて指定イベントを回収",()=>stellaSalvage(p,card=>personaIs(card,"092"),done),done);
   },
   "persona-morgana-blink":stellaTonaBlink,
   "persona-morgana-cx":(p,source,done)=>{
     const board=players[p];
     const missing=card=>card.cx&&personaRecoveryPriority(p,card)>0;
-    if(p===1&&(board.stock.length<=personaWonderStockReserve(p)||!board.waiting.some(missing))){done();return}
+    if(isBotControlled(p)&&(board.stock.length<=personaWonderStockReserve(p)||!board.waiting.some(missing))){done();return}
     const recoveringGoBeyond=personaNeedsGoBeyond(p);
-    stellaPayCombo(p,"CXを捨てて控え室のCXを回収",1,card=>card.cx&&(p===0||recoveringGoBeyond||!personaBotKeep(p,card)),
+    stellaPayCombo(p,"CXを捨てて控え室のCXを回収",1,card=>card.cx&&(!isBotControlled(p)||recoveringGoBeyond||!personaBotKeep(p,card)),
       ()=>stellaSalvage(p,card=>card.cx,done),done);
   },
   "persona-front-combo":personaFrontCombo,"persona-ann-entry":personaAnnEntry,"persona-ann-direct":personaAnnDirect,

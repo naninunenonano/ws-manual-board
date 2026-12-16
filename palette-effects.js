@@ -139,7 +139,7 @@ const paletteActions=Object.freeze({
     const options=[["アタック時にストック",()=>grant("palette-tina-stock")],
       ["リバース時にキャラ回収",()=>grant("palette-tina-salvage")]];
     function grant(ability){(source.gainedAbilities??=[]).push(ability);done()}
-    if(p===1&&players[p].hand.length<5)options.reverse();
+    if(isBotControlled(p)&&players[p].hand.length<5)options.reverse();
     sfnChoice(p,"さいごのわがまま・得る能力",options,done);
   },
   "palette-tina-gain-stock":(p,source,done)=>stellaConfirm(p,"山札の上から1枚をストックに置く？",use=>
@@ -515,7 +515,7 @@ function paletteRemoveOpponent(p,eligible,to,position,done,options){
 }
 function paletteRestFor(p,title,eligible,count,stock,apply,done){
   const candidates=paletteStanding(p,eligible);
-  if(p===1)candidates.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b)));
+  if(isBotControlled(p))candidates.sort((a,b)=>Number(sfnFront(p,a))-Number(sfnFront(p,b)));
   if(candidates.length<count||players[p].stock.length<stock){done();return}
   stellaConfirm(p,title,use=>{
     if(!use){done();return}
@@ -604,7 +604,7 @@ function paletteAiriShuffleStage(p,done){
 function palettePoolReveal(p,done){
   const board=players[p],cards=board.deck.slice(-3).reverse();
   if(paletteColors(cards).size<3){stellaShow(p,"山札の上を公開",cards,done);return}
-  if(p===1)autoRuleLog("山札の上を公開："+cards.map(stellaName).join("、"));
+  if(isBotControlled(p))autoRuleLog("山札の上を公開："+cards.map(stellaName).join("、"));
   stellaChoose(p,"公開したカードから手札に加える",cards,picked=>{
     for(const card of cards)stellaMove(board,"deck",card,card===picked?"hand":"waiting");
     resolveBoardRules(p,done);
