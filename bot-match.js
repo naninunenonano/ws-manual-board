@@ -207,7 +207,8 @@ function botEffectCard(card,knownOwner){
   return {uid:card.uid,cardNumber:card.id,faceUp:card.faceUp,orientation:card.orientation,name:def?.name??null,type,
     level:memoryLevel||currentLevel,cost:def?.stats?.cost??null,power:card.botPower??def?.stats?.power??null,
     soul:card.botSoul??def?.stats?.soul??null,turnLevelBonus:card.turnLevelBonus??0,
-    traits:sfnActive(card,"sakuraMonster")?[...new Set([...(traits??[]),"怪獣"])]:traits,keywords:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
+    traits:sfnActive(card,"sakuraMonster")?[...new Set([...(traits??[]),"怪獣"])]:traits,keywords:(knownOwner==null?[0,1]:[knownOwner]).some(p=>paletteMiuProtected(p,card))?
+      [...(def?.keywords??[]),"相手の効果に選ばれない"]:def?.keywords??null,allTags:def?.allTags??false,markers:card.markers??[],gainedAbilities:card.gainedAbilities??[]};
 }
 function botEffectBoard(p){
   const result=WSEffects.emptyBoard();
@@ -272,6 +273,91 @@ function botApplyEffect(state,destinations,p){
   for(const [card,from,to] of moves)recordBotMovement(p,card,from,to);
   return true;
 }
+const paletteAlly=card=>card.id.startsWith("OS14/")&&sfnCharacter(card);
+const paletteIs=(card,number)=>card.id.startsWith("OS14/")&&sameBotCardNumber(card.id,"OS14/R14-"+number);
+const paletteOthers=(p,source)=>stellaStage(p).filter(card=>card.uid!==source.uid&&paletteAlly(card));
+function paletteMiuProtected(p,card){
+  return paletteIs(card,"044")&&Boolean(stellaStageSlot(players[p],card))&&stellaStage(p).every(paletteAlly);
+}
+function palettePower(p,card){
+  if(!stellaStageSlot(players[p],card))return 0;
+  const partner=palettePartnerPower(p,card);
+  if(paletteIs(card,"001"))return partner+(paletteOthers(p,card).length>=1?1500:0);
+  if(paletteIs(card,"002"))return partner+(paletteOthers(p,card).length>=2?3000:0);
+  if(paletteIs(card,"043"))return partner+(match.turn.player===p?3000:0);
+  return (paletteMiuProtected(p,card)?2500:0)+partner;
+}
+function paletteAiriLinkedCombo(p,done){
+  const board=players[p];
+  const candidates=board.waiting.filter(card=>sfnCharacter(card)&&botDefinition(card).triggers?.includes("ソウル"));
+  stellaChoose(p,"手札かストックに置くキャラ",candidates,card=>{
+    if(!card){done();return}
+    sfnChoice(p,"選んだカードの行き先",["hand","stock"].map(zone=>[labels[zone]+"へ",()=>{
+      stellaMove(board,"waiting",card,zone);
+      done();
+    }]),done);
+  },{optional:true});
+}
+function paletteSakunoReverseActions(p,target){
+  return paletteOthers(p,target).filter(card=>paletteIs(card,"074")&&!sfnActive(card,"paletteSakunoLoot")&&
+    paletteOthers(p,card).length>=2).flatMap(card=>{
+    sfnApply(card,"paletteSakunoLoot");
+    return botTriggeredActions(p,card,"on_palette_ally_reverse");
+  });
+}
+function paletteAiriCanRun(p,card){
+  const slot=stellaStageSlot(players[p],card);
+  return slot?.startsWith("front")&&players[1-p][autoRuleOpposite(slot)].some(sfnCharacter)&&
+    botSlots.slice(0,3).some(front=>!players[p][front].length);
+}
+function paletteAiriRun(p,card,done){
+  if(!paletteAiriCanRun(p,card)){done();return}
+  const targets=botSlots.slice(0,3);
+  if(p===1)targets.sort((a,b)=>Number(players[0][autoRuleOpposite(a)].length>0)-Number(players[0][autoRuleOpposite(b)].length>0));
+  navelRun(p,card,targets,done);
+}
+function paletteKonamiComboReady(p){
+  const colors=new Set(stellaStage(p).filter(sfnCharacter).map(card=>botDefinition(card).color).filter(Boolean));
+  return colors.size>=4&&players[p].cx.some(card=>sameBotCardNumber(card.id,"OS14/R14-039"));
+}
+function paletteKonamiCombo(p,source,done){
+  if(!paletteKonamiComboReady(p)){done();return}
+  sfnPay(p,"2ストックと手札1枚を払う",2,1,()=>true,()=>frierenMill(p,5,false,milled=>{
+    function resolveHits(left){
+      if(!left||players[1-p].level.length>=4){done();return}
+      botAbilityDamage(1-p,2,()=>{
+        autoRuleAddTurnStat(source,"power",2500);
+        resolveHits(left-1);
+      },source);
+    }
+    resolveHits(milled.filter(card=>card.cx).length);
+  }),done);
+}
+function paletteSanaClockSearch(p,done){
+  const board=players[p];
+  if(!board.deck.length&&!board.waiting.length){done();return}
+  sfnPay(p,"1ストックと山札の上1枚をクロックへ",1,0,()=>true,()=>
+    botRevealTop(p,top=>{top.faceUp=true;board.clock.push(top)},found=>{
+      if(!found||board.level.length>=4){done();return}
+      frierenSearch(p,"レベル1以下のキャラか「ましろ色シンフォニー」を選ぶ",card=>
+        sfnCharacter(card)&&stellaLevel(card)<=1||paletteIs(card,"097"),done);
+    }),done);
+}
+function paletteMiushinHealActions(owner,source){
+  const granted=source.gainedAbilities??[];
+  const heals=granted.filter(id=>id==="palette-miushin-heal");
+  if(!heals.length)return [];
+  source.gainedAbilities=granted.filter(id=>id!=="palette-miushin-heal");
+  return heals.map(()=>({label:stellaName(source)+"・キャンセル時回復",run:next=>
+    stellaHealOnPlay(owner,source,next)}));
+}
+function paletteSakunoBurn(p,source,done,attackNumber){
+  const options=[["相手に1ダメージ",()=>botAbilityDamage(1-p,1,done,source)],
+    [attackNumber===4?"相手に2ダメージ":"4回目のアタック用の効果を選ぶ",()=>attackNumber===4?
+      botAbilityDamage(1-p,2,done,source):done()]];
+  if(p===1&&attackNumber===4)options.reverse();
+  sfnChoice(p,"まだ色の決まってない二人",options,done);
+}
 function botStats(p,card){
   const original=botEffectCard(card);
   let {power,soul}=original;
@@ -298,7 +384,7 @@ function botStats(p,card){
       }
     }
   }
-  if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card);
+  if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card)+palettePower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card);
     if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
@@ -390,6 +476,14 @@ function botStageEntry(p,card,from,done){
   botResolveTriggered(p,actions,done);
 }
 function botAttackTriggeredActions(p,attacker,context={}){
+  const miushin=(attacker.gainedAbilities??[]).filter(id=>id==="palette-miushin-reveal").map(()=>({
+    label:stellaName(attacker)+"・山札上を公開",
+    run:done=>stellaRevealTop(p,top=>{
+      if(top&&paletteAlly(top))stellaMove(players[p],"deck",top,"hand");
+      resolveBoardRules(p,done);
+    })
+  }));
+
   const board=players[p];
   const actions=[...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker),...gbfAngelMarkers(p,attacker)];
   const firstStageCount=sfnActive(attacker,"oshiFirstStage")?attacker.oshiFirstStageCount:0;
@@ -443,11 +537,21 @@ function botAttackTriggeredActions(p,attacker,context={}){
       stellaConfirm(p,"魔王ちゃん・ソウル－1と山札上の公開を行う？",apply);
     }});
   }
-  return actions;
+  return [...miushin,...actions];
 }
 function botTriggeredActions(p,card,timing,context={}){
   const effects=botDefinition(card)?.effects?.filter(item=>item.timing===timing&&item.type==="auto"
     &&(timing!=="on_own_climax_trigger"||item.id==="sfn-examiner-genau-trigger"||card.gainedAbilities?.includes(item.id))
+    &&(!Object.hasOwn(paletteTriggeredConditions,item.id)||paletteTriggeredConditions[item.id](p,card,context))
+    &&(item.id!=="palette-airi-run"||paletteAiriCanRun(p,card))
+    &&(item.id!=="palette-konami-combo"||paletteKonamiComboReady(p))
+    &&(item.id!=="palette-miushin-combo"||sfnFront(p,card)&&paletteOthers(p,card).length>0&&
+      players[p].cx.some(cx=>paletteIs(cx,"070")))
+    &&(item.id!=="palette-sakuno-restand"||card.stellaEntryTurn===match.turn.number&&!sfnActive(card,"paletteSakunoRestand"))
+    &&(item.id!=="palette-sakuno-burn"||paletteOthers(p,card).length>0&&players[p].cx.some(cx=>paletteIs(cx,"098")))
+    &&(item.id!=="palette-airi-linked-combo"||players[p].cx.some(cx=>paletteIs(cx,"017")))
+    &&(item.id!=="palette-sana-encore-combo"||match.turn.player===p&&sfnFront(p,card)&&
+      paletteOthers(p,card).length>0&&players[p].cx.some(cx=>paletteIs(cx,"071")))
     &&(!Object.hasOwn(frierenConditions,item.id)||frierenConditions[item.id](p,card))
     &&(item.id!=="t03-attack"||card.gainedAbilities?.includes("STS/W140-T03:loot"))
     &&(item.id!=="org-celia-combo"||autoRuleCeliaComboReady(p,card,players[p].cx.at(-1)))
@@ -473,6 +577,41 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(paletteActions,effect.id))paletteActions[effect.id](p,card,resume,context);
+    else if(effect.id==="palette-airi-run")paletteAiriRun(p,card,resume);
+    else if(effect.id==="palette-ange-reveal-salvage")sfnPay(p,"控え室に置く手札",0,1,()=>true,()=>
+      stellaRevealTop(p,top=>{
+        if(!top){resume();return}
+        stellaSalvage(p,entry=>sfnCharacter(entry)&&stellaLevel(entry)<=stellaLevel(top),resume);
+      }),resume);
+    else if(effect.id==="palette-ange-exit-salvage")sfnPay(p,"2ストックで同じOSのキャラを回収",2,0,()=>true,()=>
+      stellaSalvage(p,paletteAlly,resume),resume);
+    else if(effect.id==="palette-konami-heal")stellaHealOnPlay(p,card,resume);
+    else if(effect.id==="palette-konami-combo")paletteKonamiCombo(p,card,resume);
+    else if(effect.id==="palette-airi-linked-combo")paletteAiriLinkedCombo(p,resume);
+    else if(effect.id==="palette-sana-entry")sfnLoot(p,2,2,()=>
+      stellaConfirm(p,"山札の上から1枚をストックに置く？",use=>use?sfnStockTop(p,1,resume):resume()),resume);
+    else if(effect.id==="palette-sana-encore-combo")sfnPay(p,"1ストックと同じOSのキャラを払う",1,1,paletteAlly,()=>
+      botAbilityDamage(1-p,3,resume,card),resume);
+    else if(effect.id==="palette-sakuno-ally-reverse")stellaConfirm(p,"1枚引いて手札を1枚捨てる？",use=>{
+      if(use)stellaDraw(p,1,()=>stellaDiscard(p,resume));
+      else resume();
+    });
+    else if(effect.id==="palette-sana-clock-search")paletteSanaClockSearch(p,resume);
+    else if(effect.id==="palette-sana-reverse-pump")sfnBuffOne(p,paletteAlly,1500,resume);
+    else if(effect.id==="palette-miushin-combo"){
+      (card.gainedAbilities??=[]).push("palette-miushin-reveal","palette-miushin-heal");
+      resume();
+    }
+    else if(effect.id==="palette-sakuno-restand"){
+      sfnApply(card,"paletteSakunoRestand");
+      frierenMill(p,1,false,([milled])=>{
+        if(milled&&botTriggerIcons(p,milled).includes("ソウル")&&stellaStageSlot(players[p],card))card.orientation=0;
+        resume();
+      });
+    }
+    else if(effect.id==="palette-sakuno-burn")paletteSakunoBurn(p,card,resume,context.attackNumber);
+    else if(effect.id==="palette-cx-stock-soul")autoRuleStockSoulCx(p,entry=>sfnCharacter(entry)&&stellaLevel(entry)<=1,resume);
     else if(effect.id==="org-celia-combo")autoRuleCeliaCombo(p,card,resume);
     else if(effect.id==="org-celia-inviting-marker")autoRuleCeliaInvitingMarker(p,card,resume);
     else if(effect.id==="org-celia-inviting-combo")autoRuleCeliaInvitingCombo(p,card,resume);
@@ -508,6 +647,9 @@ function botTriggerIcons(p,card){
   const granted=["002","003","009","053","078","093"].some(n=>purpleIs(card,n))&&
     stellaStage(p).some(c=>c!==card&&sfnActive(c,"purpleRulerShot"));
   const icons=granted?[...base,"ショット"]:[...base];
+  if(paletteIs(card,"017"))for(const source of stellaStage(p)){
+    if(paletteIs(source,"013"))icons.push("ソウル");
+  }
   if(navelIs(card,"072"))for(const c of stellaStage(p).filter(ally=>navelIs(ally,"067")))icons.push("ソウル");
   if(sbyIs(card,"W136-009")&&players[p].cx.some(cx=>sbyChoiceCx(p,cx)))return [...icons,"チョイス"];
   if(definition?.type!=="climax"||!icons.includes("トレジャー"))return icons;
@@ -518,7 +660,7 @@ function botTriggerIcons(p,card){
 function botResolveWind(p,done){
   const rival=players[1-p];
   const targets=botSlots.flatMap(slot=>rival[slot].map(card=>({slot,card}))).filter(({card})=>
-    card.faceUp&&!card.cx&&!navelProtectedMeryl(1-p,card)&&!["event","climax"].includes(botDefinition(card)?.type)&&
+    card.faceUp&&!card.cx&&!navelProtectedMeryl(1-p,card)&&!paletteMiuProtected(1-p,card)&&!["event","climax"].includes(botDefinition(card)?.type)&&
     !botDefinition(card)?.keywords?.includes("相手の効果に選ばれない"));
   if(!targets.length){done();return}
   function bounce({slot,card}){
@@ -1353,6 +1495,7 @@ function botDefinitionForAbilities(card){
   if(!card?.faceUp||match.turn.player!==0||match.turn.phase!=="main"||ruleBusy)return [];
   return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(0,card)].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[0].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(0,card,ability.id)&&
     oshiTournamentAbilityReady(0,card,ability.id)&&oshiRareMainReady(0,card,ability.id)&&stellaCanActivate(0,card,ability)&&
+    (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(0,card))&&
     (ability.id!=="lily-renka-stock"||lilyRenkaRestCost(0).length>=2)&&
     (ability.id!=="teresa-recall"||card.orientation===0&&players[0].hand.length>0)&&
@@ -1437,6 +1580,7 @@ function openBotAbility(){
     if(ability.brainstorm){activateBrainstorm(0,card,ability.brainstorm);return}
     if(ability.id==="replace-with-natsuka"){runRuleOperation(done=>botReplaceWithNatsuka(0,card,done));return}
     if(stellaIs(card,"024")&&ability.id==="salvage"){runRuleOperation(done=>stellaKanacheSalvage(0,card,done));return}
+    if(Object.hasOwn(paletteActions,ability.id)){runRuleOperation(done=>paletteActions[ability.id](0,card,done));return}
     if(Object.hasOwn(personaActions,ability.id)){runRuleOperation(done=>personaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(stellaActions,ability.id)){runRuleOperation(done=>stellaActions[ability.id](0,card,done));return}
     if(Object.hasOwn(frierenActions,ability.id)){runRuleOperation(done=>frierenActions[ability.id](0,card,done));return}
