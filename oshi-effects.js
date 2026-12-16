@@ -905,7 +905,7 @@ function oshiRrDamageCancel(target,source,result,done){
   const battle=autoRuleFrontBattle?.[target];
   const defender=battle&&board[battle.slot].find(card=>card.uid===battle.uid);
   const attackerSlot=stellaStageSlot(players[owner],source);
-  const actions=autoRuleCeliaCancelActions(owner,source);
+  const actions=[...autoRuleCeliaCancelActions(owner,source),...paletteMiushinHealActions(owner,source)];
   if(sfnActive(source,"oshiKanaCancel")&&!sfnActive(source,"oshiKanaCancelUsed")){
     sfnApply(source,"oshiKanaCancelUsed");
     actions.push({label:"“B小町”有馬かな・キャンセル時追撃",run:next=>

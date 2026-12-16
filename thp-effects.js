@@ -211,8 +211,12 @@ const thpActions=Object.freeze({
   "thp-remilia-sort":(p,source,done)=>sfnSortTop(p,p,2,done,{mill:false}),
   "thp-remilia-reverse":(p,source,done,{opposingUid}={})=>{
     const target=stellaStage(1-p).find(c=>c.uid===opposingUid);
-    if(!target||stellaLevel(target)>0){done();return}
-    stellaConfirm(p,"レベル0以下の相手をリバース？",use=>{if(use)target.orientation=180;done()});
+    if(!target||target.orientation===180||stellaLevel(target)>0){done();return}
+    stellaConfirm(p,"レベル0以下の相手をリバース？",use=>{
+      if(!use){done();return}
+      target.orientation=180;
+      botResolveTriggered(1-p,paletteSakunoReverseActions(1-p,target),done);
+    });
   },
   "thp-td-marisa":thpMarisaTd,
   "thp-entry-1500":(p,source,done)=>{autoRuleAddTurnStat(source,"power",1500);done()},

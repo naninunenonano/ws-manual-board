@@ -625,7 +625,9 @@ const cardLaboFiles={
 function officialImageUrl(id){
   const palettePrint=String(id).trim().match(/^OS14\/R14-(\d{3}[A-Z0-9]*)$/i);
   if(palettePrint){
-    return "https://ws-rose.com/wordpress/wp-content/images/cardlist/os14/r14/os14_r14_"+palettePrint[1].toLowerCase()+".png";
+    const print=palettePrint[1].toLowerCase();
+    const fileNumber=print==="004sr"?"004s":print;
+    return "https://ws-rose.com/wordpress/wp-content/images/cardlist/os14/r14/os14_r14_"+fileNumber+".png";
   }
   const match=String(id).trim().match(/^([A-Za-z]+)\/([A-Za-z]+\d+)-([A-Za-z0-9]+)$/);
   if(!match)return null;

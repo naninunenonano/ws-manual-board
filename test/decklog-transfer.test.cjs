@@ -86,6 +86,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("sby-effects.js"),context);
   vm.runInContext(read("lily-effects.js"),context);
   vm.runInContext(read("navel-effects.js"),context);
+  vm.runInContext(read("palette-effects.js"),context);
   vm.runInContext(read("purple-effects.js"),context);
   vm.runInContext(read("sakura-effects.js"),context);
   vm.runInContext(read("prd-effects.js"),context);
@@ -7786,7 +7787,7 @@ test("戦う覚悟セリアの3ルックはレベル1以上のイベントを加
   assert.equal(page.run('own.deck.at(-1).uid'),"fourth");
 });
 
-test("ぱれっとの通常100種をデッキ作成に表示し、効果未実装中は採用できない",async()=>{
+test("ぱれっとの通常100種を表示し、効果実装済みのカードを採用できる",async()=>{
   const page=launch("",new Map(),null,100,null,true);
   await page.click("openBotDeckEditor");
   const filter=page.get("builderTitleFilter");
@@ -7798,7 +7799,377 @@ test("ぱれっとの通常100種をデッキ作成に表示し、効果未実�
   const row=rows.find(entry=>entry.children[0].textContent==="秋夜の出会い 愛理");
   const editions=row.children[0].children.find(child=>child.value==="OS14/R14-001OFR");
   assert.deepEqual(editions.children.map(option=>option.value),["OS14/R14-001","OS14/R14-001OFR","OS14/R14-001SSP"]);
-  assert.equal(row.children[1].children[2].disabled,true);
+  assert.equal(row.children[1].children[2].disabled,false);
+  const pending=rows.find(entry=>entry.children[0].textContent==="ましろ色シンフォニー");
+  assert.equal(pending.children[1].children[2].disabled,true);
   assert.match(page.run('cardImageUrl("OS14/R14-001OFR")'),/^https:\/\/livedoor\.blogimg\.jp\//);
   assert.ok(page.run('isKnownClimaxImage("OS14/R14-100S")'));
+});
+
+test("秋夜の出会い 愛理は同じOSの仲間で強化され、正面に相手がいれば前列を移動できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const airi={...card("001","airi"),id:"OS14/R14-001OFR"};
+    own.front0.push(airi);
+    own.back0.push(card("001","other-title"));
+  `);
+  assert.equal(page.run('botStats(0,airi).power'),1500);
+  page.run('own.back1.push({...card("001","ally"),id:"OS14/R14-003"})');
+  assert.equal(page.run('botStats(0,airi).power'),3000);
+  assert.equal(page.run('botTriggeredActions(0,airi,"at_opponent_attack_start").length'),0);
+  page.run('opponent.front2.push(card("001","enemy")); match.turn.player=1; runRuleOperation(done=>autoRuleAttackStart(done))');
+  ruleButton(page,"前列②");
+  assert.equal(page.run('own.front1.at(-1)?.uid'),"airi");
+  assert.equal(page.run('own.front0.length'),0);
+});
+
+test("野良メイド アンジェは公開札のレベル以下を回収し、舞台から落ちたら同じOSを回収できる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const ange={...card("001","ange"),id:"OS14/R14-019SSP"};
+    opponent.front0.push(ange);
+    opponent.hand.push(card("001","cost"));
+    opponent.waiting.push({...card("001","high"),botLevel:3},card("001","low"));
+    opponent.deck.push({...card("001","top"),botLevel:0});
+    runRuleOperation(done=>botDispatch(ange,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"low");
+  assert.equal(page.run('opponent.deck.at(-1)?.uid'),"top");
+  page.run(`
+    opponent.stock.push(card("001","first"),card("001","second"));
+    opponent.waiting.push({...card("001","local"),id:"OS14/R14-001"});
+    runRuleOperation(done=>{botMove(opponent,"front0",0,"waiting");autoRuleResolveWaiting(done)});
+  `);
+  assert.equal(page.run('opponent.stock.length'),0);
+  assert.ok(page.run('opponent.hand.some(entry=>["local","ange"].includes(entry.uid))'));
+});
+
+test("無防備な妹 こなみの4色連動は山札上5枚のCXごとに2ダメージとパワー増加を解決する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const konami={...card("001","konami"),id:"OS14/R14-020SP"};
+    opponent.front0.push(konami);
+    opponent.front1.push({...card("001","yellow"),id:"OS14/R14-001"});
+    opponent.front2.push({...card("001","blue"),id:"ORG/S01-001"});
+    opponent.cx.push({...card("001","combo",true),id:"OS14/R14-039"});
+  `);
+  assert.equal(page.run('botTriggeredActions(1,konami,"on_attack").length'),0);
+  page.run(`
+    const red=botCatalog.cards.find(c=>c.color==="赤"&&c.type==="character");
+    const blue=botCatalog.cards.find(c=>c.color==="青"&&c.type==="character");
+    opponent.front2[0].id=blue.cardNumber;
+    opponent.back0.push({...card("001","red"),id:red.cardNumber});
+    opponent.hand.push(card("001","cost"));
+    opponent.stock.push(card("001","stock-1"),card("001","stock-2"));
+    opponent.deck.push(card("001","reserve"),card("001","mill-1"),card("032","hit-1",true),
+      card("001","mill-2"),card("032","hit-2",true),card("001","mill-3"));
+    own.deck.push(...Array.from({length:6},(_,i)=>card("001","damage-"+i)));
+    runRuleOperation(done=>botDispatch(konami,"on_attack",done,1));
+  `);
+  assert.equal(page.run('opponent.deck.length'),1);
+  assert.equal(page.run('own.clock.length'),4);
+  assert.equal(page.run('botStats(1,konami).power'),16000);
+});
+
+test("隣を歩む靴音 愛理の連動はソウルトリガー持ちのキャラをストックに置ける",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const airi=palette("002","airi");
+    const target=card("001","target");
+    target.orientation=180;
+    own.front0.push(airi);
+    own.back0.push(palette("001","friend-one"));
+    own.back1.push(palette("019","friend-two"));
+    opponent.front2.push(target);
+    own.waiting.push(palette("001","zero"),palette("020","soul"));
+    own.cx.push(palette("017","link",true));
+    runRuleOperation(done=>autoRuleResolveReversals([{owner:0,source:airi,target,slot:"front2",sourceSlot:"front0"}],done));
+  `);
+  ruleButton(page,"1．無防備な妹 こなみ");
+  ruleButton(page,"ストックへ");
+  assert.equal(page.run('own.stock.at(-1)?.uid'),"soul");
+  assert.equal(page.run('botStats(0,airi).power'),6500);
+});
+
+test("ティッシュ配りのバイト みうは同名経験で早出しでき、混色タイトルの仲間がいると対象耐性を失う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const miu={...card("001","miu"),id:"OS14/R14-044SEC"};
+    own.level.push({...card("001","experience"),id:"OS14/R14-044"});
+  `);
+  assert.equal(page.run('autoRuleHandLevel(0,miu,botDefinition(miu))'),2);
+  page.run('own.front0.push(miu)');
+  assert.equal(page.run('botStats(0,miu).power'),10000);
+  assert.equal(page.run('stellaCanTarget(miu)'),false);
+  page.run('own.back0.push(card("001","other-os"))');
+  assert.equal(page.run('botStats(0,miu).power'),7500);
+  assert.equal(page.run('stellaCanTarget(miu)'),true);
+});
+
+test("一緒に変わっていける二人 紗凪は自ターンのアンコール開始時だけ3ダメージを与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const sana=palette("045","sana");
+    opponent.front0.push(sana);
+    opponent.back0.push(palette("001","ally"));
+    opponent.cx.push(palette("071","combo",true));
+    opponent.hand.push(palette("019","payment"));
+    opponent.stock.push(card("001","stock"));
+    own.deck.push(...Array.from({length:5},(_,i)=>card("001","damage-"+i)));
+  `);
+  assert.equal(page.run('botTriggeredActions(1,sana,"at_encore_start").length'),0);
+  page.run('match.turn.player=1; runRuleOperation(done=>autoRuleDispatchBoard(1,"at_encore_start",done))');
+  assert.equal(page.run('own.clock.length'),3);
+  assert.equal(page.run('opponent.stock.length'),0);
+});
+
+test("寒い冬は体を寄せ合う 桜乃のリバース時ドローはターンに一度で、集中は自身だけをレストする",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const sakuno=palette("074","sakuno");
+    const reversed=palette("001","reversed");
+    const other=palette("019","other");
+    opponent.back0.push(sakuno);
+    opponent.front0.push(reversed);
+    opponent.front1.push(other);
+    opponent.deck.push(card("001","reserve"),card("001","draw"));
+    runRuleOperation(done=>botResolveTriggered(1,paletteSakunoReverseActions(1,reversed),done));
+  `);
+  assert.equal(page.run('opponent.waiting.at(-1)?.uid'),"draw");
+  assert.equal(page.run('paletteSakunoReverseActions(1,other).length'),0);
+  assert.equal(page.run("match.turn.number++; paletteSakunoReverseActions(1,other).length"),1);
+  assert.deepEqual(JSON.parse(page.run('JSON.stringify(botDefinition(sakuno).effects.find(e=>e.brainstorm).brainstorm)')),
+    {stock:1,reveal:4,salvage:true});
+});
+
+test("ふたりで下着選び 紗凪のサーチにはましろ色シンフォニーも含まれる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const sana=palette("042","sana");
+    opponent.front0.push(sana);
+    opponent.stock.push(card("001","stock"));
+    opponent.deck.push(palette("097","event"),palette("044","too-high"),card("001","clock"));
+    runRuleOperation(done=>botDispatch(sana,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run('opponent.clock.at(-1)?.uid'),"clock");
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"event");
+  assert.equal(page.run('opponent.deck.at(-1)?.uid'),"too-high");
+});
+
+test("新吾＆みうの連動は山札上の同OSを加え、キャンセル時の回復を1回だけ行う",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const couple=palette("043","couple");
+    opponent.front0.push(couple);
+    opponent.back0.push(palette("001","friend"));
+    opponent.cx.push(palette("070","climax",true));
+    opponent.deck.push(card("001","reserve"),palette("019","take"));
+    opponent.clock.push(card("001","first"),card("001","second"));
+    runRuleOperation(done=>botDispatch(couple,"own_cx_placed",done,1));
+    runRuleOperation(done=>botResolveTriggered(1,botAttackTriggeredActions(1,couple),done));
+  `);
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"take");
+  page.run('runRuleOperation(done=>oshiRrDamageCancel(0,couple,{cancelled:true},done))');
+  assert.equal(page.run('opponent.clock.length'),1);
+  page.run('runRuleOperation(done=>oshiRrDamageCancel(0,couple,{cancelled:true},done))');
+  assert.equal(page.run('opponent.clock.length'),1);
+});
+
+test("兄妹から恋人へ 桜乃は登場ターンに一度再スタンドし、4回目の連動では2点を選ぶ",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const sakuno=palette("075","sakuno");
+    sakuno.orientation=90;
+    sakuno.stellaEntryTurn=match.turn.number;
+    opponent.front0.push(sakuno);
+    opponent.back0.push(palette("001","friend"));
+    opponent.cx.push(palette("098","climax",true));
+    opponent.deck.push(card("001","reserve"),palette("020","soul"));
+    own.deck.push(card("001","reserve"),card("001","damage-1"),card("001","damage-2"));
+    runRuleOperation(done=>botDispatch(sakuno,"on_battle_opponent_reverse",done,1));
+  `);
+  assert.equal(page.run('sakuno.orientation'),0);
+  assert.equal(page.run('botTriggeredActions(1,sakuno,"on_battle_opponent_reverse").length'),0);
+  page.run('runRuleOperation(done=>botDispatch(sakuno,"on_attack",done,1,{attackNumber:4}))');
+  assert.equal(page.run('own.clock.length'),2);
+});
+
+test("ぱれっとの宝CXは全体を強化し、幸せも愛も、二人分はレベル1以下をストックに置く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const airi=palette("001","airi");
+    opponent.front0.push(airi);
+    opponent.cx.push(palette("039","treasure",true));
+  `);
+  assert.equal(page.run('botStats(1,airi).power'),2500);
+  assert.equal(page.run('botStats(1,airi).soul'),2);
+  assert.equal(page.run('botTriggerIcons(1,opponent.cx[0]).join()'),"トレジャー");
+  assert.equal(page.run('botTriggerIcons(1,palette("017","choice",true)).join()'),"チョイス");
+  assert.ok(page.run('botDefinition(palette("017","choice",true)).keywords.includes("ましろ色")'));
+  page.run(`
+    opponent.cx.length=0;
+    opponent.hand.push(palette("073","stock-cx",true));
+    opponent.waiting.push(palette("020","too-high"),palette("019","eligible"));
+    runRuleOperation(done=>autoRuleResolvePlay(1,0,"cx",done));
+  `);
+  assert.equal(page.run('opponent.stock.at(-1)?.uid'),"eligible");
+  assert.equal(page.run('botStats(1,airi).power'),1500);
+  assert.equal(page.run('botStats(1,airi).soul'),2);
+  assert.equal(page.run('botTriggerIcons(1,opponent.cx[0]).join()'),"ソウル,ソウル");
+});
+
+test("蘭華はチョイスにソウルを足し、公開したCXで味方2体のパワーを上げる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const ranka=palette("013","ranka");
+    const airi=palette("002","airi");
+    const ange=palette("019","ange");
+    opponent.back0.push(ranka);
+    opponent.front0.push(airi);
+    opponent.front1.push(ange);
+    opponent.deck.push(palette("017S","choice",true));
+  `);
+  assert.equal(page.run('botTriggerIcons(1,opponent.deck.at(-1)).join()'),"チョイス,ソウル");
+  assert.equal(page.run('botTriggerIcons(0,opponent.deck.at(-1)).join()'),"チョイス");
+  assert.equal(page.run('botStats(1,airi).power'),6000);
+  page.run('runRuleOperation(done=>paletteActions["palette-ranka-pump"](1,ranka,done))');
+  assert.equal(page.run('ranka.orientation'),90);
+  assert.equal(page.run('botStats(1,airi).power'),8000);
+  assert.equal(page.run('botStats(1,ange).power'),2500);
+  assert.equal(page.run('opponent.deck.at(-1)?.uid'),"choice");
+});
+
+test("神社の娘巫女 美桜は早出しし、対応CXで次の相手ターンにソウルを下げる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const mio=palette("015","mio");
+    opponent.clock.push(palette("004SR","clock"));
+    opponent.front0.push(mio);
+    opponent.cx.push(palette("018","combo",true));
+    opponent.deck.push(palette("097","event"));
+    own.front0.push(card("001","rival"));
+  `);
+  assert.equal(page.run('autoRuleHandLevel(1,mio,botDefinition(mio))'),2);
+  page.run('runRuleOperation(done=>botDispatch(mio,"on_attack",done,1))');
+  assert.equal(page.run('botStats(1,mio).power'),11500);
+  page.run('match.turn.number++; runRuleOperation(done=>autoRuleDispatchBoard(1,"at_opponent_attack_start",done))');
+  assert.equal(page.run('botStats(0,own.front0[0]).soul'),0);
+  page.run('match.turn.number++; opponent.cx.length=0');
+  assert.equal(page.run('botStats(1,mio).power'),9000);
+});
+
+test("アンジェ＆新吾と杏は対応CXで同OSのキャラをそれぞれ1枚、2枚まで手札に加える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const ange=palette("022","ange");
+    const anzu=palette("067","anzu");
+    opponent.front0.push(ange);
+    opponent.front1.push(anzu);
+    opponent.cx.push(palette("040","ange-cx",true));
+    opponent.deck.push(card("001","reserve"),palette("097","event"),palette("019","first"),
+      palette("001","second"),palette("002","third"));
+    runRuleOperation(done=>botDispatch(ange,"on_battle_opponent_reverse",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.length'),1);
+  assert.equal(page.run('opponent.waiting.length'),3);
+  page.run(`
+    opponent.cx.splice(0,1,palette("073","anzu-cx",true));
+    opponent.deck.push(palette("001","fourth"),palette("019","fifth"),palette("097","event-2"));
+    runRuleOperation(done=>botDispatch(anzu,"on_battle_opponent_reverse",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.length'),3);
+  assert.equal(page.run('botStats(1,ange).power'),4000);
+});
+
+test("溢れ出した想い こなみはCX配置で強化され、連動でサーチと2ストックアンコールを得る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const konami=palette("031","konami");
+    opponent.front0.push(konami);
+    opponent.back0.push(palette("001","ally"));
+    opponent.cx.push(palette("041","link",true));
+    opponent.deck.push(card("001","reserve"),palette("019","take"));
+    runRuleOperation(done=>botDispatch(konami,"own_cx_placed",done,1));
+    runRuleOperation(done=>botDispatch(konami,"on_battle_opponent_reverse",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"take");
+  assert.equal(page.run('botStats(1,konami).power'),7000);
+  assert.equal(page.run('autoRuleStockEncoreCost(1,konami)'),2);
+  assert.equal(page.run('match.turn.number+=2; autoRuleStockEncoreCost(1,konami)'),3);
+});
+
+test("失恋の悲しみ 紗凪は指定カードを思い出にして記憶連動を使える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const sana=palette("048","sana");
+    opponent.front0.push(sana);
+    opponent.waiting.push(palette("058","miu"),palette("076","shingo"));
+    opponent.cx.push(palette("072","combo",true));
+    opponent.deck.push(card("001","reserve"),card("001","draw-1"),card("001","draw-2"));
+    runRuleOperation(done=>botDispatch(sana,"from_hand_to_stage",done,1));
+    runRuleOperation(done=>botDispatch(sana,"on_battle_opponent_reverse",done,1));
+  `);
+  assert.equal(page.run('opponent.memory.map(card=>card.uid).join()'),"miu,shingo");
+  assert.equal(page.run('opponent.hand.length'),1);
+  assert.equal(page.run('opponent.waiting.length'),1);
+});
+
+test("ティナの2種は同じCXで獲得能力と、次の自分のドロー開始時の登場を別々に解決する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const tina=palette("077","retiring-tina");
+    const comboTina=palette("090","combo-tina");
+    own.front0.push(comboTina);
+    own.back0.push(tina);
+    own.cx.push(palette("099","combo",true));
+    own.waiting.push(palette("090","memory-tina"));
+    own.deck.push(card("001","reserve"),card("001","stock"));
+    runRuleOperation(done=>botDispatch(comboTina,"own_cx_placed",done,0));
+  `);
+  ruleButton(page,"アタック時にストック");
+  page.run('runRuleOperation(done=>botDispatch(comboTina,"on_attack",done,0))');
+  ruleButton(page,"使う");
+  assert.equal(page.run('own.stock.at(-1)?.uid'),"stock");
+  page.run('runRuleOperation(done=>botDispatch(tina,"at_encore_start",done,0))');
+  ruleButton(page,"使う");
+  ruleButton(page,"2．近づく終わり ティナ");
+  ruleButton(page,"1．全てのはじまりの場所で ティナ");
+  assert.equal(page.run('own.memory.at(-1)?.uid'),"memory-tina");
+  assert.equal(page.run('own.cx.length'),0);
+  assert.equal(page.run('match.turn.number++; paletteTinaDrawActions(0).length'),0);
+  page.run('match.turn.number++; runRuleOperation(done=>autoRuleDispatchBoard(0,"at_draw_start",done))');
+  ruleButton(page,"1．全てのはじまりの場所で ティナ");
+  ruleButton(page,"前列②");
+  assert.equal(page.run('own.front1.at(-1)?.uid'),"memory-tina");
+  assert.equal(page.run('paletteTinaDrawActions(0).length'),0);
+});
+
+test("夕莉は山札上3枚に含まれる異なる色の数をCX・イベントも数えてダメージにする",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const yuri=palette("096","yuri");
+    opponent.front0.push(yuri);
+    opponent.cx.push(palette("100","combo",true));
+    opponent.stock.push(card("001","stock-1"),card("001","stock-2"));
+    opponent.deck.push(card("001","reserve"),palette("097","blue-event"),palette("098","blue-cx",true),palette("042","red"));
+    own.deck.push(...Array.from({length:5},(_,i)=>card("001","damage-"+i)));
+    runRuleOperation(done=>botDispatch(yuri,"on_attack",done,1));
+  `);
+  assert.equal(page.run('opponent.stock.length'),0);
+  assert.equal(page.run('opponent.deck.length'),1);
+  assert.equal(page.run('own.clock.length'),2);
 });

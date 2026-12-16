@@ -16,9 +16,18 @@ test("card numbers normalize and use the existing image URL convention",()=>{
   assert.equal(officialImageUrl("TEST/S001-001A*"),null);
 });
 
+test("ぱれっとの美桜SRは公式カード詳細が返す画像ファイル名を使う",()=>{
+  assert.match(officialImageUrl("OS14/R14-004SR"),/os14_r14_004s\.png$/);
+});
+
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
+    if(cardNumber.startsWith("OS14/")&&!cardLaboImageUrl(cardNumber)){
+      const url=effectChoiceImageUrl(cardNumber);
+      assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://livedoor.blogimg.jp/"),cardNumber);
+      continue;
+    }
     if(/^(?:OS1[01]|CCS|PRD|THP|GBF|MJS)\//.test(cardNumber)&&!cardLaboImageUrl(cardNumber)){
       const url=effectChoiceImageUrl(cardNumber);
       if(cardNumber.startsWith("THP/")&&url===officialImageUrl(cardNumber))continue;

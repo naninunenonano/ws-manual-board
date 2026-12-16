@@ -417,6 +417,8 @@ function autoRuleHandLevel(p,card,definition){
   const rareEarly=oshiIs(card,"S107-043")&&new Set(board.memory.filter(entry=>entry.faceUp).map(stellaName)).size>=3||
     oshiIs(card,"S133-036")&&board.memory.length>=4;
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
+  if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
+  if(paletteIs(card,"015")&&board.clock.some(entry=>paletteIs(entry,"004")))return Math.max(0,level-1);
   const reduction=definition.handLevelReduction;
   if(definition.cardNumber==="OS10/R10-P10"&&board.clock.some(c=>navelIs(c,"078")))return level-1;
   if(definition.prdHandExperience&&!definition.prdHandExperience.every(number=>
@@ -503,7 +505,8 @@ function autoRuleResolvePlay(p,index,zone,done){
   botMove(board,"hand",index,zone);
   autoRuleLog(botCardInfo(card).name+"をプレイ"+(cost?"（ストック−"+cost+"）":""));
   const finish=()=>resolveBoardRules(p,done);
-  if(zone==="cx")botResolveTriggered(p,[...botTriggeredActions(p,card,"on_cx_play"),...frierenEisenActions(p,card),
+  if(zone==="cx")botResolveTriggered(p,[...botTriggeredActions(p,card,"on_cx_play"),
+    ...botTriggeredActions(p,card,"from_hand_to_cx"),...frierenEisenActions(p,card),
     ...board.waiting.filter(entry=>entry.faceUp).flatMap(entry=>botTriggeredActions(p,entry,"waiting_cx_placed")),
     ...board.memory.filter(entry=>entry.faceUp).flatMap(entry=>botTriggeredActions(p,entry,"oshi_memory_cx")),
     ...stellaStage(p).flatMap(source=>botTriggeredActions(p,source,"own_cx_placed"))],()=>
@@ -613,7 +616,7 @@ function autoRulePlayFromHand(p,index){
 
 function autoRuleBoardActions(p,timing){
   const actions=stellaStage(p).flatMap(card=>botTriggeredActions(p,card,timing));
-  if(timing==="at_draw_start")actions.push(...purpleDrawStart(p));
+  if(timing==="at_draw_start")actions.push(...purpleDrawStart(p),...paletteTinaDrawActions(p));
   if(timing==="at_encore_start")actions.push(...navelEncStart(p),...sakuraEncoreActions(p));
   if(timing==="at_encore_start"&&p===match.turn.player)actions.push(
     ...players[p].waiting.flatMap(card=>botTriggeredActions(p,card,"waiting_own_encore_start")));
@@ -741,6 +744,7 @@ function autoRuleStageChange(card,from,to,owner){
       waitingAbilities.push({p:owner,card,location:labels[from],run:done=>mjsActions["mjs-hiro-stock"](owner,card,done)});
     delete card.frierenUntil;
     delete card.stellaEntryTurn;
+    delete card.paletteMioGuardUntil;
     delete card.stellaTemporaryTurn;
     delete card.stellaCounterLock;
     delete card.personaNoEncoreTurn;
@@ -973,9 +977,10 @@ function autoRuleResolveReversals(reversals,done){
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
       ...gbfAngelReverse(1-owner,target),
-      ...(/^(CCS|PRD|THP|GBF|MJS)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
+      ...(/^(CCS|PRD|THP|GBF|MJS|OS14)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
+      ...paletteSakunoReverseActions(1-owner,target).map(action=>({owner:1-owner,...action})),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
       ...(sfnActive(target,"sbyStockReverse")&&stellaLevel(source)>players[owner].level.length?[{
         owner:1-owner,label:"早出ししたバトル相手をストックへ",run:next=>{
@@ -1229,6 +1234,9 @@ function autoRuleAttack(p,zone,uid,type){
   const adjustment=type==="direct"?1:type==="side"&&!sfnActive(attacker,"sbySide")?-Math.max(0,stellaLevel(target)):0;
   let targetUid=target?.uid;
   selected=null;attacker.orientation=90;match.bot.attacked=true;
+  const prior=match.bot.attackDeclarations;
+  const attackNumber=prior?.turn===match.turn.number?prior.count+1:1;
+  match.bot.attackDeclarations={turn:match.turn.number,count:attackNumber};
   autoRuleAddTurnStat(attacker,"soul",adjustment);
   runRuleOperation(finish=>{
     if(type==="front")autoRuleFrontBattle={[p]:{slot:zone,uid},[1-p]:{slot:opposite,uid:targetUid}};
@@ -1323,7 +1331,7 @@ function autoRuleAttack(p,zone,uid,type){
       });
     }
     let triggerChecks;
-    const context={opposingUid:targetUid,attackType:type,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
+    const context={opposingUid:targetUid,attackType:type,attackNumber,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
       splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
     for(let i=0;i<(attacker.purpleAkaneOrders??0);i++)attackActions.push({location:botActionLocation(p,attacker),label:"共鳴・山札の上を並べ替える",run:next=>autoRuleReorderTop(p,next,true)});
@@ -1926,11 +1934,13 @@ function autoRuleBotMain(p,done){
 function autoRuleEncoreLocked(p,card){
   return isAutoRules()&&(Boolean(match.bot.uses["lily-encore-lock:"+p])||personaEncoreLocked(card));
 }
+function autoRuleStockEncoreCost(p,card){
+  return sfnActive(card,"paletteTwoStockEncore")?2:purpleStockEncoreCost(p);
+}
 function autoRuleBotEncore(p,candidates){
   const board=players[p],alreadyKept=stellaStage(p).some(card=>match.encorePrivate[p].done.includes(card.uid));
-  const stockCost=purpleStockEncoreCost(p);
-  if(board.stock.length<stockCost||alreadyKept)return null;
-  const eligible=candidates.filter(({card})=>!autoRuleEncoreLocked(p,card));
+  if(alreadyKept)return null;
+  const eligible=candidates.filter(({card})=>!autoRuleEncoreLocked(p,card)&&board.stock.length>=autoRuleStockEncoreCost(p,card));
   const front=eligible.filter(({zone,card})=>zone.startsWith("front")&&!botDefinition(card)?.cannotAttack);
   const choice=cards=>[...cards].sort((a,b)=>botStats(p,b.card).power-botStats(p,a.card).power)[0];
   if(board.stock.length>=3&&board.deck.length>0&&board.deck.length<=3){
@@ -1949,9 +1959,10 @@ function autoRuleBotEncore(p,candidates){
   }
   const hasFront=botSlots.slice(0,3).some(slot=>board[slot].some(card=>
     card.faceUp&&card.orientation!==180&&!botDefinition(card)?.cannotAttack));
-  if(hasFront||autoRuleBotCanDevelop(p)||board.stock.length-stockCost<personaWonderStockReserve(p))return null;
-  const target=choice(front.filter(({card})=>!autoRuleHandEncoreCards(p,card).some(cost=>!autoRuleBotKeepsCombo(p,cost))));
-  return target?{target,cost:stockCost,reason:"次のターンの攻撃役を残す"}:null;
+  if(hasFront||autoRuleBotCanDevelop(p))return null;
+  const target=choice(front.filter(({card})=>board.stock.length-autoRuleStockEncoreCost(p,card)>=personaWonderStockReserve(p)&&
+    !autoRuleHandEncoreCards(p,card).some(cost=>!autoRuleBotKeepsCombo(p,cost))));
+  return target?{target,cost:autoRuleStockEncoreCost(p,target.card),reason:"次のターンの攻撃役を残す"}:null;
 }
 
 function autoRuleBotStep(){
