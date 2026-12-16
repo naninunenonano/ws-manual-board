@@ -7800,8 +7800,11 @@ test("ぱれっとの通常100種を表示し、効果実装済みのカード�
   const editions=row.children[0].children.find(child=>child.value==="OS14/R14-001OFR");
   assert.deepEqual(editions.children.map(option=>option.value),["OS14/R14-001","OS14/R14-001OFR","OS14/R14-001SSP"]);
   assert.equal(row.children[1].children[2].disabled,false);
-  const pending=rows.find(entry=>entry.children[0].textContent==="ましろ色シンフォニー");
-  assert.equal(pending.children[1].children[2].disabled,true);
+  const pendingName=page.run('botCatalog.cards.find(card=>card.cardNumber.startsWith("OS14/")&&card.catalogOnly)?.name');
+  if(pendingName){
+    const pending=rows.find(entry=>entry.children[0].textContent===pendingName);
+    assert.equal(pending.children[1].children[2].disabled,true);
+  }
   assert.match(page.run('cardImageUrl("OS14/R14-001OFR")'),/^https:\/\/livedoor\.blogimg\.jp\//);
   assert.ok(page.run('isKnownClimaxImage("OS14/R14-100S")'));
 });
@@ -8172,4 +8175,159 @@ test("夕莉は山札上3枚に含まれる異なる色の数をCX・イベン�
   assert.equal(page.run('opponent.stock.length'),0);
   assert.equal(page.run('opponent.deck.length'),1);
   assert.equal(page.run('own.clock.length'),2);
+});
+
+test("恋がさくころ桜どきは舞台の同OSを要求し、新しく思い出に置いた分も数えて引く",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const event=palette("069","event");
+    own.hand.push(event);
+    own.level.push(palette("042","red"),palette("001","second-level"));
+    own.stock.push(card("001","stock"));
+    own.memory.push(palette("069S","old"),{...palette("069","hidden"),faceUp:false});
+    own.deck.push(card("001","reserve"),card("001","draw-2"),card("001","draw-1"));
+    setTurnPhase("main");
+  `);
+  assert.match(page.run('autoRuleLegalPlay(0,event,"main","event")'),/同OS/);
+  page.run('own.front0.push(palette("001","airi")); autoRulePlayEvent(0,"event")');
+  ruleButton(page,"2枚");
+  assert.equal(page.run('own.hand.map(card=>card.uid).join()'),"draw-1,draw-2");
+  assert.equal(page.run('own.memory.at(-1)?.uid'),"event");
+  assert.equal(page.run('own.stock.length'),0);
+});
+
+test("ましろ色シンフォニーは青なしでプレイでき、思い出にある間だけ自分の対象キャラにリンクを与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,cx=false)=>({...card("001",uid,cx),id:"OS14/R14-"+n});
+    const event=palette("097","event");
+    const normal=palette("004","mio");
+    const airi=palette("001","airi");
+    const rivalAiri=palette("001","rival-airi");
+    own.level.push(palette("001","yellow"));
+    own.front0.push(airi);
+    opponent.front0.push(rivalAiri);
+    own.hand.push(event);
+    own.stock.push(card("001","stock"));
+    own.deck.push(card("001","reserve"),normal,palette("017","cx",true),palette("001","take"));
+    setTurnPhase("main");
+  `);
+  assert.equal(page.run('autoRuleLegalPlay(0,event,"main","event")'),"");
+  assert.equal(page.run('Boolean(paletteMashiroLink(0,airi))'),false);
+  page.run('autoRulePlayEvent(0,"event")');
+  ruleButton(page,"1枚見る");
+  ruleButton(page,"ここでやめる");
+  ruleButton(page,"1．秋夜の出会い 愛理");
+  ruleButton(page,"確認して進む");
+  assert.equal(page.run('own.memory.at(-1)?.uid'),"event");
+  assert.equal(page.run('own.hand.at(-1)?.uid'),"take");
+  assert.ok(page.run('botEffectCard(airi).keywords.includes("ましろ色")'));
+  assert.equal(page.run('Boolean(paletteMashiroLink(0,normal))'),false);
+  assert.equal(page.run('Boolean(paletteMashiroLink(1,rivalAiri))'),false);
+  page.run('own.memory[0].faceUp=false');
+  assert.equal(page.run('Boolean(botEffectCard(airi).keywords?.includes("ましろ色"))'),false);
+});
+
+test("母娘の和解 愛理はイベントでましろ色リンクを得たキャラを山札から探せる",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const airi=palette("007","airi");
+    opponent.front0.push(airi);
+    opponent.memory.push(palette("097","memory"));
+    opponent.hand.push(palette("003","payment"));
+    opponent.deck.push(card("001","reserve"),palette("005","link"),palette("004","not-link"));
+    runRuleOperation(done=>botDispatch(airi,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run('opponent.clock.at(-1)?.uid'),"payment");
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"link");
+  assert.ok(page.run('opponent.deck.some(card=>card.uid==="not-link")'));
+});
+
+test("浅葉悠真の表向きマーカーは集中とティナの色数条件に反映される",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid,more={})=>({...card("001",uid),id:"OS14/R14-"+n,...more});
+    const yuma=palette("021","yuma");
+    const tina=palette("081","tina");
+    opponent.back0.push(yuma);
+    opponent.front0.push(palette("001","yellow"));
+    opponent.front1.push(palette("076","blue"));
+    opponent.waiting.push(palette("042","red"));
+    runRuleOperation(done=>botDispatch(yuma,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run('yuma.markers[0].card.uid'),"red");
+  assert.equal(page.run('paletteStageColors(1).size'),4);
+  assert.equal(page.run('autoRuleHandLevel(1,tina,botDefinition(tina))'),2);
+  page.run('yuma.markers[0].faceUp=false');
+  assert.equal(page.run('paletteStageColors(1).size'),3);
+  assert.equal(page.run('autoRuleHandLevel(1,tina,botDefinition(tina))'),3);
+});
+
+test("乗り越えたトラウマ 美桜は同OSの仲間を元の枠へレストで戻す",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const mio=palette("006","mio");
+    const ally=palette("001","ally");
+    opponent.back0.push(mio);
+    opponent.front0.push(ally);
+    opponent.deck.push(card("001","reserve"));
+    autoRuleCollectWaiting();
+    runRuleOperation(done=>{botMove(opponent,"front0",0,"waiting");done()});
+  `);
+  assert.equal(page.run('opponent.front0.at(-1)?.uid'),"ally");
+  assert.equal(page.run('opponent.front0.at(-1)?.orientation'),90);
+  assert.equal(page.run('opponent.waiting.at(-1)?.uid'),"mio");
+});
+
+test("ぱんにゃは起動能力に反応してましろ色リンクにソウルをターン1回与える",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const pannya=palette("046","pannya");
+    const airi=palette("002","airi");
+    opponent.back0.push(pannya);
+    opponent.front0.push(airi);
+    runRuleOperation(done=>gbfActives(1,done));
+    runRuleOperation(done=>gbfActives(1,done));
+  `);
+  assert.equal(page.run('botStats(1,airi).soul'),2);
+});
+
+test("もう一人のあたし 杏はエレオノーラと入れ替わり、ターン終了時に元へ戻る",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const anzu=palette("047","anzu");
+    const eleonora=palette("093","eleonora");
+    opponent.front0.push(anzu);
+    opponent.waiting.push(eleonora);
+    runRuleOperation(done=>paletteRareActions["palette-anzu-marker"](1,anzu,done));
+    anzu.orientation=0;
+    runRuleOperation(done=>paletteRareActions["palette-anzu-swap"](1,anzu,done));
+  `);
+  assert.equal(page.run('opponent.front0.at(-1)?.uid'),"eleonora");
+  assert.equal(page.run('eleonora.markers[0].card.uid'),"anzu");
+  assert.equal(page.run('paletteStageColors(1).size'),2);
+  page.run('runRuleOperation(done=>botResolveTriggered(1,paletteAnzuEndActions(1),done))');
+  assert.equal(page.run('opponent.front0.at(-1)?.uid'),"anzu");
+  assert.equal(page.run('anzu.markers[0].card.uid'),"eleonora");
+});
+
+test("瓜生新吾はストックの兄妹から恋人へ 桜乃を手札と交換する",async()=>{
+  const page=await launchStellaAbility();
+  page.run(`
+    const palette=(n,uid)=>({...card("001",uid),id:"OS14/R14-"+n});
+    const shingo=palette("076","shingo");
+    opponent.front0.push(shingo);
+    opponent.hand.push(card("001","replacement"));
+    opponent.stock.push(card("001","reserve"),palette("075SP","sakuno"));
+    runRuleOperation(done=>botDispatch(shingo,"from_hand_to_stage",done,1));
+  `);
+  assert.equal(page.run('opponent.hand.at(-1)?.uid'),"sakuno");
+  assert.equal(page.run('opponent.stock.map(card=>card.uid).join()'),"reserve,replacement");
+  page.run('match.turn.player=1; setTurnPhase("climax")');
+  assert.equal(page.run('botStats(1,shingo).power'),1500);
 });

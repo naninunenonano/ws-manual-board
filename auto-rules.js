@@ -374,7 +374,8 @@ function autoRuleBuff(p,card){
     if(front!==i&&front!==i+1)continue;
     const source=live[slot].at(-1);
     const assist=source?.faceUp?botDefinition(source)?.assist:null;
-    if(assist&&level>=(assist.minLevel??0)&&(!assist.trait||matchesPracticeTrait(card,assist.trait)))totals.power+=(assist.power??0)+(assist.powerPerLevel??0)*level;
+    if(assist&&level>=(assist.minLevel??0)&&(!assist.trait||matchesPracticeTrait(card,assist.trait))&&
+      (!assist.sameOs||card.id.split("/")[0]===source.id.split("/")[0]))totals.power+=(assist.power??0)+(assist.powerPerLevel??0)*level;
   }
   const traitBuff=botDefinition(card)?.otherTraitBuff;
   if(traitBuff&&botSlots.some(slot=>live[slot].some(c=>c.uid===card.uid))){
@@ -419,6 +420,7 @@ function autoRuleHandLevel(p,card,definition){
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
   if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
   if(paletteIs(card,"015")&&board.clock.some(entry=>paletteIs(entry,"004")))return Math.max(0,level-1);
+  if(paletteIs(card,"081")&&paletteStageColors(p).size>=4)return Math.max(0,level-1);
   const reduction=definition.handLevelReduction;
   if(definition.cardNumber==="OS10/R10-P10"&&board.clock.some(c=>navelIs(c,"078")))return level-1;
   if(definition.prdHandExperience&&!definition.prdHandExperience.every(number=>
@@ -448,6 +450,7 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
     !sakuraColorExempt(p,def)&&!(type==="event"&&stellaStage(p).some(source=>frierenIs(source,"S136-001")))&&![...board.level,...board.clock].some(c=>botDefinition(c)?.color===def.color))
     return "レベル置場かクロックに同じ色が必要です";
   if(navelIs(card,"036")&&stellaStage(p).some(ally=>sfnNamed(ally,"サーシャ")))return "サーシャが舞台にいる間はプレイできません";
+  if(Object.hasOwn(paletteEvents,def.eventEffect)&&!stellaStage(p).some(paletteAlly))return "舞台に同OSのキャラが必要です";
   if(["navel-contest","navel-dj"].includes(def.eventEffect)&&!stellaStage(p).some(navelAlly))return "舞台に同OSのキャラが必要です";
   if(navelIs(card,"013")&&stellaStage(p).some(c=>sfnNamed(c,"杉村北斗")))return "杉村北斗がいる間はプレイできません";
   if(type==="event"&&stellaStage(p).some(c=>navelIs(c,"062")))return "柳ヶ瀬湊がいる間はイベントをプレイできません";
@@ -509,12 +512,13 @@ function autoRuleResolvePlay(p,index,zone,done){
     ...botTriggeredActions(p,card,"from_hand_to_cx"),...frierenEisenActions(p,card),
     ...board.waiting.filter(entry=>entry.faceUp).flatMap(entry=>botTriggeredActions(p,entry,"waiting_cx_placed")),
     ...board.memory.filter(entry=>entry.faceUp).flatMap(entry=>botTriggeredActions(p,entry,"oshi_memory_cx")),
-    ...stellaStage(p).flatMap(source=>botTriggeredActions(p,source,"own_cx_placed"))],()=>
+    ...stellaStage(p).flatMap(source=>botTriggeredActions(p,source,"own_cx_placed",{placedCx:card}))],()=>
     autoRuleDispatchBoard(1-p,"opponent_cx_placed",finish));
   else botStageEntry(p,card,"hand",finish);
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(Object.hasOwn(paletteEvents,definition?.eventEffect))return paletteEvents[definition.eventEffect];
   if(definition?.eventEffect==="org-luminalia")return autoRuleLuminalia;
   if(definition?.mjsEvent)return mjsEvent;
   if(definition?.sakuraEvent)return sakuraEvent;
@@ -745,6 +749,7 @@ function autoRuleStageChange(card,from,to,owner){
     delete card.frierenUntil;
     delete card.stellaEntryTurn;
     delete card.paletteMioGuardUntil;
+    delete card.paletteAnzuReturn;
     delete card.stellaTemporaryTurn;
     delete card.stellaCounterLock;
     delete card.personaNoEncoreTurn;
@@ -771,6 +776,9 @@ function autoRuleStageChange(card,from,to,owner){
   delete card.botEntryBattleBuff;
   delete card.botBackupReverse;
   const definition=botDefinition(card);
+  if(isStageZone(from)&&to==="waiting"&&owner>=0&&paletteAlly(card)){
+    waitingAbilities.push(...paletteMioRestoreActions(owner,card,from));
+  }
   if(isStageZone(from)&&to==="waiting"&&owner>=0&&navelIs(card,"004")){
     for(const asa of stellaStage(owner).filter(c=>navelIs(c,"037")))waitingAbilities.push({
       p:owner,card:asa,run:done=>botDispatch(asa,"own_rin_left",done,owner,{departed:card})
@@ -980,6 +988,8 @@ function autoRuleResolveReversals(reversals,done){
       ...(/^(CCS|PRD|THP|GBF|MJS|OS14)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
+      ...(source.gainedAbilities??[]).filter(id=>id==="palette-airi-retreat").map(()=>({owner,
+        label:stellaName(source)+"・仲間を後列へ",run:next=>paletteGrantedRetreat(owner,source,next)})),
       ...paletteSakunoReverseActions(1-owner,target).map(action=>({owner:1-owner,...action})),
       ...botTriggeredActions(1-owner,target,"on_self_reverse",{opposingUid:source.uid}).map(action=>({owner:1-owner,...action})),
       ...(sfnActive(target,"sbyStockReverse")&&stellaLevel(source)>players[owner].level.length?[{
@@ -1908,6 +1918,8 @@ function autoRuleBotMain(p,done){
     const hasRear=["back0","back1"].some(slot=>board[slot].length);
     const index=board.hand.findIndex(card=>{
       if(!autoRuleEventEffect(botDefinition(card))||autoRuleLegalPlay(p,card,"main","event"))return false;
+      if(paletteIs(card,"097"))return board.hand.length<=6&&board.deck.length>0;
+      if(paletteIs(card,"069"))return board.hand.length<=5&&board.deck.length>0;
       if(botDefinition(card)?.eventEffect==="org-luminalia")return hasRear&&frontCount>0&&board.deck.length>0;
       if(botDefinition(card)?.mjsEvent)return board.memory.length<=2&&board.waiting.some(entry=>entry.cx);
       if(botDefinition(card)?.sakuraEvent)return board.hand.length<=6;
@@ -2166,6 +2178,7 @@ function activateBrainstorm(p,source,brainstorm){
 const brainstormStanding=p=>stellaStage(p).filter(card=>sfnCharacter(card)&&card.orientation===0);
 
 function resolveBrainstorm(p,source,brainstorm,done){
+  if(brainstorm.paletteColorCount)brainstorm={...brainstorm,reveal:paletteStageColors(p).size+1};
   const {restCount}=brainstorm;
   if(!restCount){finishBrainstorm(p,source,brainstorm,brainstorm.noRest?[]:[source],done);return}
   const candidates=brainstormStanding(p);

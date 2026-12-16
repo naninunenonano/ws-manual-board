@@ -134,7 +134,7 @@ function gbfActives(p,done,{brainstormHit=false}={}){
   if(brainstormHit&&own)for(const card of stage){
     effects.push(...botTriggeredActions(p,card,"gbf_brainstorm_hit"));
   }
-  botResolveTriggered(p,effects,done);
+  botResolveTriggered(p,[...effects,...palettePannyaActions(p)],done);
 }
 function gbfStartAct(p,source,done){
   const key=source.uid+":gbf-siete-draw",board=players[p];
