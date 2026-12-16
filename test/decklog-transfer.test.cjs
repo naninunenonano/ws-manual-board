@@ -35,6 +35,11 @@ const decks = [
 ]
   .map(({code,title,rows}) => ({code,title,list:rows.map(([card_number,num],index)=>({card_number,num,cx:index>=rows.length-2}))}));
 const [frieren, idol] = decks;
+const legalFrieren={...frieren,list:frieren.list.map(card=>card.card_number==="SFN/S136-006"?{...card,num:1}:card)
+  .concat({card_number:"SFN/S136-004",num:3,cx:false})};
+const legalIdol={...idol,list:idol.list.filter(card=>!["IMC/W115-059","IMC/W115-T31"].includes(card.card_number))
+  .map(card=>["IMC/WE51-40","IMC/WE51-43"].includes(card.card_number)?{...card,num:4}:card)};
+
 const fragment = deck => "#decklog=" + encodeURIComponent(JSON.stringify(deck));
 const key = p => "ws-manual-deck-v1-p" + p;
 
@@ -72,6 +77,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(boardScript,context);
   vm.runInContext(matchScript,context);
   vm.runInContext(read("card-catalog.js"),context);
+  vm.runInContext(read("deck-restrictions.js"),context);
   if(botFixture){
     vm.runInContext(read("effects/engine.js"),context);
     vm.runInContext(read("card-data/load.js"),context);
@@ -841,7 +847,7 @@ test("clock encore refreshes and both players finish before end; newly reversed 
 
 
 test("Bot scenarios accept interchangeable player decks and keep the selected setup on reload",async()=>{
-  const page=launch("",new Map([[key(0),JSON.stringify(frieren)],[key(1),JSON.stringify(idol)]]));
+  const page=launch("",new Map([[key(0),JSON.stringify(legalFrieren)],[key(1),JSON.stringify(legalIdol)]]));
   page.get("botScenario").value="front";
   page.click("startBotBattle");
   assert.equal(snapshot(page).bot.scenario,"front");
@@ -911,7 +917,7 @@ test("フィレンの登場時能力は手札から誘発し、枠の選択と�
 
 
 test("Bot draws, deploys and attacks only on its turn",()=>{
-  const page=launch("",new Map([[key(0),JSON.stringify(frieren)]]));
+  const page=launch("",new Map([[key(0),JSON.stringify(legalFrieren)]]));
   page.get("botScenario").value="open";
   page.click("startBotBattle");
   assert.equal(page.get("botStep").disabled,true);
@@ -2792,23 +2798,22 @@ test("Botはオトハの助太刀と追加効果を使い、コストで控え�
   assert.equal(Boolean(page.get("dialog").open),false);
 });
 
-test("大会レシピ1TK8A8の16種をBot側に指定し、ステラソラ対フリーレンを開始できる",async()=>{
-  const page=launch("",new Map(),null,100,null,true);
+test("新規制でアイゼンの旧プリセットを削除し、選択済みの旧レシピは修正するまでBot戦を止める",async()=>{
+  assert.doesNotMatch(html,/<option value="frieren">/);
+  const counts=Object.fromEntries(frieren.list.map(card=>[card.card_number,card.num]));
+  const storage=new Map([["ws-stella-bot-decks-v1",JSON.stringify([counts,counts])]]);
+  const page=launch("",storage,null,100,null,true);
   await page.click("openBotDeckEditor");
-  page.click("editOpponentBotDeck");
-  page.get("botDeckPreset").value="frieren";
-  page.click("applyBotDeckPreset");
-  assert.equal(page.get("builderTitleFilter").value,"SFN");
-  assert.equal(page.get("botDeckCardRows").children.length,page.run('botCatalog.cards.filter(card=>card.cardNumber.startsWith("SFN/")).length'));
-  assert.ok(page.get("botDeckCardRows").children.some(row=>row.children[0].children.some(child=>child.textContent.includes("Bot未対応"))));
-  assert.equal(page.get("startEditedBotBattle").disabled,false);
-  page.click("startEditedBotBattle");
-  const game=snapshot(page);
-  assert.deepEqual(ruleCounts(game),[50,50]);
-  assert.ok(game.decks[0].cards.every(card=>card.id.startsWith("STS/")));
-  assert.equal(game.decks[1].cards.length,16);
-  assert.ok(game.decks[1].cards.every(card=>card.id.startsWith("SFN/")));
-  assert.equal(game.decks[1].cards.reduce((sum,card)=>sum+(card.cx?card.num:0),0),8);
+  assert.equal(page.get("startEditedBotBattle").disabled,true);
+  assert.match(page.get("botDeckTotals").textContent,/アイゼンは1枚まで/);
+  const eisen=page.get("botDeckCardRows").children.find(row=>row.children[0].textContent==="旅の日常 アイゼン");
+  assert.equal(eisen.children[1].children[2].disabled,true);
+  const legal=Object.fromEntries(legalFrieren.list.map(card=>[card.card_number,card.num]));
+  const fixed=launch("",new Map([["ws-stella-bot-decks-v1",JSON.stringify([legal,legal])]]),null,100,null,true);
+  await fixed.click("openBotDeckEditor");
+  assert.equal(fixed.get("startEditedBotBattle").disabled,false);
+  fixed.click("startEditedBotBattle");
+  assert.deepEqual(ruleCounts(snapshot(fixed)),[50,50]);
 });
 
 test("勇者一行の像を思い出に置いて回収し、ヒンメルは各ターン最初のプレイだけ軽くなる",async()=>{
@@ -6397,7 +6402,8 @@ test("NavelとPurple softwareの入賞プリセットでBot戦を開始できる
   assert.equal(snapshot(page).phase,"active");
 });
 
-test("カードキャプターさくらとアサルトリリィの入賞レシピを差し替えずにBot戦を開始できる",async()=>{
+test("カードキャプターさくらの入賞レシピは使え、4種選抜に触れるアサルトリリィのプリセットは外す",async()=>{
+  assert.doesNotMatch(html,/<option value="14P7U0">/);
   const page=launch("",new Map(),null,100,null,true);
   await page.click("openBotDeckEditor");
   page.get("botDeckPreset").value="5Z6JW";
@@ -6405,7 +6411,7 @@ test("カードキャプターさくらとアサルトリリィの入賞レシ�
   assert.equal(page.get("startEditedBotBattle").hidden,false);
   assert.equal(page.get("startEditedBotBattle").disabled,false);
   page.click("editOpponentBotDeck");
-  page.get("botDeckPreset").value="14P7U0";
+  page.get("botDeckPreset").value="daqbe";
   page.click("applyBotDeckPreset");
   assert.equal(page.get("startEditedBotBattle").disabled,false);
   page.click("startEditedBotBattle");
@@ -6651,13 +6657,16 @@ test("叶星4枚入りのアサルトリリィ宝扉50枚でBot戦を開始で�
   await page.settle();
   const result=page.run(`
     const build=[
-      ["S127-001",4],["S127-030",3],["S127-050",4],["S127-012",2],
+      ["S127-001",4],["S127-030",4],["S127-050",4],["S127-012",2],
       ["S76-046",1],["S76-P13",2],["S127-051",3],["S127-028",4],
-      ["S127-034",4],["S76-040",1],["S127-043",1],["S127-060",2],
+      ["S127-034",4],["S76-040",1],["S127-043",2],["S127-060",2],
       ["S76-074",1],["S127-052",4],["S127-055",3],["S76-003",1],
-      ["S127-037",2],["S127-047",4,true],["S127-069",4,true]
+      ["S127-047",4,true],["S127-069",4,true]
     ].map(([number,num,cx=false])=>({id:"ALL/"+number,num,cx}));
     const deck={title:"アサルトリリィ 宝扉",cards:build};
+    const illegal={...deck,cards:deck.cards.map(card=>card.id==="ALL/S127-043"?{...card,id:"ALL/S127-037S"}:card)};
+    startBotMatch(deck,stellaCustomScenario,illegal);
+    if(!isDeckSetup())throw Error("4種選抜に違反したBotデッキで開始された");
     startBotMatch(deck,stellaCustomScenario,deck);
     [match.phase,players.every(board=>board.hand.length===5&&board.deck.length===45)].join()
   `);
@@ -6850,8 +6859,8 @@ test("叶星と梨璃＆夢結を4枚にしたアサルトリリィ8扉50枚でB
   await page.settle();
   const result=page.run(`
     const cards=[
-      ["S76-003",1],["S127-037",1],["S127-052",4],["S127-055",1],["S90-067",2],
-      ["S127-058",4],["S90-050",4],["S127-001",4],["S127-012",2],["S76-001",4],
+      ["S76-003",1],["S127-052",4],["S127-055",1],["S90-067",2],
+      ["S127-058",4],["S90-050",4],["S127-001",4],["S127-012",3],["S76-001",4],
       ["S127-027",2],["S76-014",1],["S127-051",4],["S127-050",4],["S90-068",1],
       ["S90-079",3],["S90-076",4,true],["S127-069",4,true]
     ].map(([number,num,cx=false])=>({id:"ALL/"+number,num,cx}));

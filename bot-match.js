@@ -149,6 +149,13 @@ function startBotMatch(deck,scenario,editedOpponent){
   if(!rules&&!Object.hasOwn(botScenarioNames,scenario))return;
   const opponentDeck=custom?editedOpponent:redBlue?mirrorDeck:scenario===bondScenario?practiceDeckWithSpecimens(botDeck,botDeck.title,[["109",1]],["001"]):
     scenario===backupScenario?practiceDeckWithSpecimens(botDeck,botDeck.title,[["120",1]],["009"]):botDeck;
+  for(const [p,entry] of [deck,opponentDeck].entries()){
+    const issues=WSDeckRestrictions.violations(entry.cards,findBotCard);
+    if(issues.length){
+      message((p===0?"自分":"Bot")+"のデッキが使用制限に抵触しています。"+issues.map(issue=>issue.message).join(" ／ "));
+      return;
+    }
+  }
   const boards=[buildMatchBoard(deck,0),buildMatchBoard(opponentDeck,1)];
   const [own,opponent]=boards;
   if(redBlue){

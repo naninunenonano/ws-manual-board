@@ -275,6 +275,12 @@
       table.append(row);
     }
     $("deckPreview").append(table);
+    const issues=WSDeckRestrictions.violations(deck.cards,findBotCard);
+    if(issues.length){
+      const restrictions=document.createElement("p");
+      restrictions.textContent="ネオスタンダード使用制限（2027年度第1期）："+issues.map(issue=>issue.message).join(" ／ ");
+      $("deckPreview").append(restrictions);
+    }
     if(!cxReady(deck))confirmCx(deck);
     message(cxReady(deck)?"CX8枚を確認しました。登録できます":"CX判定を確認してください（合計8枚で登録可能）");
   }

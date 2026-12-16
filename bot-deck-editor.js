@@ -18,7 +18,6 @@ const connectDeckBuilder=(()=>{
   const presets={
     daqbe:{deck:stellaDeck,url:"https://ws-tcg.com/deckrecipe/5855/"},
     sendai:{deck:sendaiDeck,url:"https://ws-tcg.com/deckrecipe/5856/"},
-    frieren:{deck:frierenDeck,url:"https://ws-tcg.com/deckrecipe/5856/"},
     sakurarium:{url:"https://ws-tcg.com/deckrecipe/5625/",deck:recipeDeck("OSK",[
       ["S121-030",1],["S107-044",4],["S133-037",3],["S133-063",2],["S133-005",1],
       ["S133-046",1],["S107-041",1],["S133-082",3],["S133-081",1],["S107-093",1],
@@ -57,12 +56,6 @@ const connectDeckBuilder=(()=>{
       ["R11-013",3],["R11-028",4],["R11-052",2],["R11-053",4],["R11-064",4],
       ["R11-061",2],["R11-081",3],["R11-078",4],["R11-085",1],["R11-075",4],
       ["R11-076",1],["R11-098",3]
-    ])},
-    "14P7U0":{url:"https://ws-tcg.com/deckrecipe/5651/",deck:recipeDeck("ALL",[
-      ["S127-037",2],["S127-052",4],["S127-055",2],["S127-073",2],["S90-067",2],
-      ["S127-028",4],["S127-034",4],["S127-001",2],["S127-027",4],["S127-051",4],
-      ["S127-050",4],["S127-090",4],["S127-P15",3],["S127-P17",1],["S127-047",4],
-      ["S127-069",4]
     ])},
     "2L6EL4":{preview:true,url:"https://ws-tcg.com/deckrecipe/5998/",deck:recipeDeck("GBF",[
       ["S134-027",4],["S134-082",1],["S134-081",2],["S134-058",1],["S134-088",2],
@@ -174,25 +167,35 @@ const connectDeckBuilder=(()=>{
     };
   }
   function summarize(deck){
-    return buildDeck(deck).cards.reduce((sum,card)=>({
-      ...sum,total:sum.total+card.num,cx:sum.cx+(card.cx?card.num:0)
-    }),{total:0,cx:0,mixed:groups(deck).size>1,overLimit:exceedsCopyLimit(deck)});
+    const entries=buildDeck(deck).cards;
+    return entries.reduce((sum,card)=>{
+      sum.total+=card.num;
+      if(card.cx)sum.cx+=card.num;
+      return sum;
+    },{total:0,cx:0,mixed:groups(deck).size>1,overLimit:exceedsCopyLimit(deck),
+      restrictions:WSDeckRestrictions.violations(entries,findBotCard)});
+  }
+  function restrictionError(deck,id){
+    return WSDeckRestrictions.additionError(Object.entries(deck).map(([id,num])=>({id,num})),id,findBotCard);
   }
   function catalogOnlyCount(deck){
     return cards.reduce((total,card)=>total+(card.catalogOnly?totalCopies(deck,variants(card)):0),0);
   }
   const complete=({total,cx,mixed,overLimit})=>total===50&&cx===8&&!mixed&&!overLimit;
-  const describe=({total,cx,mixed,overLimit})=>total+"/50枚（CX "+cx+"/8枚）"+
-    (mixed?" ／ タイトルを1つにそろえてください":"")+(overLimit?" ／ 同じ枚数制限を共有するカードは合計4枚までです":"");
+  const playable=summary=>complete(summary)&&!summary.restrictions.length;
+  const describe=({total,cx,mixed,overLimit,restrictions})=>total+"/50枚（CX "+cx+"/8枚）"+
+    (mixed?" ／ タイトルを1つにそろえてください":"")+(overLimit?" ／ 同じ枚数制限を共有するカードは合計4枚までです":"")+
+    restrictions.map(issue=>" ／ "+issue.message).join("");
   function refreshCounts(){
     const summaries=counts.map(summarize);
     const pending=counts.map(catalogOnlyCount);
     const currentPending=newDeck()?catalogOnlyCount(newDraft):pending[editing];
-    totals.textContent=newDeck()?describe(summarize(newDraft))+(currentPending?"（Bot未対応 "+currentPending+"枚）":""):
+    const currentSummary=newDeck()?summarize(newDraft):summaries[editing];
+    totals.textContent=newDeck()?describe(currentSummary)+(currentPending?"（Bot未対応 "+currentPending+"枚）":""):
       summaries.map((summary,p)=>(p===0?"自分":"Bot")+" "+describe(summary)+
         (pending[p]?"（Bot未対応 "+pending[p]+"枚）":"")).join(" ／ ");
-    save.disabled=!deckName.value.trim()||!complete(summarize(currentDeck()))||currentPending>0;
-    start.disabled=!summaries.every(complete)||pending.some(Boolean);
+    save.disabled=!deckName.value.trim()||!playable(currentSummary)||currentPending>0;
+    start.disabled=!summaries.every(playable)||pending.some(Boolean);
     start.hidden=newDeck();
     tabs.forEach((tab,p)=>tab.setAttribute("aria-pressed",String(p===editing)));
     rowUpdates.forEach(update=>update());
@@ -268,7 +271,7 @@ const connectDeckBuilder=(()=>{
       plus.textContent="＋";
       function change(delta){
         const deck=currentDeck(),num=(deck[selectedId]??0)+delta;
-        if(num<0||(delta>0&&(card.catalogOnly||totalCopies(deck,limitIds(card))>=4)))return;
+        if(num<0||(delta>0&&(card.catalogOnly||totalCopies(deck,limitIds(card))>=4||restrictionError(deck,selectedId))))return;
         if(num)deck[selectedId]=num;
         else delete deck[selectedId];
         if(!newDeck())saveCounts();
@@ -280,7 +283,8 @@ const connectDeckBuilder=(()=>{
       function updateRow(){
         const deck=currentDeck(),num=deck[selectedId]??0;
         const kind=card.type==="climax"?"CX":card.type?(card.type==="event"?"イベント ":"")+"Lv"+(card.stats.level??"不明"):null;
-        info.textContent=[selectedId,card.color,kind,card.catalogOnly?"Bot未対応":null].filter(Boolean).join(" ／ ");
+        const limitError=restrictionError(deck,selectedId);
+        info.textContent=[selectedId,card.color,kind,card.catalogOnly?"Bot未対応":null,limitError].filter(Boolean).join(" ／ ");
         const edition=selectedId===card.cardNumber?"":"（"+editionNames[ids.indexOf(selectedId)]+"）";
         if(previewId!==selectedId){
           previewId=selectedId;
@@ -292,7 +296,7 @@ const connectDeckBuilder=(()=>{
         minus.setAttribute("aria-label",card.name+edition+"を1枚減らす");
         plus.setAttribute("aria-label",card.name+edition+"を1枚増やす");
         minus.disabled=num===0;
-        plus.disabled=Boolean(card.catalogOnly)||totalCopies(deck,limitIds(card))>=4;
+        plus.disabled=Boolean(card.catalogOnly||limitError)||totalCopies(deck,limitIds(card))>=4;
         for(const [index,id] of ids.entries()){
           if(ids.length>1)editions.children[index].textContent=editionNames[index]+" · "+(deck[id]??0)+"枚";
         }
@@ -420,6 +424,7 @@ const connectDeckBuilder=(()=>{
     const preset=presets[presetSelect.value];
     if(!counts||!preset)return;
     const deck=fromPreset(preset.deck);
+    if(WSDeckRestrictions.violations(preset.deck.cards,findBotCard).length)return;
     const pending=catalogOnlyCount(deck);
     if(pending&&!preset.preview){
       notice.textContent="Bot未対応カードを含むプリセットは適用できません。";
@@ -453,7 +458,7 @@ const connectDeckBuilder=(()=>{
       if(!botDeckEditorOpen||!counts||save.disabled)return;
       try{
         const title=deckName.value.trim();
-        if(!title||!complete(summarize(currentDeck()))||catalogOnlyCount(currentDeck()))return;
+        if(!title||!playable(summarize(currentDeck()))||catalogOnlyCount(currentDeck()))return;
         storeDeck(buildDeck(currentDeck(),title));
         refreshSavedDecks();
         notice.textContent="「"+title+"」を共通のデッキ一覧に保存しました。";
