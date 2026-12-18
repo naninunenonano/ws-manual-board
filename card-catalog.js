@@ -16,6 +16,25 @@ const CardCatalog = (() => {
   const validNumber = number => /^[A-Z0-9]+\/[A-Z0-9]+-[A-Z0-9][A-Z0-9_+.*-]*$/.test(number);
   const empty = () => ({schemaVersion,cards:[]});
 
+  function deckCopyRule(number){
+    const id=normalizeNumber(number);
+    const print=id.match(/^CPK\/WE53-(P?\d{2})[A-Z0-9+]*$/);
+    if(!print)return {key:number,max:4};
+    const base=print[1]==="P02"?"40":print[1];
+    return {key:"CPK/WE53-"+base,max:base==="69"?8:4};
+  }
+
+  function deckCopyViolation(cards){
+    const copies=new Map();
+    for(const {id,num} of cards){
+      const {key,max}=deckCopyRule(id);
+      const count=(copies.get(key)??0)+num;
+      if(count>max)return {key,max};
+      copies.set(key,count);
+    }
+    return null;
+  }
+
   // Safari's JSON.parse error can omit an offset. Scan only failed input.
   function jsonErrorOffset(text) {
     let i = 0;
@@ -246,7 +265,7 @@ const CardCatalog = (() => {
       optional:false,steps:[{handler:"example.action",params:{amount:1}}],duration:null,limit:null,choices:[],stateRefs:[]};
   }
 
-  return {empty,types,requiredStats,statNames,normalizeNumber,validNumber,parseJson,
+  return {empty,types,requiredStats,statNames,normalizeNumber,validNumber,parseJson,deckCopyRule,deckCopyViolation,
     validateCard,validateCatalog,checked,mergeCatalog,cardNumbers,findCard,sameCardNumber,products,selectCards,template};
 })();
 

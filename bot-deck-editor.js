@@ -120,7 +120,9 @@ const connectDeckBuilder=(()=>{
   const variants=card=>CardCatalog.cardNumbers(card);
   const totalCopies=(deck,ids)=>ids.reduce((sum,id)=>sum+(deck[id]??0),0);
   const limitIds=card=>copyLimitGroups.get(card.copyLimitGroup)??variants(card);
-  const exceedsCopyLimit=deck=>cards.some(card=>totalCopies(deck,limitIds(card))>4);
+  const copyLimit=card=>CardCatalog.deckCopyRule(card.cardNumber).max;
+  const exceedsCopyLimit=deck=>cards.some(card=>totalCopies(deck,limitIds(card))>copyLimit(card));
+  const canAdd=card=>!card.catalogOnly||newDeck()&&card.manualDeckOnly;
   const fromPreset=deck=>Object.fromEntries(deck.cards.map(({id,num})=>[id,num]));
 
   function loadCounts(){
@@ -128,10 +130,10 @@ const connectDeckBuilder=(()=>{
       const saved=JSON.parse(localStorage.getItem(key));
       if(Array.isArray(saved)&&saved.length===2&&saved.every(item=>item&&typeof item==="object")){
         return saved.map(item=>Object.fromEntries(cards.flatMap(card=>{
-          let left=4;
+          let left=copyLimit(card);
           return variants(card).flatMap(id=>{
             const savedCount=item[id];
-            if(!Number.isInteger(savedCount)||savedCount<1||savedCount>4||left===0)return [];
+            if(!Number.isInteger(savedCount)||savedCount<1||savedCount>copyLimit(card)||left===0)return [];
             const num=Math.min(savedCount,left);
             left-=num;
             return [[id,num]];
@@ -151,7 +153,7 @@ const connectDeckBuilder=(()=>{
   }
   const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
   const groups=deck=>new Set(Object.keys(deck).map(titleCode));
-  const titles={ORG:"オリジナル1",STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software",OS14:"ぱれっと",CCS:"カードキャプターさくら",PRD:"アニメ プリンセスコネクト！Re:Dive",THP:"東方Project",GBF:"グランブルーファンタジー",MJS:"魔法少女ノ魔女裁判"};
+  const titles={ORG:"オリジナル1",STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software",OS14:"ぱれっと",CCS:"カードキャプターさくら",PRD:"アニメ プリンセスコネクト！Re:Dive",THP:"東方Project",GBF:"グランブルーファンタジー",MJS:"魔法少女ノ魔女裁判",CPK:"超かぐや姫！"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
   function showDeckTitle(deck){
@@ -178,13 +180,13 @@ const connectDeckBuilder=(()=>{
   function restrictionError(deck,id){
     return WSDeckRestrictions.additionError(Object.entries(deck).map(([id,num])=>({id,num})),id,findBotCard);
   }
-  function catalogOnlyCount(deck){
-    return cards.reduce((total,card)=>total+(card.catalogOnly?totalCopies(deck,variants(card)):0),0);
+  function catalogOnlyCount(deck,{manual=false}={}){
+    return cards.reduce((total,card)=>total+(card.catalogOnly&&!(manual&&card.manualDeckOnly)?totalCopies(deck,variants(card)):0),0);
   }
   const complete=({total,cx,mixed,overLimit})=>total===50&&cx===8&&!mixed&&!overLimit;
   const playable=summary=>complete(summary)&&!summary.restrictions.length;
   const describe=({total,cx,mixed,overLimit,restrictions})=>total+"/50枚（CX "+cx+"/8枚）"+
-    (mixed?" ／ タイトルを1つにそろえてください":"")+(overLimit?" ／ 同じ枚数制限を共有するカードは合計4枚までです":"")+
+    (mixed?" ／ タイトルを1つにそろえてください":"")+(overLimit?" ／ 同じ枚数制限を共有するカードの合計が上限を超えています":"")+
     restrictions.map(issue=>" ／ "+issue.message).join("");
   function refreshCounts(){
     const summaries=counts.map(summarize);
@@ -194,7 +196,7 @@ const connectDeckBuilder=(()=>{
     totals.textContent=newDeck()?describe(currentSummary)+(currentPending?"（Bot未対応 "+currentPending+"枚）":""):
       summaries.map((summary,p)=>(p===0?"自分":"相手")+" "+describe(summary)+
         (pending[p]?"（Bot未対応 "+pending[p]+"枚）":"")).join(" ／ ");
-    save.disabled=!deckName.value.trim()||!playable(currentSummary)||currentPending>0;
+    save.disabled=!deckName.value.trim()||!playable(currentSummary)||catalogOnlyCount(currentDeck(),{manual:true})>0;
     start.disabled=!summaries.every(playable)||pending.some(Boolean);
     start.hidden=newDeck();
     solo.disabled=start.disabled;
@@ -273,7 +275,7 @@ const connectDeckBuilder=(()=>{
       plus.textContent="＋";
       function change(delta){
         const deck=currentDeck(),num=(deck[selectedId]??0)+delta;
-        if(num<0||(delta>0&&(card.catalogOnly||totalCopies(deck,limitIds(card))>=4||restrictionError(deck,selectedId))))return;
+        if(num<0||(delta>0&&(!canAdd(card)||totalCopies(deck,limitIds(card))>=copyLimit(card)||restrictionError(deck,selectedId))))return;
         if(num)deck[selectedId]=num;
         else delete deck[selectedId];
         if(!newDeck())saveCounts();
@@ -286,7 +288,7 @@ const connectDeckBuilder=(()=>{
         const deck=currentDeck(),num=deck[selectedId]??0;
         const kind=card.type==="climax"?"CX":card.type?(card.type==="event"?"イベント ":"")+"Lv"+(card.stats.level??"不明"):null;
         const limitError=restrictionError(deck,selectedId);
-        info.textContent=[selectedId,card.color,kind,card.catalogOnly?"Bot未対応":null,limitError].filter(Boolean).join(" ／ ");
+        info.textContent=[selectedId,card.color,kind,card.manualDeckOnly?"手動対戦用":card.catalogOnly?"Bot未対応":null,limitError].filter(Boolean).join(" ／ ");
         const edition=selectedId===card.cardNumber?"":"（"+editionNames[ids.indexOf(selectedId)]+"）";
         if(previewId!==selectedId){
           previewId=selectedId;
@@ -298,7 +300,7 @@ const connectDeckBuilder=(()=>{
         minus.setAttribute("aria-label",card.name+edition+"を1枚減らす");
         plus.setAttribute("aria-label",card.name+edition+"を1枚増やす");
         minus.disabled=num===0;
-        plus.disabled=Boolean(card.catalogOnly||limitError)||totalCopies(deck,limitIds(card))>=4;
+        plus.disabled=!canAdd(card)||Boolean(limitError)||totalCopies(deck,limitIds(card))>=copyLimit(card);
         for(const [index,id] of ids.entries()){
           if(ids.length>1)editions.children[index].textContent=editionNames[index]+" · "+(deck[id]??0)+"枚";
         }
@@ -463,7 +465,7 @@ const connectDeckBuilder=(()=>{
       if(!botDeckEditorOpen||!counts||save.disabled)return;
       try{
         const title=deckName.value.trim();
-        if(!title||!playable(summarize(currentDeck()))||catalogOnlyCount(currentDeck()))return;
+        if(!title||!playable(summarize(currentDeck()))||catalogOnlyCount(currentDeck(),{manual:true}))return;
         storeDeck(buildDeck(currentDeck(),title));
         refreshSavedDecks();
         notice.textContent="「"+title+"」を共通のデッキ一覧に保存しました。";

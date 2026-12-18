@@ -35,10 +35,12 @@ async function onlineTestDatabase() {
     const sql=fs.readFileSync(new URL("../supabase/052-online.sql","file://"+__filename),"utf8");
     const attackSql=fs.readFileSync(new URL("../supabase/053-attack-exchange.sql","file://"+__filename),"utf8");
     const encoreSql=fs.readFileSync(new URL("../supabase/054-encore.sql","file://"+__filename),"utf8");
+    const copyLimitsSql=fs.readFileSync(new URL("../supabase/055-cpk-copy-limits.sql","file://"+__filename),"utf8");
     for(let i=0;i<2;i++){
       await db.exec(sql);
       await db.exec(attackSql);
       await db.exec(encoreSql);
+      await db.exec(copyLimitsSql);
     }
     return db;
   } catch(error) {
@@ -50,6 +52,16 @@ async function onlineTestDatabase() {
 async function main() {
   const db=await onlineTestDatabase();
   try {
+    const checkDeck=cards=>db.query("select ws_online.checked_deck($1::jsonb)",[JSON.stringify({title:"超かぐや姫！",cards})]);
+    const otherCards=Array.from({length:11},(_,index)=>({
+      id:"CPK/WE53-"+String(index+1).padStart(2,"0"),num:index===10?2:4,cx:false
+    }));
+    const climax={id:"CPK/WE53-69PRRa",num:8,cx:true};
+    assert.equal((await checkDeck([...otherCards,climax])).rows.length,1);
+    await assert.rejects(()=>checkDeck([...otherCards,{...climax,id:"CPK/WE53-70"}]),/INVALID_DECK/);
+    await assert.rejects(()=>checkDeck([...otherCards.map((card,i)=>i===10?{...card,num:1}:card),climax,{...climax,id:"CPK/WE53-69PRRb",num:1}]),/INVALID_DECK/);
+    await assert.rejects(()=>checkDeck([...otherCards.slice(1).map((card,i)=>i===9?{...card,num:1}:card),{id:"CPK/WE53-40",num:3,cx:false},
+      {id:"CPK/WE53-P02S",num:2,cx:false},climax]),/INVALID_DECK/);
     const [alice,bob,guest]=Array.from({length:3},()=>randomUUID());
     for(const id of [alice,bob,guest]) await db.query("insert into auth.users values ($1)",[id]);
     const as=async(user,work,role="authenticated")=>{

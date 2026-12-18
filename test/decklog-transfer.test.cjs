@@ -8738,3 +8738,50 @@ test("1人回しではプレイヤー2のアタック宣言とトリガーを手
   assert.ok(page.run("own.clock.length")>0);
   assert.equal(page.run("side"),1);
 });
+
+test("超かぐや姫！の通常版・箔押しを選び、CX8枚のデッキを手動対戦で使える",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("editNewDeck");
+  page.get("builderTitleFilter").value="CPK";
+  page.get("builderTitleFilter").onchange();
+  const rows=page.get("botDeckCardRows").children;
+  assert.equal(rows.length,73);
+  const rowFor=name=>rows.find(row=>row.children[0].textContent===name);
+  const cx=rowFor("プロゲーマーの実力");
+  const editions=cx.children[0].children.find(child=>child.value==="CPK/WE53-69");
+  editions.value="CPK/WE53-69PRRA";
+  editions.onchange();
+  for(let i=0;i<8;i++)cx.children[1].children[2].onclick();
+  assert.equal(cx.children[1].children[1].textContent,"8");
+  assert.equal(cx.children[1].children[2].disabled,true);
+  editions.value="CPK/WE53-69PRRB";
+  editions.onchange();
+  assert.equal(cx.children[1].children[2].disabled,true);
+  const characters=rows.filter(row=>row.children[0].children[0].textContent.includes("手動対戦用"))
+    .filter(row=>row.children[0].children[0].textContent.includes("Lv")).slice(0,11);
+  assert.equal(characters.length,11);
+  for(const [i,row] of characters.entries())for(let j=0;j<(i===10?2:4);j++)row.children[1].children[2].onclick();
+  page.get("builtOnlineDeckName").value="超かぐや姫！";
+  page.get("builtOnlineDeckName").oninput();
+  assert.equal(page.get("saveBuiltOnlineDeck").disabled,false);
+  page.click("saveBuiltOnlineDeck");
+  const [saved]=JSON.parse(page.storage.get(libraryKey));
+  assert.equal(saved.deck.list.find(c=>c.card_number==="CPK/WE53-69PRRA").num,8);
+  page.click("closeBotDeckEditor");
+  assert.equal(page.get("manualTitleMatchActions").hidden,false);
+  assert.equal(page.get("startBattle").disabled,true);
+  for(const id of ["manualDeck1","manualDeck2"]){
+    const select=page.get(id);
+    select.value=saved.id;
+    select.onchange();
+  }
+  assert.equal(page.get("startBattle").disabled,false);
+  page.click("startBattle");
+  page.click("confirmMulligan");
+  page.click("confirmMulligan");
+  assert.equal(page.run("match.phase"),"active");
+  assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+  const restored=launch("",page.storage,null,100,null,true);
+  assert.equal(restored.run("match.phase"),"active");
+});
