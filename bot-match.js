@@ -146,6 +146,10 @@ function startBotMatch(deck,scenario,editedOpponent,{solo=false}={}){
   if(redBlue)deck=mirrorDeck;
   else if(rules)deck=Object.hasOwn(practiceTitles,scenario)?practiceDeck(botDeck,scenario):{...botDeck,title:"共通ルール確認用デッキ"};
   if(!deck){message("プレイヤー1の使用デッキを選択してください");return}
+  if(deck.cards.some(card=>/^CPK\//i.test(card.id))){
+    message("超かぐや姫！のデッキは手動対戦で使えます");
+    return;
+  }
   if(!rules&&!Object.hasOwn(botScenarioNames,scenario))return;
   const opponentDeck=custom?editedOpponent:redBlue?mirrorDeck:scenario===bondScenario?practiceDeckWithSpecimens(botDeck,botDeck.title,[["109",1]],["001"]):
     scenario===backupScenario?practiceDeckWithSpecimens(botDeck,botDeck.title,[["120",1]],["009"]):botDeck;

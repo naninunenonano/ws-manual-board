@@ -10,6 +10,7 @@
   function detectLandscape(id){
     // The high-resolution prints of 僕達の冒険 are scanned sideways.
     if(isKnownClimaxImage(id))return Promise.resolve(true);
+    if(/^CPK\/WE53-(?:P?\d{2})[A-Z0-9+]*$/i.test(id))return Promise.resolve(false);
     if(imageTypeCache.has(id))return imageTypeCache.get(id);
     const promise=new Promise(resolve=>{const url=cardImageUrl(id);if(!url){resolve(null);return}const img=new Image();img.onload=()=>resolve(img.naturalWidth>img.naturalHeight);setCardImage(img,id,()=>resolve(null))});
     imageTypeCache.set(id,promise);return promise;
@@ -118,27 +119,46 @@
   function savedDeck(p){
     try{const id=localStorage.getItem(selectedKey(p)),item=library().find(x=>x.id===id);return item?normalize(item.deck):null}catch(e){return null}
   }
+  const manualDeckSelects=[$("manualDeck1"),$("manualDeck2")];
+  function fillDeckSelect(select,list,selected){
+    const empty=document.createElement("option");
+    empty.value="";
+    empty.textContent="未選択";
+    select.replaceChildren(empty);
+    for(const item of list){
+      const option=document.createElement("option");
+      option.value=item.id;
+      option.textContent=item.deck.title+(item.cloud?.conflict?"［競合］":item.cloud?.dirty?"［同期待ち］":item.cloud?"［同期済み］":"");
+      select.append(option);
+    }
+    select.value=list.some(item=>item.id===selected)?selected:"";
+  }
   function updateSavedStatus(){
-    const select=$("savedDeckSelect");
-    let list,id;
-    try{list=library();id=localStorage.getItem(selectedKey(side))}
+    const select=$("savedDeckSelect"),manualActions=$("manualTitleMatchActions");
+    let list,selected;
+    try{list=library();selected=[0,1].map(p=>localStorage.getItem(selectedKey(p)))}
     catch(e){
       select.replaceChildren();
+      manualActions.hidden=true;
       $("savedDeckStatus").textContent="登録済みデッキを読み込めません。保存データを確認してください";
       return;
     }
-    select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent="未選択";select.append(empty);
-    for(const item of list){const o=document.createElement("option");o.value=item.id;o.textContent=item.deck.title+(item.cloud?.conflict?"［競合］":item.cloud?.dirty?"［同期待ち］":item.cloud?"［同期済み］":"");select.append(o)}
-    select.value=list.some(x=>x.id===id)?id:"";
+    fillDeckSelect(select,list,selected[side]);
     if(typeof onlineMatch!=="undefined")onlineMatch?.refreshDecks();
     refreshBuilderDecks?.();
+    const includesCpk=cards=>cards?.some(card=>/^CPK\//i.test(card.id??card.card_number));
+    manualActions.hidden=!list.some(item=>includesCpk(item.deck.list??item.deck.cards));
+    if(!manualActions.hidden)manualDeckSelects.forEach((input,p)=>fillDeckSelect(input,list,selected[p]));
+    $("startBattle").disabled=!selected.every(id=>list.some(item=>item.id===id));
     const deck=savedDeck(side);
     $("savedDeckStatus").textContent="登録済み "+list.length+"件／プレイヤー"+(side+1)+"："+(deck?deck.title:"未選択");
   }
-  $("savedDeckSelect").onchange=()=>{
-    try{localStorage.setItem(selectedKey(side),$("savedDeckSelect").value)}catch(e){message("選択を保存できません")}
+  function selectSavedDeck(p,id){
+    try{localStorage.setItem(selectedKey(p),id)}catch(e){message("選択を保存できません")}
     updateSavedStatus();
-  };
+  }
+  $("savedDeckSelect").onchange=()=>selectSavedDeck(side,$("savedDeckSelect").value);
+  manualDeckSelects.forEach((input,p)=>{input.onchange=()=>selectSavedDeck(p,input.value)});
   function insertDeck(list,deck){
     const id="deck-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
     list.push({id,deck,...(cloud?{cloud:cloud.newMetadata()}:{})});
@@ -256,8 +276,10 @@
     for (const {id,num,cx} of rows){const old=merged.get(id);merged.set(id,{num:(old?.num||0)+num,cx:cx??old?.cx??null})}
     const total = [...merged.values()].reduce((a,b)=>a+b.num,0);
     if (total !== 50) throw Error("メインデッキが "+total+"枚です（50枚必要）");
-    if ([...merged.values()].some(n=>n.num>4)) throw Error("同じカード番号が4枚を超えています");
-    return {title: typeof data.title==="string"?data.title:"Deck Log",cards:[...merged].map(([id,value])=>({id,...value})),total};
+    const cards=[...merged].map(([id,value])=>({id,...value}));
+    const over=CardCatalog.deckCopyViolation(cards);
+    if(over)throw Error(over.key.startsWith("CPK/")?over.key+"の合計が"+over.max+"枚を超えています":"同じカード番号が4枚を超えています");
+    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total};
   }
   function preview(deck) {
     pending=deck;

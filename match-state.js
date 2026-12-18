@@ -69,9 +69,10 @@ function validDeckBoard(deck, board, player) {
   const expected = new Map();
   for (const card of deck.cards) {
     if (typeof card?.id !== "string" || !card.id.trim() || expected.has(card.id) ||
-        !Number.isInteger(card.num) || card.num < 1 || card.num > 4) return false;
+        !Number.isInteger(card.num) || card.num < 1 || card.num > CardCatalog.deckCopyRule(card.id).max) return false;
     expected.set(card.id, card.num);
   }
+  if(CardCatalog.deckCopyViolation(deck.cards))return false;
   const seen = new Set();
   const cards = [];
   for (const zone of zones) {

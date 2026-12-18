@@ -412,3 +412,29 @@ test("魔法少女ノ魔女裁判はTD19種とPR、パラレル版を区別す�
   }
   assert.equal(C.findCard(cards,"MJS/S137-T06SP"),C.findCard(cards,"MJS/S137-T06"));
 });
+
+test("超かぐや姫！は通常70種・パラレル94種とPRの全カード番号を公式画像へ対応付ける",()=>{
+  const cards=require("../card-data/catalog.json").cards.filter(entry=>entry.title==="超かぐや姫！");
+  const product=cards.filter(card=>card.rarity==="N");
+  assert.equal(product.length,70);
+  assert.equal(product.flatMap(C.cardNumbers).length,164);
+  assert.equal(cards.length,73);
+  const images=new Set();
+  for(const card of cards)for(const number of C.cardNumbers(card)){
+    assert.equal(C.findCard(cards,number),card);
+    const url=cardImageUrl(number);
+    assert.match(url,/^https:\/\/ws-tcg\.com\/wordpress\/wp-content\/images\/cardlist\/c\/cpk_we53\//);
+    assert.ok(!images.has(url),number);
+    images.add(url);
+    assert.equal(isKnownClimaxImage(number),card.type==="climax",number);
+  }
+  assert.equal(images.size,168);
+  assert.match(cardImageUrl("CPK/WE53-01PRR+"),/cpk_we53_01prrp\.png$/);
+  assert.equal(C.findCard(cards,"CPK/WE53-40").copyLimitGroup,C.findCard(cards,"CPK/WE53-P02S").copyLimitGroup);
+});
+
+test("超かぐや姫！の枚数制限はプロゲーマーの実力を8枚、同名異版をまとめて数える",()=>{
+  assert.equal(C.deckCopyViolation([{id:"CPK/WE53-69PRRa",num:8}]),null);
+  assert.deepEqual(C.deckCopyViolation([{id:"CPK/WE53-69PRRa",num:5},{id:"CPK/WE53-69PRRb",num:4}]),{key:"CPK/WE53-69",max:8});
+  assert.deepEqual(C.deckCopyViolation([{id:"CPK/WE53-40",num:3},{id:"CPK/WE53-P02S",num:2}]),{key:"CPK/WE53-40",max:4});
+});
