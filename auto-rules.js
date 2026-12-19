@@ -310,6 +310,7 @@ function prepareAutoRuleBoards(boards,scenario){
 let waitingBoard, knownWaiting=[], waitingAbilities=[];
 function autoRuleCollectWaiting(){
   if(!isAutoRules()||!isMatchActive())return;
+  for(const p of [0,1])cpkCheckPancake(p);
   const current=players.map(board=>new Set(board.waiting.map(card=>card.uid)));
   if(waitingBoard!==players){
     waitingBoard=players;
@@ -374,7 +375,7 @@ function autoRuleBuff(p,card){
     if(front!==i&&front!==i+1)continue;
     const source=live[slot].at(-1);
     const assist=source?.faceUp?botDefinition(source)?.assist:null;
-    if(assist&&level>=(assist.minLevel??0)&&(!assist.trait||matchesPracticeTrait(card,assist.trait))&&
+    if(assist&&(!assist.cpkOnly||cpkAlly(card))&&level>=(assist.minLevel??0)&&(!assist.trait||matchesPracticeTrait(card,assist.trait))&&
       (!assist.sameOs||card.id.split("/")[0]===source.id.split("/")[0]))totals.power+=(assist.power??0)+(assist.powerPerLevel??0)*level;
   }
   const traitBuff=botDefinition(card)?.otherTraitBuff;
