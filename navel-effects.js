@@ -139,6 +139,7 @@ function roseLimitMemory(p,source,done){
 }
 
 function navelActivationReady(p,source,id){
+  if(!cpkCanActivate(source))return false;
   const board=players[p];
   if(id==="navel-hokuto-deploy")return source.faceUp&&board.level.length>=3;
   if(id==="navel-houshou-search")return source.faceUp&&board.hand.some(card=>card.cx)&&brainstormStanding(p).length>=2;
