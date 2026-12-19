@@ -146,8 +146,8 @@ function startBotMatch(deck,scenario,editedOpponent,{solo=false}={}){
   if(redBlue)deck=mirrorDeck;
   else if(rules)deck=Object.hasOwn(practiceTitles,scenario)?practiceDeck(botDeck,scenario):{...botDeck,title:"共通ルール確認用デッキ"};
   if(!deck){message("プレイヤー1の使用デッキを選択してください");return}
-  if(deck.cards.some(card=>/^CPK\//i.test(card.id))){
-    message("超かぐや姫！のデッキは手動対戦で使えます");
+  if(!custom&&deck.cards.some(card=>/^CPK\//i.test(card.id))){
+    message("超かぐや姫！でBot戦をする場合は、対応カードだけで組んだデッキをデッキ作成・管理から選んでください");
     return;
   }
   if(!rules&&!Object.hasOwn(botScenarioNames,scenario))return;
@@ -410,7 +410,7 @@ function botStats(p,card){
   }
   if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card)+palettePower(p,card);
   if(isAutoRules()){
-    if(power!=null)power+=frierenExpansionPower(p,card);
+    if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card);
     if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
@@ -487,7 +487,7 @@ function botResolveTriggered(p,actions,done,collect){
 }
 function botStageEntry(p,card,from,done){
   if(from==="hand")card.stellaEntryTurn=match.turn.number;
-  const timing={hand:"from_hand_to_stage",marker:"from_marker_to_stage",memory:"from_memory_to_stage"}[from];
+  const timing={hand:"from_hand_to_stage",deck:"from_deck_to_stage",marker:"from_marker_to_stage",memory:"from_memory_to_stage"}[from];
   const actions=timing?botTriggeredActions(p,card,timing):[];
   if(from==="hand"&&paletteMarkerColorAiri(p,card))actions.push({location:botActionLocation(p,card),
     label:stellaName(card)+"・控え室からマーカー",run:next=>paletteRareActions["palette-airi-memory-marker"](p,card,next)});
@@ -568,6 +568,7 @@ function botAttackTriggeredActions(p,attacker,context={}){
 function botTriggeredActions(p,card,timing,context={}){
   const effects=botDefinition(card)?.effects?.filter(item=>item.timing===timing&&item.type==="auto"
     &&(timing!=="on_own_climax_trigger"||item.id==="sfn-examiner-genau-trigger"||card.gainedAbilities?.includes(item.id))
+    &&(!Object.hasOwn(cpkConditions,item.id)||cpkConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteTriggeredConditions,item.id)||paletteTriggeredConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteRareConditions,item.id)||paletteRareConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteCommonConditions,item.id)||paletteCommonConditions[item.id](p,card,context))
@@ -604,6 +605,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(prdActions,effect.id))prdActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(cpkActions,effect.id))cpkActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteCommonActions,effect.id))paletteCommonActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteRareActions,effect.id))paletteRareActions[effect.id](p,card,resume,context);
@@ -1375,7 +1377,7 @@ function botAbilityDamage(target,amount,done,source,{fromTrigger=false}={}){
   }
   botDamage(target,total,result=>{
     autoRuleCollectDirectDamage(target,source,result);
-    oshiRrDamageCancel(target,source,result,()=>autoRuleResolveShots(source,result,()=>done(result)));
+    oshiRrDamageCancel(target,source,result,()=>cpkYachiyoCancel(target,source,result,()=>autoRuleResolveShots(source,result,()=>done(result))));
   });
 }
 function botDamage(target,amount,done){
@@ -1648,6 +1650,7 @@ function openBotAbility(){
     if(Object.hasOwn(prdActions,ability.id)){runBotActivatedAbility(done=>prdActions[ability.id](p,card,done));return}
     if(Object.hasOwn(gbfActions,ability.id)){runBotActivatedAbility(done=>gbfActions[ability.id](p,card,done));return}
     if(Object.hasOwn(thpActions,ability.id)){runBotActivatedAbility(done=>thpActions[ability.id](p,card,done));return}
+    if(Object.hasOwn(cpkActions,ability.id)){runBotActivatedAbility(done=>cpkActions[ability.id](p,card,done));return}
     if(Object.hasOwn(mjsActions,ability.id)){runBotActivatedAbility(done=>mjsActions[ability.id](p,card,done));return}
     runBotActivatedAbility(done=>botGuide(card,ability,done,p));
   });
