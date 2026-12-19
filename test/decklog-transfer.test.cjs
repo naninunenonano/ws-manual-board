@@ -7801,7 +7801,10 @@ test("ぱれっとの通常100種を表示し、効果実装済みのカード�
   const page=launch("",new Map(),null,100,null,true);
   await page.click("openBotDeckEditor");
   const filter=page.get("builderTitleFilter");
-  assert.ok(filter.children.some(option=>option.value==="OS14"&&option.textContent==="ぱれっと"));
+  const rose=html.match(/<optgroup label="ヴァイスシュヴァルツロゼ">([\s\S]*?)<\/optgroup>/)[1];
+  assert.match(rose,/<option value="OS11">Purple software<\/option>\s*<option value="OS14">ぱれっと<\/option>/);
+  assert.equal(html.match(/<option value="OS14">/g).length,1);
+  assert.ok(!filter.children.some(option=>option.value==="OS14"));
   filter.value="OS14";
   filter.onchange();
   const rows=page.get("botDeckCardRows").children;

@@ -369,12 +369,6 @@ const connectDeckBuilder=(()=>{
       if(!counts){
         cards=botCatalog.cards.filter(card=>Object.hasOwn(titles,card.cardNumber.split("/")[0])).sort((a,b)=>
           Number(a.type==="climax")-Number(b.type==="climax")||a.cardNumber.localeCompare(b.cardNumber));
-        if(cards.some(card=>titleCode(card.cardNumber)==="OS14")){
-          const option=document.createElement("option");
-          option.value="OS14";
-          option.textContent=titles.OS14;
-          titleFilter.append(option);
-        }
         copyLimitGroups.clear();
         for(const card of cards){
           if(!card.copyLimitGroup)continue;
