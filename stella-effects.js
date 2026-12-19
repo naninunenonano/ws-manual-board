@@ -588,7 +588,7 @@ function stellaTrialKohakuCombo(p,source,done){
 const stellaMemoryTotal=p=>players[p].memory.length+
   botSlots.flatMap(slot=>players[p][slot]).reduce((count,card)=>count+(card.markers?.length??0),0);
 const stellaRecallCard=card=>Boolean(botMarkerAbility(card,"own_character_enter_stage"));
-const stellaLevel=card=>(botEffectCard(card).level??0)+oshiLevelBonus(card)+Number(sfnActive(card,"purpleRebellionLevel"));
+const stellaLevel=card=>(botEffectCard(card).level??0)+oshiLevelBonus(card)+Number(sfnActive(card,"purpleRebellionLevel"))+cpkLevelBonus(card);
 const stellaCanTarget=card=>botDefinition(card)?.type==="character"&&
   !players.some((board,p)=>navelProtectedMeryl(p,card)&&stellaStageSlot(board,card))&&
   !botEffectCard(card).keywords?.includes("相手の効果に選ばれない")&&!sfnActive(card,"masterPower")&&!sfnActive(card,"oshiAiProtect")&&!sfnActive(card,"lilyLunatic");

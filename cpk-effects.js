@@ -1,0 +1,406 @@
+"use strict";
+
+const cpkIs=(card,number)=>card?.id.startsWith("CPK/")&&sameBotCardNumber(card.id,"CPK/WE53-"+number);
+const cpkAlly=card=>sfnCharacter(card)&&["現実","VR"].some(trait=>matchesPracticeTrait(card,trait));
+const cpkOthers=(p,source)=>stellaStage(p).filter(card=>card!==source&&cpkAlly(card));
+const cpkCx=(p,number)=>players[p].cx.some(card=>cpkIs(card,number));
+const cpkFrontNamed=(p,number)=>stellaStage(p).some(card=>cpkIs(card,number)&&sfnFront(p,card));
+const cpkMikadoExperience=p=>players[p].level.some(card=>cpkIs(card,"65"));
+
+function cpkLevelBonus(card){
+  if(!cpkIs(card,"37"))return 0;
+  return players.some(board=>board.level.includes(card)&&board.level.some(entry=>cpkIs(entry,"08"))&&
+    board.memory.some(entry=>entry.faceUp&&cpkIs(entry,"08")))?8000:0;
+}
+const cpkExperience=p=>players[p].level.reduce((total,card)=>total+stellaLevel(card),0);
+
+function cpkPower(p,card){
+  const stage=stellaStage(p);
+  if(!stage.includes(card))return 0;
+  const own=match.turn.player===p;
+  const supports=own?stage.filter(source=>source!==card&&cpkIs(source,"54")).length:0;
+  let power=supports&&cpkAlly(card)?1000*supports:0;
+  if(cpkIs(card,"61")&&cpkFrontNamed(p,"23"))power+=4000;
+  if(cpkIs(card,"64")&&stage.every(cpkAlly))power+=2000;
+  if(!own)return power;
+  if(cpkIs(card,"16")&&cpkOthers(p,card).length>=2)power+=4000;
+  if(cpkIs(card,"23")&&cpkFrontNamed(p,"61"))power+=6000;
+  if(cpkIs(card,"25"))power+=5000;
+  if(cpkIs(card,"50")&&cpkOthers(p,card).length)power+=4000;
+  if(cpkIs(card,"52")&&cpkOthers(p,card).length>=2)power+=2000;
+  if(cpkIs(card,"62"))power+=1500*cpkOthers(p,card).length;
+  return power;
+}
+
+function cpkTakeWaiting(p,title,eligible,done,{optional=false}={}){
+  const board=players[p];
+  stellaChoose(p,title,autoRuleBotOrderOpening(p,board.waiting.filter(eligible)),card=>{
+    if(card)stellaMove(board,"waiting",card,"hand");
+    done();
+  },{optional});
+}
+
+function cpkHealBottom(p,to,done){
+  const board=players[p];
+  if(!board.clock.length){done();return}
+  stellaConfirm(p,"クロックの一番下を"+labels[to]+"に置く？",use=>{
+    if(use)botMove(board,"clock",0,to);
+    done();
+  });
+}
+
+function cpkDrawClimax(p,source,done){
+  sfnNumber(p,"引く枚数を選ぶ",1,n=>stellaDraw(p,n,()=>{
+    sfnChooseMany(p,"ソウル＋1を与える《現実》か《VR》",stellaStage(p).filter(cpkAlly),2,picks=>{
+      for(const card of picks)autoRuleAddTurnStat(card,"soul",1);
+      done();
+    });
+  }),done);
+}
+
+function cpkSwapClimax(p,source,done){
+  const paired=cpkIs(source,"09")?["68","32"]:["70","30"];
+  const eligible=card=>paired.some(number=>cpkIs(card,number));
+  sfnPay(p,"コストで控え室に置く対応CX",0,1,eligible,()=>
+    cpkTakeWaiting(p,"控え室から手札に戻す対応CX",eligible,done),done);
+}
+
+function cpkKaguyaAttackEnd(p,source,done){
+  const board=players[p],cx=board.cx.find(card=>cpkIs(card,"31"));
+  if(!cx){done();return}
+  stellaConfirm(p,"CXを控え室に置いて連動を使う？",use=>{
+    if(!use){done();return}
+    stellaMove(board,"cx",cx,"waiting");
+    sfnChooseMany(p,"控え室の《現実》か《VR》を3枚まで選ぶ",
+      autoRuleBotOrderOpening(p,board.waiting.filter(cpkAlly)),3,picks=>{
+        sfnChooseMany(p,"選んだカードのうち手札に戻す2枚",picks,Math.min(picks.length,2),hand=>{
+          for(const card of hand)stellaMove(board,"waiting",card,"hand");
+          for(const card of picks)if(!hand.includes(card))stellaMove(board,"waiting",card,"stock","bottom");
+          done();
+        },{optional:false});
+      });
+  });
+}
+
+function cpkYachiyoDeploy(p,source,done){
+  sfnPay(p,"1ストックで山札の同名カードを舞台に置く",1,0,()=>true,()=>{
+    const board=players[p];
+    stellaChoose(p,"山札から舞台に置く《溢れ出た想い ヤチヨ》",board.deck.filter(card=>cpkIs(card,"27")),card=>{
+      if(!card){shuffle(board.deck);done();return}
+      stellaPlace(p,"deck",card,done,{placed:()=>shuffle(board.deck)});
+    },{optional:true});
+  },done);
+}
+
+function cpkTopChoice(p,includeWaiting,done){
+  const board=players[p],top=board.deck.at(-1);
+  if(!top||isBotControlled(p)){done();return}
+  const body=showResolution(soloChoiceTitle(p,"山札の一番上を確認"),[top],effectChoiceImageUrl);
+  for(const [label,dest,position] of [["山札の上に置く",null],["山札の下に置く","deck","bottom"],
+    ...(includeWaiting?[["控え室に置く","waiting","top"]]:[])]){
+    deckButton(body,label,()=>{
+      closeResolution();
+      if(dest)stellaMove(board,"deck",top,dest,position);
+      resolveBoardRules(p,done);
+    });
+  }
+}
+
+function cpkFrontDeploy(p,source,done){
+  const board=players[p];
+  cpkHealBottom(p,"stock",()=>stellaChoose(p,"前列に置く《このお話の続き かぐや》",
+    board.waiting.filter(card=>cpkIs(card,"28")),entrant=>{
+      if(!entrant){done();return}
+      const slots=botSlots.filter(slot=>slot.startsWith("front")&&!board[slot].length);
+      sfnChoice(p,"かぐやを置く前列の枠",slots.map(slot=>[labels[slot],()=>{
+        stellaMove(board,"waiting",entrant,slot);
+        botStageEntry(p,entrant,"waiting",done);
+      }]),done);
+    }));
+}
+
+function cpkNoiEncore(p,source,done){
+  const board=players[p];
+  const cx=board.cx.find(card=>cpkIs(card,"69"));
+  if(!cx){done();return}
+  sfnPay(p,"コストで控え室に置く青のカード2枚",0,2,card=>botDefinition(card)?.color==="青",()=>{
+    sfnChooseMany(p,"山札から手札に加える《現実》か《VR》",autoRuleBotOrderOpening(p,board.deck.filter(cpkAlly)),3,cards=>{
+      stellaShow(p,"選んだカードを公開",cards,()=>{
+        for(const card of cards)stellaMove(board,"deck",card,"hand");
+        shuffle(board.deck);
+        resolveBoardRules(p,done);
+      });
+    });
+  },done,{extra:()=>stellaMove(board,"cx",cx,"waiting")});
+}
+
+function cpkEncoreBurn(p,source,done){
+  sfnPay(p,"2ストックと手札1枚でマーカーの枚数分のダメージ",2,1,()=>true,()=>{
+    const markers=stellaStage(p).filter(card=>sfnFront(p,card)).reduce((count,card)=>count+(card.markers?.length??0),0);
+    botAbilityDamage(1-p,markers,done,source);
+  },done);
+}
+
+function cpkFarewellAct(p,source,done){
+  const board=players[p],slot=stellaStageSlot(board,source);
+  if(!slot||source.orientation!==0||!board.stock.length){done();return}
+  autoRulePay(p,1);
+  stellaMove(board,slot,source,"memory");
+  cpkTakeWaiting(p,"控え室から回収する彩葉かヤチヨ",card=>cpkIs(card,"64")||cpkIs(card,"16"),done);
+}
+
+function cpkYachiyoCancel(target,source,result,done){
+  const p=1-target;
+  if(!result.cancelled||!cpkIs(source,"16")||!stellaStage(p).includes(source)||
+      !sfnActive(source,"cpkYachiyoCancel")||sfnActive(source,"cpkYachiyoCancelUsed")){done();return}
+  sfnApply(source,"cpkYachiyoCancelUsed");
+  const board=players[p];
+  stellaChoose(p,"控え室からストックに置く《現実》か《VR》",board.waiting.filter(cpkAlly),card=>{
+    if(card)stellaMove(board,"waiting",card,"stock");
+    done();
+  },{optional:true});
+}
+
+function cpkPlaceMarker(p,slot,source,host){
+  const board=players[p];
+  board[slot].splice(board[slot].indexOf(source),1);
+  for(const marker of source.markers??[]){
+    marker.card.faceUp=true;
+    board[botMarkerExitZone(marker)].push(marker.card);
+  }
+  delete source.markers;
+  source.orientation=0;
+  autoRuleStageChange(source,slot,"marker",p);
+  (host.markers??=[]).push({card:source,faceUp:true});
+  recordBotMovement(p,source,slot,"marker");
+}
+
+function cpkExchangeMarker(p,host,marker,done){
+  const board=players[p],slot=stellaStageSlot(board,host);
+  if(!slot||!host.markers?.some(item=>item.card===marker)){done();return}
+  host.markers=host.markers.filter(item=>item.card!==marker);
+  cpkPlaceMarker(p,slot,host,marker);
+  marker.faceUp=true;
+  marker.orientation=0;
+  board[slot].push(marker);
+  recordBotMovement(p,marker,"marker",slot);
+  done();
+}
+
+function cpkChange(p,source,done){
+  const board=players[p],slot=stellaStageSlot(board,source);
+  if(!slot||source.orientation!==0){done();return}
+  const number=cpkIs(source,"26")?"25":"50";
+  const markerCards=(source.markers??[]).filter(item=>item.faceUp).map(item=>item.card);
+  stellaChoose(p,"チェンジで同じ枠に置くキャラ",[...markerCards,...board.waiting].filter(card=>cpkIs(card,number)),card=>{
+    if(!card){done();return}
+    source.orientation=90;
+    const finish=()=>{
+      sfnApply(card,"cpkChangeEnd");
+      card.cpkChangeMarkerUid=source.uid;
+      resolveBoardRules(p,done);
+    };
+    if(markerCards.includes(card)){
+      cpkExchangeMarker(p,source,card,()=>cpkIs(card,"25")?cpkHealBottom(p,"waiting",finish):finish());
+      return;
+    }
+    stellaMove(board,"waiting",card,slot);
+    cpkPlaceMarker(p,slot,source,card);
+    if(cpkIs(card,"25"))cpkHealBottom(p,"waiting",finish);else finish();
+  },{optional:true});
+}
+
+const cpkEvents=Object.freeze({
+  "cpk-29-event":(p,done)=>{
+    const board=players[p];
+    if(board.level.length===2){
+      if(board.clock.length)botMove(board,"clock",0,"waiting");
+      done("memory");
+      return;
+    }
+    if(board.level.length<3){done();return}
+    sfnPay(p,"1ストックと対応する手札1枚で相手のキャラをレスト",
+      1,1,card=>cpkIs(card,"28")||cpkIs(card,"64"),()=>stellaChoose(p,"レストする相手のキャラ",
+        stellaStage(1-p).filter(stellaCanTarget),card=>{
+          if(card)card.orientation=90;
+          done();
+        }),done);
+  },
+  "cpk-67-event":(p,done)=>{
+    const board=players[p];
+    cpkTakeWaiting(p,"控え室から戻す《現実》か《VR》",cpkAlly,()=>{
+      if(!board.level.length){done();return}
+      stellaConfirm(p,"このイベントをレベル置場に置く？",use=>{
+        if(!use){done();return}
+        const levels=[...board.level];
+        done("level",undefined,resume=>stellaChoose(p,"控え室に置くレベル置場のカード",levels,card=>{
+          if(card)stellaMove(board,"level",card,"waiting");
+          resume();
+        }));
+      });
+    });
+  }
+});
+
+function cpkExperienceReversals(p,source){
+  const board=players[p],events=board.level.filter(card=>cpkIs(card,"67"));
+  if(p!==match.turn.player||events.length!==1||sfnActive(events[0],"cpkTsukuyomiUsed")||
+      !matchesPracticeTrait(source,"VR")||!source.markers?.length)return [];
+  const [event]=events;
+  sfnApply(event,"cpkTsukuyomiUsed");
+  return [{owner:p,location:labels.level,label:"仮想空間「ツクヨミ」・山札の上を公開",run:done=>
+    stellaRevealTop(p,top=>{
+      if(!top||(!cpkIs(top,"67")&&(top.cx||stellaLevel(top)<2))){done();return}
+      sfnChoice(p,"公開したカードの行き先",[
+        ["手札に加える",()=>{stellaMove(board,"deck",top,"hand");resolveBoardRules(p,done)}],
+        ["ストックに置く",()=>{stellaMove(board,"deck",top,"stock");resolveBoardRules(p,done)}]
+      ],done);
+    })
+  }];
+}
+
+const cpkConditions=Object.freeze({
+  "cpk-14-reverse":(p,source,{opposingUid})=>stellaStage(1-p).some(card=>card.uid===opposingUid&&stellaLevel(card)<=1&&card.orientation!==180),
+  "cpk-16-combo":p=>cpkCx(p,"30"),
+  "cpk-23-combo":p=>cpkCx(p,"31")&&cpkFrontNamed(p,"61"),
+  "cpk-25-combo":p=>cpkCx(p,"32"),
+  "cpk-change-end":(p,source)=>sfnActive(source,"cpkChangeEnd"),
+  "cpk-52-attack":(p,source)=>{
+    const slot=stellaStageSlot(players[p],source);
+    if(!slot?.startsWith("front")||cpkOthers(p,source).length<2)return false;
+    const opposing=players[1-p][autoRuleOpposite(slot)].at(-1);
+    return opposing&&stellaLevel(opposing)===2;
+  },
+  "cpk-25-encore":(p,source)=>{
+    const slot=stellaStageSlot(players[p],source);
+    if(!slot||p!==match.turn.player||!sfnActive(source,"cpkEncoreBurn"))return false;
+    const opponent=slot.startsWith("front")?players[1-p][autoRuleOpposite(slot)].at(-1):null;
+    return !opponent||opponent.orientation===180;
+  },
+  "cpk-27-deploy":p=>p===match.turn.player&&match.turn.phase==="main",
+  "cpk-27-deploy-from-deck":p=>p===match.turn.player&&match.turn.phase==="main",
+  "cpk-27-combo":p=>cpkCx(p,"33"),
+  "cpk-28-combo":p=>cpkCx(p,"70")&&cpkFrontNamed(p,"64"),
+  "cpk-28-restand":(p,source)=>!sfnActive(source,"cpkRestandUsed"),
+  "cpk-50-grant":(p,source,{placedCx})=>cpkIs(placedCx,"68"),
+  "cpk-50-mill":(p,source)=>sfnActive(source,"cpkIrohaCombo"),
+  "cpk-50-top":(p,source)=>sfnActive(source,"cpkIrohaCombo"),
+  "cpk-54-combo":(p,source)=>p===match.turn.player&&cpkCx(p,"69")&&cpkMikadoExperience(p)&&stellaStage(p).some(card=>card!==source),
+  "cpk-62-combo":p=>cpkCx(p,"69")&&cpkMikadoExperience(p),
+  "cpk-62-bottom":(p,source)=>sfnActive(source,"cpkRaiBottom"),
+  "cpk-64-combo":(p,source,{placedCx})=>cpkIs(placedCx,"70")&&cpkExperience(p)>=8000&&sfnFront(p,source)&&
+    stellaStage(p).filter(card=>sfnFront(p,card)).length<=2,
+  "cpk-65-combo":p=>cpkCx(p,"69")&&cpkMikadoExperience(p),
+  "cpk-65-leave":(p,source)=>sfnActive(source,"cpkMikadoLeave"),
+  "cpk-08-reverse":p=>stellaStage(p).every(cpkAlly)
+});
+
+const cpkActions=Object.freeze({
+  "cpk-69-play":cpkDrawClimax,
+  "cpk-07-power":(p,source,done)=>{
+    const board=players[p];
+    const count=[...board.cx,...board.waiting].filter(card=>card.cx&&(cpkIs(card,"68")||botTriggerIcons(p,card).includes("カムバック"))).length;
+    sfnBuffOne(p,()=>true,500*count,done);
+  },
+  "cpk-07-look":(p,source,done)=>sfnPay(p,"コストで控え室に置く手札",0,1,()=>true,()=>
+    sfnLook(p,4,1,card=>cpkAlly(card)||cpkIs(card,"67"),done),done),
+  "cpk-09-swap":cpkSwapClimax,
+  "cpk-14-swap":cpkSwapClimax,
+  "cpk-14-reverse":(p,source,done,{opposingUid})=>{
+    const rival=players[1-p],target=stellaStage(1-p).find(card=>card.uid===opposingUid);
+    const slot=target&&stellaStageSlot(rival,target),sourceSlot=stellaStageSlot(players[p],source);
+    if(!slot||target.orientation===180){done();return}
+    stellaConfirm(p,"バトル相手をリバースする？",use=>{
+      if(!use){done();return}
+      target.orientation=180;
+      autoRuleResolveReversals([{owner:p,source,target,slot,sourceSlot}],done);
+    });
+  },
+  "cpk-16-combo":(p,source,done)=>sfnLook(p,4,1,card=>cpkAlly(card)||sfnEvent(card),()=>{
+    sfnApply(source,"cpkYachiyoCancel");done();
+  }),
+  "cpk-23-combo":cpkKaguyaAttackEnd,
+  "cpk-25-heal":(p,source,done)=>cpkHealBottom(p,"waiting",done),
+  "cpk-change":cpkChange,
+  "cpk-change-end":(p,source,done)=>{
+    const original=(source.markers??[]).find(item=>item.card.uid===source.cpkChangeMarkerUid)?.card;
+    delete source.cpkChangeMarkerUid;
+    if(original)cpkExchangeMarker(p,source,original,done);else done();
+  },
+  "cpk-26-loot":(p,source,done)=>sfnLoot(p,2,1,done,done),
+  "cpk-52-attack":(p,source,done)=>{autoRuleAddTurnStat(source,"power",6000);done()},
+  "cpk-25-combo":(p,source,done)=>botAbilityDamage(1-p,1,()=>{sfnApply(source,"cpkEncoreBurn");done()},source),
+  "cpk-25-encore":cpkEncoreBurn,
+  "cpk-27-deploy":cpkYachiyoDeploy,
+  "cpk-27-deploy-from-deck":cpkYachiyoDeploy,
+  "cpk-27-combo":(p,source,done)=>sfnPay(p,"1ストックと手札1枚で相手の山札を確認",1,1,()=>true,()=>
+    sfnSortTop(p,1-p,3,()=>{autoRuleAddTurnStat(source,"power",1000);done()}),done),
+  "cpk-28-combo":(p,source,done)=>stellaRevealTop(p,top=>{
+    const buff=()=>{autoRuleAddTurnStat(source,"power",1000);done()};
+    if(top)botAbilityDamage(1-p,(top.cx?0:stellaLevel(top))+1,buff,source);
+    else buff();
+  }),
+  "cpk-28-restand":(p,source,done)=>{
+    sfnApply(source,"cpkRestandUsed");
+    sfnPay(p,"4ストックと対応する手札1枚でスタンド",4,1,card=>cpkIs(card,"28")||cpkIs(card,"64"),()=>{
+      if(stellaStage(p).includes(source))source.orientation=0;
+      done();
+    },done);
+  },
+  "cpk-50-grant":(p,source,done)=>{sfnApply(source,"cpkIrohaCombo");done()},
+  "cpk-50-mill":(p,source,done)=>sfnNumber(p,"山札から控え室に置く枚数",3,n=>
+    frierenMill(p,n,false,milled=>{
+      const level=milled.filter(card=>sfnCharacter(card)||cpkIs(card,"67")).length;
+      cpkTakeWaiting(p,"控え室から戻すレベル"+level+"以下のキャラ",card=>sfnCharacter(card)&&stellaLevel(card)<=level,done,{optional:true});
+    }),done),
+  "cpk-50-top":(p,source,done)=>cpkTopChoice(p,true,done),
+  "cpk-54-combo":cpkNoiEncore,
+  "cpk-62-combo":(p,source,done)=>cpkTopChoice(p,false,()=>
+    cpkTakeWaiting(p,"控え室から戻すキャラ",sfnCharacter,()=>{sfnApply(source,"cpkRaiBottom");done()},{optional:true})),
+  "cpk-62-bottom":(p,source,done,{opposingUid})=>{
+    const board=players[1-p],target=stellaStage(1-p).find(card=>card.uid===opposingUid);
+    if(!target){done();return}
+    stellaConfirm(p,"リバースしたキャラを山札の下に置く？",use=>{
+      const slot=stellaStageSlot(board,target);
+      if(use&&slot)stellaMove(board,slot,target,"deck","bottom");
+      done();
+    });
+  },
+  "cpk-64-combo":cpkFrontDeploy,
+  "cpk-65-heal":(p,source,done)=>cpkHealBottom(p,"waiting",()=>{autoRuleAddTurnStat(source,"power",1500);done()}),
+  "cpk-65-combo":(p,source,done)=>sfnChoice(p,"“ブラックオニキス”帝・CXコンボ",[
+    ["相手の控え室から4枚まで山札に戻す",()=>sfnReturnRival(p,4,done)],
+    ["4ダメージを与え、ターン終了時に控え室へ",()=>botAbilityDamage(1-p,4,()=>{sfnApply(source,"cpkMikadoLeave");done()},source)]
+  ],done),
+  "cpk-65-leave":(p,source,done)=>{
+    const board=players[p],slot=stellaStageSlot(board,source);
+    if(slot)stellaMove(board,slot,source,"waiting");
+    done();
+  },
+  "cpk-08-reverse":(p,source,done)=>stellaRevealTop(p,top=>{
+    if(!top||top.cx||stellaLevel(top)<1){done();return}
+    stellaConfirm(p,"《お別れの時 かぐや》を手札に戻す？",use=>{
+      const board=players[p],slot=stellaStageSlot(board,source);
+      if(use&&slot)stellaMove(board,slot,source,"hand");
+      done();
+    });
+  }),
+  "cpk-08-memory":cpkFarewellAct,
+  "cpk-37-look":(p,source,done)=>stellaLookAndTake(p,4,card=>cpkIs(card,"64")||cpkIs(card,"16"),false,taken=>
+    taken?stellaDiscard(p,done):done()),
+  "cpk-37-power":(p,source,done)=>{autoRuleAddTurnStat(source,"power",3000);done()},
+  "cpk-61-entry":(p,source,done)=>sfnPay(p,"コストで控え室に置く《現実》か《VR》",0,1,cpkAlly,()=>
+    stellaChoose(p,"舞台に置く《初めての世界 かぐや》",players[p].waiting.filter(card=>cpkIs(card,"23")),card=>
+      card?stellaPlace(p,"waiting",card,done):done()),done),
+  "cpk-61-swap":(p,source,done)=>stellaChoose(p,"スタンドして入れ替える《初めての世界 かぐや》",
+    stellaStage(p).filter(card=>cpkIs(card,"23")&&oshiCanMove(card)),card=>{
+      const board=players[p],a=stellaStageSlot(board,source),b=stellaStageSlot(board,card);
+      if(a&&b&&oshiCanMove(source)){
+        board[a][board[a].length-1]=card;
+        board[b][board[b].length-1]=source;
+        card.orientation=0;
+        source.orientation=0;
+      }
+      done();
+    },{optional:true})
+});

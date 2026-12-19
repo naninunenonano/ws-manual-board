@@ -418,6 +418,7 @@ function autoRuleHandLevel(p,card,definition){
   const rareEarly=oshiIs(card,"S107-043")&&new Set(board.memory.filter(entry=>entry.faceUp).map(stellaName)).size>=3||
     oshiIs(card,"S133-036")&&board.memory.length>=4;
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
+  if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
   if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
   if(paletteIs(card,"015")&&board.clock.some(entry=>paletteIs(entry,"004")))return Math.max(0,level-1);
   if(paletteIs(card,"081")&&paletteStageColors(p).size>=4)return Math.max(0,level-1);
@@ -519,6 +520,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(Object.hasOwn(cpkEvents,definition?.eventEffect))return cpkEvents[definition.eventEffect];
   if(Object.hasOwn(paletteEvents,definition?.eventEffect))return paletteEvents[definition.eventEffect];
   if(definition?.eventEffect==="org-luminalia")return autoRuleLuminalia;
   if(definition?.mjsEvent)return mjsEvent;
@@ -755,6 +757,7 @@ function autoRuleStageChange(card,from,to,owner){
     if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"mjs-hiro-stock"))
       waitingAbilities.push({p:owner,card,location:labels[from],run:done=>mjsActions["mjs-hiro-stock"](owner,card,done)});
     delete card.frierenUntil;
+    delete card.cpkChangeMarkerUid;
     delete card.stellaEntryTurn;
     delete card.paletteMioGuardUntil;
     delete card.paletteAnzuReturn;
@@ -994,7 +997,8 @@ function autoRuleResolveReversals(reversals,done){
       ...stellaReverseActions(owner,source,target).map(action=>({owner,...action})),
       ...frierenExpansionReverse(owner,source,target),
       ...gbfAngelReverse(1-owner,target),
-      ...(/^(CCS|PRD|THP|GBF|MJS|OS14)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
+      ...cpkExperienceReversals(owner,source),
+      ...(/^(CCS|PRD|THP|GBF|MJS|OS14|CPK)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
       ...(source.gainedAbilities??[]).filter(id=>id==="palette-airi-retreat").map(()=>({owner,
@@ -1305,7 +1309,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
         botDamage(1-p,amount,result=>{
           uncancelled||=!result.cancelled&&result.cards.length>0;
           autoRuleCollectDirectDamage(1-p,active,result);
-          oshiRrDamageCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(battle)));
+          oshiRrDamageCancel(1-p,active,result,()=>cpkYachiyoCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(battle))));
         });
         return;
       }
@@ -1315,7 +1319,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
         botDamage(1-p,1,result=>{
           uncancelled||=!result.cancelled&&result.cards.length>0;
           autoRuleCollectDirectDamage(1-p,active,result);
-          oshiRrDamageCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(()=>repeat(left-1))));
+          oshiRrDamageCancel(1-p,active,result,()=>cpkYachiyoCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(()=>repeat(left-1)))));
         });
       }
       repeat(amount);

@@ -23,6 +23,10 @@ test("ぱれっとの美桜SRは公式カード詳細が返す画像ファイル
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
+    if(cardNumber.startsWith("CPK/")){
+      assert.equal(effectChoiceImageUrl(cardNumber),officialImageUrl(cardNumber));
+      continue;
+    }
     if(cardNumber.startsWith("OS14/")&&!cardLaboImageUrl(cardNumber)){
       const url=effectChoiceImageUrl(cardNumber);
       assert.ok(url===officialImageUrl(cardNumber)||url.startsWith("https://livedoor.blogimg.jp/"),cardNumber);
