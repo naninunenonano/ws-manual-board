@@ -41,6 +41,7 @@ async function onlineTestDatabase() {
       await db.exec(attackSql);
       await db.exec(encoreSql);
       await db.exec(copyLimitsSql);
+      await db.exec(fs.readFileSync(new URL("../supabase/056-cpk-chibi.sql","file://"+__filename),"utf8"));
     }
     return db;
   } catch(error) {
@@ -57,6 +58,8 @@ async function main() {
       id:"CPK/WE53-"+String(index+1).padStart(2,"0"),num:index===10?2:4,cx:false
     }));
     const climax={id:"CPK/WE53-69PRRa",num:8,cx:true};
+    assert.equal((await checkDeck([{id:"CPK/WE53-11",num:42,cx:false},climax])).rows.length,1);
+    await assert.rejects(()=>checkDeck([{id:"CPK/WE53-10",num:42,cx:false},climax]),/INVALID_DECK/);
     assert.equal((await checkDeck([...otherCards,climax])).rows.length,1);
     await assert.rejects(()=>checkDeck([...otherCards,{...climax,id:"CPK/WE53-70"}]),/INVALID_DECK/);
     await assert.rejects(()=>checkDeck([...otherCards.map((card,i)=>i===10?{...card,num:1}:card),climax,{...climax,id:"CPK/WE53-69PRRb",num:1}]),/INVALID_DECK/);

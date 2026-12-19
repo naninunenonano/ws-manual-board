@@ -313,7 +313,7 @@
       const line=lines[i].trim();
       if(!line || line.startsWith("#"))continue;
       // Format: CARD-NUMBER x 4, CARD-NUMBER,4, or CARD-NUMBER 4
-      const m=line.match(/^([^\s,×*]+?)\s*(?:[,\s]+|\s*[×xX*]\s*)([1-4])$/);
+      const m=line.match(/^([^\s,×*]+?)\s*(?:[,\s]+|\s*[×xX*]\s*)([1-9][0-9]?)$/);
       if(!m)throw Error((i+1)+"行目の形式が不正です。例: FRI/S100-001 × 4");
       rows.push({card_number:m[1],num:Number(m[2])});
     }

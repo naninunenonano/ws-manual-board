@@ -21,7 +21,7 @@ const CardCatalog = (() => {
     const print=id.match(/^CPK\/WE53-(P?\d{2})[A-Z0-9+]*$/);
     if(!print)return {key:number,max:4};
     const base=print[1]==="P02"?"40":print[1];
-    return {key:"CPK/WE53-"+base,max:base==="69"?8:4};
+    return {key:"CPK/WE53-"+base,max:base==="11"?50:base==="69"?8:4};
   }
 
   function deckCopyViolation(cards){
