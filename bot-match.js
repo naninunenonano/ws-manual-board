@@ -219,6 +219,7 @@ function botEffectCard(card,knownOwner){
     (mjsIs(card,"T17")&&players.some(board=>stellaStageSlot(board,card))?3:0);
   const keywords=def?.keywords??[];
   const extraKeywords=[];
+  if(sfnActive(card,"cpkProtect"))extraKeywords.push("相手の効果に選ばれない");
   if((knownOwner==null?[0,1]:[knownOwner]).some(p=>paletteMiuProtected(p,card)||paletteMiuMemoryProtected(p,card)))extraKeywords.push("相手の効果に選ばれない");
   if(!keywords.includes("ましろ色")&&paletteMemoryLinkName(card)){
     const linkOwner=knownOwner??players.findIndex(board=>zones.some(zone=>board[zone].some(entry=>entry.uid===card.uid)));
@@ -882,7 +883,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done,icons=botTriggerIcons(p
       botResolveTriggered(p,frieren,done);return;
     }
     const actions=source?botTriggeredActions(p,source,"on_own_climax_trigger",{triggerClimax:true,trigger}):[];
-    actions.push(...purpleTriggerActions(p,source,trigger),...autoRuleBoardActions(p,"on_palette_cx_trigger"));
+    actions.push(...cpkTriggerActions(p,source),...purpleTriggerActions(p,source,trigger),...autoRuleBoardActions(p,"on_palette_cx_trigger"));
     if(source&&sfnActive(source,"elderSisterTrigger"))actions.push({
       location:botActionLocation(p,source),label:"年上のお姉さん・トリガー時の能力",
       run:next=>botStockAndLootTrigger(p,next)

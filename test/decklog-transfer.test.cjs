@@ -9092,3 +9092,185 @@ test("超かぐや姫！の雷はドローCXの時だけ青のキャラに2回�
   assert.equal(page.run("checks"),2);
   assert.equal(page.run("opponent.stock.length"),0);
 });
+
+test("超かぐや姫！のレベル1全16種が使用可能で、アクシデントから送別の言葉へつながる",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const levelOne=botCatalog.cards.filter(c=>c.cardNumber.startsWith("CPK/")&&c.stats.level===1);
+    const accident=cpk("06","accident"),farewell=cpk("18","farewell"),singer=cpk("13","singer");
+    opponent.back0.push(accident);
+    opponent.front0.push(singer);
+    opponent.level.push(cpk("11","lv"));
+    opponent.waiting.push(farewell);
+    opponent.stock.push(cpk("11","cost"));
+    cpkActions["cpk-06-replace"](1,accident,()=>{});
+  `);
+  assert.equal(page.run("levelOne.length"),16);
+  assert.ok(page.run("levelOne.every(c=>!c.catalogOnly&&!c.manualDeckOnly&&c.effects.length)"));
+  assert.ok(page.run("opponent.back0[0]===farewell&&autoRuleBuff(1,singer).power===500"));
+  page.run(`
+    match.turn.player=1;
+    const blocker=cpk("11","blocker");
+    own.front1.push(blocker);
+    opponent.waiting.unshift(cpk("08","recover"));
+    botDispatch(farewell,"at_encore_start",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.hand.length"),0);
+  page.run('blocker.orientation=180;botDispatch(farewell,"at_encore_start",()=>{},1)');
+  assert.equal(page.run("opponent.hand.length"),1);
+  page.run(`
+    opponent.hand.push(cpk("24","next"));
+    opponent.level.push(cpk("11","lv2"));
+    opponent.stock.push(cpk("11","cost2"));
+    cpkActions["cpk-18-replace"](1,farewell,()=>{});
+  `);
+  assert.equal(page.run("opponent.back0[0].uid"),"next");
+});
+
+test("超かぐや姫！の天才歌姫と夏休みの予定は他2枚で手札アンコールを得て前列のマーカーだけを数える",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const singer=cpk("13","singer"),summer=cpk("55","summer"),rear=cpk("18","rear");
+    opponent.front0.push(singer);
+    opponent.front1.push(summer);
+    opponent.hand.push(cpk("08","cost"));
+  `);
+  assert.equal(page.run("autoRuleHandEncoreCards(1,singer).length"),0);
+  page.run(`
+    opponent.back1.push(rear);
+    singer.markers=[{card:cpk("11","m")}];
+    rear.markers=[{card:cpk("11","m2")}];
+    botDispatch(singer,"on_attack",()=>{},1);
+    botDispatch(summer,"own_cx_placed",()=>{},1,{placedCx:cpk("68","cx",true)});
+  `);
+  assert.equal(page.run("autoRuleHandEncoreCards(1,summer).length"),1);
+  assert.equal(page.run("cpkPower(1,singer)"),5500);
+  assert.equal(page.run("cpkPower(1,summer)"),3500);
+  assert.equal(page.run("summer.turnPowerBonus"),7000);
+  assert.equal(page.run("summer.turnSoulBonus"),1);
+});
+
+test("超かぐや姫！のパンケーキは相手前列を弱体化しフロントされた仲間を手札に戻す",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const cake=cpk("12","cake"),defender=cpk("55","defender"),attacker=cpk("13","attacker");
+    own.front0.push(attacker);
+    own.back0.push(cpk("11","support1"));own.back1.push(cpk("11","support2"));
+    opponent.back1.push(cake);
+    opponent.front2.push(defender);
+    opponent.stock.push(cpk("11","stock"));
+    opponent.deck.push(cpk("67","event"));
+    botStageEntry(1,cake,"hand",()=>{});
+    botDispatch(cake,"palette_other_front",()=>{},1,{defender,defending:()=>opponent.front2[0]});
+  `);
+  assert.equal(page.run("attacker.turnPowerBonus"),-4500);
+  assert.ok(page.run("own.front0.includes(attacker)"));
+  page.run('botMove(own,"back1",0,"waiting");autoRuleResolveWaiting(()=>{})');
+  assert.ok(page.run("own.waiting.includes(attacker)"));
+  assert.equal(page.run("opponent.deck.at(-1).uid"),"event");
+  assert.ok(page.run("opponent.hand.includes(defender)&&opponent.waiting.includes(cake)&&!opponent.stock.length"));
+});
+
+test("超かぐや姫！のお助けヤチヨは助太刀2000の使用後に3枚削る",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const defender=cpk("13","defender"),attacker=cpk("55","attacker");
+    own.front1.push(attacker);
+    opponent.front1.push(defender);
+    opponent.level.push(cpk("11","level"));
+    opponent.hand.push(cpk("17","backup"));
+    opponent.stock.push(cpk("11","stock"));
+    opponent.deck.push(...[1,2,3].map(n=>cpk("11","mill"+n)));
+    autoRuleCounter(1,attacker,defender,()=>{});
+  `);
+  assert.equal(page.run("defender.turnPowerBonus"),2000);
+  assert.equal(page.run("opponent.deck.length"),1);
+  assert.equal(page.run("opponent.waiting.length"),5);
+});
+
+test("超かぐや姫！の苦労人はコスト0を山札下に送り、起動で相手2人をスタンドして入れ替える",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const iroha=cpk("48","iroha"),first=cpk("13","first"),second=cpk("55","second");
+    own.front0.push(cpk("11","zero"));
+    opponent.front2.push(iroha);
+    botDispatch(iroha,"on_self_reverse",()=>{},1,{opposingUid:"zero"});
+    first.orientation=180;second.orientation=90;
+    own.front0.push(first);own.front1.push(second);
+    opponent.hand.push(cpk("11","cost"));
+    cpkActions["cpk-48-move"](1,iroha,()=>{});
+  `);
+  assert.equal(page.run("own.deck[0].uid"),"zero");
+  assert.ok(page.run("own.front0[0]===second&&own.front1[0]===first&&!first.orientation&&!second.orientation"));
+  assert.ok(page.run("opponent.deck[0]===iroha&&opponent.waiting[0].uid==='cost'"));
+});
+
+test("超かぐや姫！の真実はCXトリガー能力を重複付与し、コストを払うたびにストックを補充する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const mami=cpk("49","mami"),ally=cpk("53","ally");
+    opponent.front0.push(mami);opponent.front1.push(ally);
+    opponent.stock.push(cpk("11","cost"));
+    opponent.deck.push(cpk("11","second"),cpk("11","first"));
+    botDispatch(mami,"on_attack",()=>{},1);
+    cpkActions["cpk-49-grant"](1,cpk("49","another"),()=>{});
+    botResolveAttackTrigger(1,cpk("68","cx",true),()=>ally,()=>{},[]);
+  `);
+  assert.equal(page.run("mami.turnPowerBonus"),7000);
+  assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),"cost,second");
+  assert.equal(page.run("opponent.waiting.map(c=>c.uid).join()"),"cx,first");
+});
+
+test("超かぐや姫！のインフルエンサーは3枚まで帝を回収し、選択耐性はターン終了で切れる",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const influencer=cpk("51","source"),mikado=cpk("65","target");
+    opponent.front0.push(mikado);opponent.back0.push(influencer);
+    for(let i=0;i<4;i++){
+      opponent.hand.push(cpk("11","cost"+i));
+      opponent.waiting.push(cpk("65","mikado"+i));
+    }
+    botStageEntry(1,influencer,"hand",()=>{});
+    cpkActions["cpk-51-protect"](1,influencer,()=>{});
+  `);
+  assert.equal(page.run('opponent.hand.filter(card=>cpkIs(card,"65")).length'),3);
+  assert.equal(page.run("mikado.turnPowerBonus"),3500);
+  assert.equal(page.run("stellaCanTarget(mikado)"),false);
+  page.run("match.turn.number++");
+  assert.equal(page.run("stellaCanTarget(mikado)"),true);
+});
+
+test("超かぐや姫！のライバー活動は相手の後列も数え、登場時と退場時にレベル3を捨てて回収する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const live=cpk("15","live");
+    own.front1.push(cpk("13","first"));own.back1.push(cpk("18","second"));
+    opponent.front1.push(live);
+    opponent.hand.push(cpk("11","low"),cpk("25","high1"),cpk("25","high2"));
+    opponent.waiting.push(cpk("11","recover"));
+    botStageEntry(1,live,"hand",()=>{});
+  `);
+  assert.equal(page.run("live.turnPowerBonus"),2000);
+  assert.ok(page.run("opponent.hand.some(c=>c.uid==='low')&&!opponent.hand.some(c=>c.uid==='high1')"));
+  page.run('stellaMove(opponent,"front1",live,"waiting");autoRuleResolveWaiting(()=>{})');
+  assert.ok(page.run("opponent.hand.some(c=>c.uid==='low')&&!opponent.hand.some(c=>c.uid==='high2')"));
+});
+
+test("超かぐや姫！のライバーとしての矜持はドローCXでのみ他のキャラをレストして5枚見る",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    match.turn.player=1;
+    const emperor=cpk("53","source"),other=cpk("11","other");
+    opponent.front0.push(emperor);opponent.back0.push(other);
+    opponent.cx.push(cpk("68","gate",true));
+    opponent.deck.push(...[1,2,3,4,5].map(n=>cpk("11","look"+n)));
+    botDispatch(emperor,"on_battle_opponent_reverse",()=>{},1);
+  `);
+  assert.equal(page.run("other.orientation"),0);
+  assert.equal(page.run("cpkPower(1,emperor)"),3000);
+  page.run('opponent.cx[0]=cpk("69","draw",true);botDispatch(emperor,"on_battle_opponent_reverse",()=>{},1)');
+  assert.equal(page.run("other.orientation"),90);
+  assert.equal(page.run("opponent.deck.length"),1);
+  assert.equal(page.run("opponent.hand.length"),1);
+  assert.equal(page.run("opponent.waiting.length"),4);
+});
