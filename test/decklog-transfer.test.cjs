@@ -8759,8 +8759,8 @@ test("超かぐや姫！の通常版・箔押しを選び、CX8枚のデッキ�
   editions.value="CPK/WE53-69PRRB";
   editions.onchange();
   assert.equal(cx.children[1].children[2].disabled,true);
-  const characters=rows.filter(row=>row.children[0].children[0].textContent.includes("手動対戦用"))
-    .filter(row=>row.children[0].children[0].textContent.includes("Lv")).slice(0,11);
+  assert.ok(rows.every(row=>!row.children[0].children[0].textContent.includes("手動対戦用")));
+  const characters=rows.filter(row=>row.children[0].children[0].textContent.includes("Lv")).slice(0,11);
   assert.equal(characters.length,11);
   for(const [i,row] of characters.entries())for(let j=0;j<(i===10?2:4);j++)row.children[1].children[2].onclick();
   page.get("builtOnlineDeckName").value="超かぐや姫！";
@@ -8938,9 +8938,9 @@ test("超かぐや姫！のツクヨミはレベル置場に残り、マーカ�
   assert.equal(page.run("cpkExperienceReversals(1,vr).length"),0);
 });
 
-test("超かぐや姫！の実装済みカードで組んだデッキを両席に読み込んで1人回しを開始できる",async()=>{
-  const list=["07","08","09","14","16","23","25","26","27","28","37"]
-    .map((number,index)=>({card_number:"CPK/WE53-"+number,num:index===10?2:4,cx:false}));
+for(const numbers of [["07","08","09","14","16","23","25","26","27","28","37"],["19","20","21","22","24","56","57","58","59","60","63","66"]]){
+test("超かぐや姫！の"+numbers.length+"種とCXで組んだデッキを両席に読み込んで1人回しを開始できる",async()=>{
+  const list=numbers.map((number,index)=>({card_number:"CPK/WE53-"+number,num:index<9?4:(numbers.length===11?3:2),cx:false}));
   list.push({card_number:"CPK/WE53-69PRRA",num:8,cx:true});
   const saved={id:"cpk-solo",deck:{title:"超かぐや姫！",list}};
   const page=launch("",new Map([[libraryKey,JSON.stringify([saved])]]),null,101,null,true);
@@ -8960,6 +8960,8 @@ test("超かぐや姫！の実装済みカードで組んだデッキを両席�
   assert.equal(page.run("match.phase"),"active");
   assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
 });
+
+}
 
 test("超かぐや姫！のレベル0はPR込みで全28種を自動処理し、集中は空振りで公開したCXでもスタンドする",async()=>{
   const page=await launchCpkEffects();
@@ -9273,4 +9275,261 @@ test("超かぐや姫！のライバーとしての矜持はドローCXでのみ
   assert.equal(page.run("opponent.deck.length"),1);
   assert.equal(page.run("opponent.hand.length"),1);
   assert.equal(page.run("opponent.waiting.length"),4);
+});
+
+test("超かぐや姫！全73種・全168番号が使用可能で、専用タイミングの3件以外は共通の自動能力処理に登録される",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const allCpk=botCatalog.cards.filter(c=>c.cardNumber.startsWith("CPK/"));
+    const allPrints=allCpk.flatMap(c=>c.variants??[c.cardNumber]);
+  `);
+  assert.equal(page.run("allCpk.length"),73);
+  assert.equal(page.run("allPrints.length"),168);
+  assert.ok(page.run("allPrints.every(id=>{const c=botDefinition({id});return c&&!c.catalogOnly&&!c.manualDeckOnly&&c.effects?.length})"));
+  assert.equal(page.run('allCpk.flatMap(c=>c.effects).filter(e=>e.type==="auto"&&!cpkActions[e.id]&&!e.steps).map(e=>e.id).sort().join()'),"cpk-10-first,cpk-42-cancel,cpk-67-experience");
+});
+
+test("超かぐや姫！のチェンジ3組は控え室とマーカーから登場でき、終了時にスタンドで戻る",async()=>{
+  const page=await launchCpkEffects();
+  for(const [from,to] of [["22","20"],["57","56"],["52","50"]]){
+    page.run(`
+      opponent.front0=[cpk("${from}","base")];
+      opponent.waiting=[cpk("${to}","next")];
+      match.turn.player=1;
+    `);
+    for(let cycle=0;cycle<2;cycle++){
+      page.run('autoRuleDispatchBoard(1,"at_climax_start",()=>{})');
+      assert.equal(page.run("opponent.front0[0].uid"),"next");
+      assert.equal(page.run("opponent.front0[0].orientation"),0);
+      assert.ok(page.run("opponent.front0[0].markers[0].faceUp&&opponent.front0[0].markers[0].card.uid==='base'"));
+      page.run('opponent.front0[0].orientation=90;autoRuleDispatchBoard(1,"at_turn_end",()=>{});match.turn.number+=2');
+      assert.equal(page.run("opponent.front0[0].uid"),"base");
+      assert.equal(page.run("opponent.front0[0].orientation"),0);
+      assert.equal(page.run("opponent.front0[0].markers[0].card.uid"),"next");
+      assert.equal(page.run("opponent.waiting.length"),0);
+    }
+  }
+});
+
+test("超かぐや姫！の新たな人生は経験8000で助太刀使用後にレベルを下げ自身をストック下へ置く",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const defender=cpk("56","def"),attacker=cpk("20","atk");
+    opponent.front0.push(defender);own.front2.push(attacker);
+    opponent.level.push(cpk("37","level"),cpk("08","level2"));
+    opponent.memory.push(cpk("08","memory"));
+    opponent.hand.push(cpk("19","backup"));
+    opponent.stock.push(cpk("11","kept"),cpk("11","cost"));
+    autoRuleCounter(1,attacker,defender,()=>{});
+  `);
+  assert.equal(page.run("defender.turnPowerBonus"),2500);
+  assert.equal(page.run("stellaLevel(defender)"),1);
+  assert.equal(page.run("opponent.stock.map(c=>c.uid).join()"),"backup,kept");
+  assert.equal(page.run("opponent.stock[0].faceUp"),false);
+});
+
+test("超かぐや姫！の本格料理は相手ストックを同枚数に戻し、打倒黒鬼はCXがある時だけ山札上へ送る",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const cook=cpk("22","cook"),attack=cpk("20","attack"),target=cpk("11","target");
+    opponent.stock.push(cpk("11","pay"));opponent.hand.push(cpk("11","discard"));
+    own.stock.push(cpk("11","s1"),cpk("11","s2"));
+    own.front1.push(target);own.back0.push(cpk("11","rear"));
+    botStageEntry(1,cook,"hand",()=>{});
+    botDispatch(attack,"on_attack",()=>{},1);
+    botDispatch(attack,"on_battle_opponent_reverse",()=>{},1,{opposingUid:"target"});
+  `);
+  assert.equal(page.run("own.stock.length"),2);
+  assert.equal(page.run("own.deck.length"),1);
+  assert.equal(page.run("opponent.waiting.length"),2);
+  assert.equal(page.run("attack.turnPowerBonus"),4000);
+  assert.ok(page.run("own.front1.includes(target)"));
+  page.run('opponent.cx.push(cpk("69","cx",true));botDispatch(attack,"on_battle_opponent_reverse",()=>{},1,{opposingUid:"target"})');
+  assert.equal(page.run("own.deck.at(-1).uid"),"target");
+});
+
+test("超かぐや姫！の触れられない現実は対象の助太刀を封じ、相手が選んだクロックと同じ位置で交換する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const source=cpk("21","source"),target=cpk("56","target");
+    own.front0.push(source);opponent.front2.push(target);
+    opponent.stock.push(cpk("11","cost"));opponent.hand.push(cpk("17","backup"));
+    opponent.level.push(cpk("11","level"));
+    opponent.clock.push(cpk("11","low"),cpk("56","high"));
+    own.stock.push(cpk("11","owncost"));
+    botStageEntry(0,source,"hand",()=>{});
+  `);
+  ruleButton(page,"1．ライブの余興 彩葉");
+  page.run('autoRuleCounter(1,source,target,()=>{});cpkActions["cpk-21-swap"](0,source,()=>{})');
+  assert.equal(page.run("opponent.hand.length"),1);
+  ruleButton(page,"1．ライブの余興 彩葉");
+  assert.equal(page.run("opponent.clock.map(c=>c.uid).join()"),"target,high");
+  assert.equal(page.run("opponent.front2[0].uid"),"low");
+  assert.ok(page.run("own.waiting.includes(source)&&!own.stock.length"));
+});
+
+test("超かぐや姫！の歌で繋がるヤチヨは4枚で早出しし、下から回復してイベントを手札交換する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    match.turn.player=1;
+    const singer=cpk("24","singer");
+    for(const slot of ["front0","front1","front2"])opponent[slot].push(cpk("20",slot));
+    opponent.hand.push(cpk("11","discard"),singer);
+  `);
+  assert.equal(page.run("autoRuleHandLevel(1,singer,botDefinition(singer))"),3);
+  page.run('opponent.back0.push(cpk("18","farewell"))');
+  assert.equal(page.run("autoRuleHandLevel(1,singer,botDefinition(singer))"),2);
+  page.run(`
+    opponent.clock.push(cpk("11","bottom"),cpk("11","top"));
+    opponent.deck.push(cpk("11","miss"),cpk("67","event"),cpk("11","miss2"));
+    opponent.level.push(cpk("11","lv"),cpk("11","lv2"));
+    opponent.stock.push(cpk("11","cost"));
+    cpkActions["cpk-18-replace"](1,opponent.back0[0],()=>{});
+  `);
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"event");
+  assert.equal(page.run("opponent.clock.map(c=>c.uid).join()"),"top");
+  assert.equal(page.run("cpkPower(1,opponent.front0[0])"),2000);
+  assert.equal(page.run("cpkPower(1,singer)"),0);
+  page.run("match.turn.player=0");
+  assert.equal(page.run("cpkPower(1,opponent.front0[0])"),0);
+});
+
+test("超かぐや姫！のライブの余興は山札下4枚のCX2枚で2ダメージ、未知との遭遇は早出しだけを山札下へ送る",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    match.turn.player=1;
+    const live=cpk("56","live"),encounter=cpk("57","encounter");
+    opponent.front0.push(live);opponent.front1.push(encounter);
+    opponent.stock.push(cpk("11","stock"));opponent.hand.push(cpk("11","discard"));
+    own.deck.unshift(cpk("69","cx1",true),cpk("11","x"),cpk("68","cx2",true),cpk("11","y"));
+    own.deck.push(cpk("11","hit2"),cpk("11","hit1"));
+    botDispatch(live,"on_battle_opponent_reverse",()=>{},1);
+    own.level.push(cpk("11","lv"));
+    own.front0.push(cpk("13","ordinary"));own.front1.push(cpk("20","early"));
+    botDispatch(encounter,"on_self_reverse",()=>{},1,{opposingUid:"ordinary"});
+    botDispatch(encounter,"on_self_reverse",()=>{},1,{opposingUid:"early"});
+  `);
+  assert.equal(page.run("cpkPower(1,live)"),5000);
+  assert.equal(page.run("own.waiting.map(c=>c.uid).join()"),"cx1,x,cx2,y");
+  assert.equal(page.run("own.clock.map(c=>c.uid).join()"),"hit1,hit2");
+  assert.equal(page.run("own.front0[0].uid"),"ordinary");
+  assert.equal(page.run("own.deck[0].uid"),"early");
+});
+
+test("超かぐや姫！の連射狙撃は青単で3点がキャンセルされても後列の起動だけを次の相手ターンまで封じる",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const sniper=cpk("58","sniper"),rear=cpk("41","rear"),front=cpk("41","front");
+    match.turn.player=1;
+    opponent.front0.push(sniper);opponent.front1.push(cpk("53","ally"));opponent.back0.push(cpk("11","red"));
+    opponent.stock.push(cpk("11","s1"),cpk("11","s2"));
+    opponent.hand.push(...[1,2,3].map(n=>cpk("11","cost"+n)));
+    own.deck.push(cpk("69","cancel",true));
+    own.back0.push(rear);own.front0.push(front);own.stock.push(cpk("11","stock"));
+    botDispatch(sniper,"own_cx_placed",()=>{},1,{placedCx:cpk("69","draw",true)});
+    botDispatch(sniper,"at_encore_start",()=>{},1);
+  `);
+  assert.equal(page.run("sniper.turnPowerBonus"),3000);
+  assert.equal(page.run("opponent.front1[0].turnPowerBonus"),3000);
+  assert.equal(page.run("opponent.stock.length"),2);
+  page.run(`
+    opponent.back0.pop();
+    botDispatch(sniper,"at_encore_start",()=>{},1);
+    match.turn.number++;match.turn.player=0;match.turn.phase="main";
+    stellaMove(own,"back0",rear,"front1");
+  `);
+  assert.equal(page.run("opponent.stock.length+opponent.hand.length"),0);
+  assert.equal(page.run("own.waiting.at(-1).uid"),"cancel");
+  assert.equal(page.run("botDefinitionForAbilities(rear,0).length"),0);
+  assert.ok(page.run("botDefinitionForAbilities(front,0).length>0"));
+  page.run("match.turn.number++");
+  assert.ok(page.run("botDefinitionForAbilities(rear,0).length>0"));
+});
+
+test("超かぐや姫！の感動の味は助太刀に追加コストを払い相手の早出しを山札下へ送る",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const target=cpk("24","early"),defender=cpk("56","defender");
+    own.level.push(cpk("11","lv1"),cpk("11","lv2"));own.front0.push(target);
+    opponent.front0.push(cpk("11","sacrifice"));opponent.front2.push(defender);
+    opponent.level.push(cpk("11","l1"),cpk("11","l2"));
+    opponent.stock.push(cpk("11","stock1"),cpk("11","stock2"));
+    opponent.hand.push(cpk("59","backup"),cpk("11","discard"));
+    autoRuleCounter(1,target,defender,()=>{});
+  `);
+  assert.equal(page.run("defender.turnPowerBonus"),2500);
+  assert.equal(page.run("own.deck[0].uid"),"early");
+  assert.equal(page.run("opponent.waiting.length"),5);
+  assert.equal(page.run("opponent.front0.length+opponent.stock.length+opponent.hand.length"),0);
+});
+
+test("超かぐや姫！の日常の一コマ 真実はコストにした仲間も回収でき、起動で自身を控え室へ置く",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const mami=cpk("60","mami"),ally=cpk("11","ally");
+    opponent.front0.push(mami);opponent.back1.push(ally);
+    own.front0.push(cpk("11","target"));
+    botStageEntry(1,mami,"hand",()=>{});
+    cpkActions["cpk-60-bounce"](1,mami,()=>{});
+  `);
+  assert.ok(page.run("opponent.hand.includes(ally)&&opponent.waiting.includes(mami)"));
+  assert.equal(page.run("own.hand[0].uid"),"target");
+});
+
+test("超かぐや姫！の日常の一コマ 芦花は山札6枚以下で疑似リフし、アラームはクロック最上段限定",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const roka=cpk("63","roka");
+    opponent.deck.push(...[1,2,3,4,5,6].map(n=>cpk("11","deck"+n)));
+    opponent.waiting.push(cpk("11","waiting"));
+    botStageEntry(1,roka,"hand",()=>{});
+    own.deck.push(cpk("11","inspected"));
+    own.clock.push(cpk("63","alarm"),cpk("11","above"));
+  `);
+  assert.equal(page.run("opponent.waiting.length"),1);
+  assert.equal(page.run('purplePhaseCards(0,"main").length'),0);
+  page.run('opponent.deck.pop();botStageEntry(1,roka,"hand",()=>{});own.clock.pop()');
+  assert.equal(page.run("opponent.deck.length"),7);
+  assert.equal(page.run("opponent.waiting.length+opponent.clock.length"),0);
+  assert.equal(page.run('purplePhaseCards(0,"main").length'),1);
+  page.run('setTurnPhase("main")');
+  ruleButton(page,"控え室に置く");
+  assert.equal(page.run("own.waiting.at(-1).uid"),"inspected");
+  assert.equal(page.run("own.deck.at(-1).uid"),"reserve");
+});
+
+test("超かぐや姫！の固めた決意はレベル0キャラをストックに置き、回復か相手が選ぶCX1枚以外を戻す",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const iroha=cpk("66","iroha");
+    opponent.deck.push(cpk("11","zero"));
+    opponent.clock.push(cpk("67","event"),cpk("11","heal"));
+    botStageEntry(1,iroha,"hand",()=>{});
+  `);
+  assert.equal(page.run("opponent.stock[0].uid"),"zero");
+  assert.equal(page.run("opponent.clock.map(c=>c.uid).join()"),"event");
+  assert.equal(page.run("opponent.deck[0].uid"),"heal");
+  page.run(`
+    own.waiting.push(cpk("11","other"),cpk("69","keep",true),cpk("68","return",true));
+    cpkActions["cpk-66-choice"](1,iroha,()=>{});
+  `);
+  ruleButton(page,"1．プロゲーマーの実力");
+  assert.equal(page.run("own.waiting.map(c=>c.uid).join()"),"keep");
+  assert.equal(page.run("own.deck.length"),3);
+});
+
+test("超かぐや姫！の連射狙撃による起動禁止中はBotも集中を使わない",async()=>{
+  for(const locked of [true,false]){
+    const page=await launchCpkEffects();
+    page.run(`
+      match.turn.player=1;match.turn.phase="main";
+      const focus=cpk("41","focus");
+      opponent.back0.push(focus);
+      opponent.stock.push(cpk("11","stock"));
+      opponent.deck.push(...Array.from({length:6},(_,i)=>cpk("11","deck"+i)));
+      if(${locked})sfnApply(focus,"cpkActLock");
+      autoRuleBotMain(1,()=>{});
+    `);
+    assert.equal(page.run("opponent.stock.length"),locked?1:0);
+  }
 });

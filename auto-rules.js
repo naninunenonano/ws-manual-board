@@ -419,6 +419,7 @@ function autoRuleHandLevel(p,card,definition){
   const rareEarly=oshiIs(card,"S107-043")&&new Set(board.memory.filter(entry=>entry.faceUp).map(stellaName)).size>=3||
     oshiIs(card,"S133-036")&&board.memory.length>=4;
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
+  if(cpkIs(card,"24")&&stellaStage(p).filter(cpkAlly).length>=4)return Math.max(0,level-1);
   if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
   if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
   if(paletteIs(card,"015")&&board.clock.some(entry=>paletteIs(entry,"004")))return Math.max(0,level-1);
@@ -811,7 +812,7 @@ function autoRuleEntryBattleBuff(card){
 }
 function autoRuleCounter(p,attacker,target,done){
   const board=players[p];
-  if(paletteCannotUseCounters(p)){done();return}
+  if(sfnActive(target,"cpkCounterLock")||paletteCannotUseCounters(p)){done();return}
   if(sfnActive(attacker,"mjs-alisa-lock")||navelProtectedMeryl(1-p,attacker)||sfnActive(attacker,"purpleArrivalCounter")||attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||sfnActive(attacker,"sbyCounter")||sfnActive(target,"sbyCounter")||sfnActive(target,"lilyCounterLock")||
      oshiIs(attacker,"S121-009")&&oshiExperience(1-p)>=6){done();return}
   const candidates=board.hand.filter(card=>{
@@ -1743,7 +1744,7 @@ function autoRuleBotMain(p,done){
       else autoRuleResolvePlay(p,index,slot,playNext);
       return;
     }
-    const statue=stellaStage(p).find(card=>frierenIs(card,"S128-017")&&card.orientation===0);
+    const statue=stellaStage(p).find(card=>cpkCanActivate(card)&&frierenIs(card,"S128-017")&&card.orientation===0);
     const heroCount=readyHeroes()+board.hand.filter(playableHero).length;
     const completesTriple=board.level.length===1&&heroCount===2&&hasAdventure();
     const canSpareStock=board.stock.length>Number(readyFrierenBrainstorm())&&
@@ -1779,7 +1780,7 @@ function autoRuleBotMain(p,done){
         !autoRuleLegalPlay(p,card,"main","event"));
       const searchTarget=hasAdventure()?(heroCount<3?"S108-T04":null):eventIndex<0?"S128-017":null;
       if(heroCount>0&&searchTarget&&board.deck.length){
-        const searcher=stellaStage(p).find(heiter);
+        const searcher=stellaStage(p).find(card=>cpkCanActivate(card)&&heiter(card));
         if(searcher){
           const costs=frierenHeiterCosts(p,searcher);
           const fodder=board.hand.findIndex(card=>(frierenIs(card,"S136-006")||frierenIs(card,"S136-065"))&&
@@ -1812,7 +1813,7 @@ function autoRuleBotMain(p,done){
     const candidates=[...rear,...botSlots.slice(0,3).map(slot=>board[slot].at(-1))];
     if(brainstorms<2){
       for(const source of candidates){
-        if(!source?.faceUp)continue;
+        if(!source?.faceUp||!cpkCanActivate(source))continue;
         const personaBrainstorm=personaIs(source,"062");
         const brainstorm=[...(botDefinition(source)?.effects??[]),...navelGrantedMainAbilities(p,source)].find(effect=>effect.brainstorm&&effect.brainstorm.stock<=board.stock.length)?.brainstorm;
         if(!brainstorm||(!brainstorm.noRest&&(brainstorm.restCount?brainstormStanding(p).length<brainstorm.restCount:source.orientation!==0)))continue;
@@ -1837,14 +1838,14 @@ function autoRuleBotMain(p,done){
         return;
       }
     }
-    const statue=stellaStage(p).find(card=>frierenIs(card,"S128-017")&&card.orientation===0);
+    const statue=stellaStage(p).find(card=>cpkCanActivate(card)&&frierenIs(card,"S128-017")&&card.orientation===0);
     if(statue&&board.stock.length&&board.waiting.some(card=>frierenIs(card,"S108-T04"))){
       frierenStatue(p,statue,sideEffects);return;
     }
     sideEffects();
   }
   function sideEffects(){
-    const support=stellaStage(p).filter(card=>!sfnFront(p,card));
+    const support=stellaStage(p).filter(card=>cpkCanActivate(card)&&!sfnFront(p,card));
     const ubel=support.find(card=>frierenIs(card,"S136-032"));
     if(ubel&&board.clock.length<6&&stellaStage(1-p).some(card=>stellaCanTarget(card)&&stellaLevel(card)>=2)){
       frierenExpansionActions["sfn-ubel-memory"](p,ubel,playEvent);return;
@@ -1873,31 +1874,31 @@ function autoRuleBotMain(p,done){
         oshiDateAkaneMarkers(p).length>=2){
       oshiDateAquaDeploy(p,dateAqua,playEvent);return;
     }
-    const gotanda=stellaStage(p).find(card=>oshiIs(card,"S133-079")&&
+    const gotanda=stellaStage(p).find(card=>cpkCanActivate(card)&&oshiIs(card,"S133-079")&&
       stellaStageSlot(board,card).startsWith("back")&&oshiTournamentAbilityReady(p,card,"oshi-gotanda-mill"));
     const enemy=players[1-p];
     if(gotanda&&enemy.level.length>=2&&enemy.deck.length<=12){
       oshiTournamentActions["oshi-gotanda-mill"](p,gotanda,playEvent);return;
     }
-    const ruby=stellaStage(p).find(card=>oshiIs(card,"S121-045")&&
+    const ruby=stellaStage(p).find(card=>cpkCanActivate(card)&&oshiIs(card,"S121-045")&&
       stellaStageSlot(board,card).startsWith("back")&&oshiTournamentAbilityReady(p,card,"oshi-ruby-report"));
     if(ruby&&board.memory.length<=2&&board.waiting.some(card=>oshiIs(card,"S107-034"))){
       oshiTournamentActions["oshi-ruby-report"](p,ruby,playEvent);return;
     }
-    const tsukuyomi=stellaStage(p).find(card=>oshiIs(card,"S133-046")&&
+    const tsukuyomi=stellaStage(p).find(card=>cpkCanActivate(card)&&oshiIs(card,"S133-046")&&
       stellaStageSlot(board,card).startsWith("back")&&oshiTsukuyomiReady(p,card));
     if(tsukuyomi&&board.clock.length>=4){oshiTsukuyomiClock(p,tsukuyomi,playEvent);return}
-    const rearHeiter=stellaStage(p).find(card=>heiter(card)&&stellaStageSlot(board,card).startsWith("back"));
+    const rearHeiter=stellaStage(p).find(card=>cpkCanActivate(card)&&heiter(card)&&stellaStageSlot(board,card).startsWith("back"));
     if(rearHeiter&&board.hand.length<=3&&frierenHeiterCosts(p,rearHeiter).some(card=>card.orientation===180)){
       frierenHeiterSearch(p,rearHeiter,playEvent);return;
     }
-    const teresa=stellaStage(p).find(card=>stellaIs(card,"077")&&card.orientation===0);
+    const teresa=stellaStage(p).find(card=>cpkCanActivate(card)&&stellaIs(card,"077")&&card.orientation===0);
     if(teresa&&board.hand.length&&board.waiting.some(card=>botDefinition(card)?.type==="character"&&
       botDefinition(card).stats.level>=1)){stellaTeresa(p,teresa,playEvent);return}
-    const wind=["back0","back1"].map(slot=>board[slot].at(-1)).find(card=>personaIs(card,"087")&&card.orientation===0);
+    const wind=["back0","back1"].map(slot=>board[slot].at(-1)).find(card=>cpkCanActivate(card)&&personaIs(card,"087")&&card.orientation===0);
     if(wind&&frontSlots.some(slot=>autoRuleReadyAttacker(board[slot].at(-1))&&personaAlly(board[slot].at(-1))&&
         personaLevel(board[slot].at(-1))>=1)){personaWind(p,wind,playEvent);return}
-    const siete=stellaStage(p).find(card=>gbfIs(card,"027")&&!match.bot.uses[card.uid+":gbf-siete-draw"]);
+    const siete=stellaStage(p).find(card=>cpkCanActivate(card)&&gbfIs(card,"027")&&!match.bot.uses[card.uid+":gbf-siete-draw"]);
     if(siete&&board.deck.length>1&&board.clock.length<6&&
        (board.hand.length<=4||board.hand.length>=2&&board.hand.some(card=>gbfIs(card,"051"))&&gbfOthers(p,siete).length>=3)){
       gbfStartAct(p,siete,playEvent);return;
@@ -2185,6 +2186,7 @@ function autoRuleBotStep(){
 }
 
 function activateBrainstorm(p,source,brainstorm){
+  if(!cpkCanActivate(source))return;
   const {stock,restCount,noRest}=brainstorm;
   const board=players[p];
   if(ruleBusy||p!==match.turn.player||match.turn.phase!=="main"||

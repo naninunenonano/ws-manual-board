@@ -945,7 +945,7 @@ function stellaCanActivate(p,card,ability){
   return true;
 }
 function stellaBotMainAction(p,done){
-  const board=players[p],stage=stellaStage(p);
+  const board=players[p],stage=stellaStage(p).filter(cpkCanActivate);
   const rear=stage.filter(card=>stellaStageSlot(board,card).startsWith("back"));
   const source=rear.find(card=>stellaIs(card,"050")&&board.level.length>=2&&board.stock.length&&board.hand.some(entry=>stellaIs(entry,"037")))
     ?? rear.find(card=>stellaIs(card,"049")&&board.hand.length<=3&&board.stock.length&&board.deck.length)

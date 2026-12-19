@@ -1537,6 +1537,7 @@ function renderBotControls(){
   document.getElementById("stellaWaitingPlay").hidden=ruleBusy||!stellaWaitingPlays(side).length;
 }
 function botDefinitionForAbilities(card,p=side){
+  if(!cpkCanActivate(card))return [];
   if(!card?.faceUp||match.turn.player!==p||match.turn.phase!=="main"||ruleBusy)return [];
   const paletteGranted=paletteHasSanaAbility(p,card)?[paletteSanaGrantedAbility]:[];
   return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
