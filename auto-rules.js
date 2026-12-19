@@ -624,7 +624,7 @@ function autoRulePlayFromHand(p,index){
 function autoRuleBoardActions(p,timing){
   const actions=stellaStage(p).flatMap(card=>botTriggeredActions(p,card,timing));
   if(timing==="at_draw_start")actions.push(...purpleDrawStart(p),...paletteTinaDrawActions(p));
-  if(timing==="at_encore_start")actions.push(...navelEncStart(p),...sakuraEncoreActions(p),...paletteYuriEncoreActions(p));
+  if(timing==="at_encore_start")actions.push(...cpkReturnActions(p),...navelEncStart(p),...sakuraEncoreActions(p),...paletteYuriEncoreActions(p));
   if(timing==="at_encore_start"&&p===match.turn.player)actions.push(
     ...players[p].waiting.flatMap(card=>botTriggeredActions(p,card,"waiting_own_encore_start")));
   if(timing==="at_opponent_draw_start"){
@@ -1970,7 +1970,7 @@ function autoRuleEncoreLocked(p,card){
   return isAutoRules()&&(Boolean(match.bot.uses["lily-encore-lock:"+p])||personaEncoreLocked(card));
 }
 function autoRuleStockEncoreCost(p,card){
-  return sfnActive(card,"paletteTwoStockEncore")||stellaStage(1-p).some(source=>paletteIs(source,"053"))?2:purpleStockEncoreCost(p);
+  return sfnActive(card,"paletteTwoStockEncore")||stellaStage(1-p).some(source=>paletteIs(source,"053")||cpkIs(source,"11")||cpkIs(source,"P01"))?2:purpleStockEncoreCost(p);
 }
 function autoRuleBotEncore(p,candidates){
   const board=players[p],alreadyKept=stellaStage(p).some(card=>match.encorePrivate[p].done.includes(card.uid));
@@ -2245,6 +2245,13 @@ function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,require
     resolveBoardRules(p,()=>{
       const title=botPlayerLabel(p)+"の集中・CX "+max+"枚";
       const afterReveal=next=>isDeckMirror(match.bot.scenario)?showBotRevealResult(title,revealed,next):next();
+      if(!max&&cpkIs(source,"41")){
+        afterReveal(()=>stellaRevealTop(p,top=>{
+          if(top&&(top.cx||stellaLevel(top)<=0)&&stellaStage(p).includes(source))source.orientation=0;
+          done();
+        }));
+        return;
+      }
       if(!max){afterReveal(done);return}
       if(personaIs(source,"062")){afterReveal(()=>personaNaviHits(p,max,done));return}
       if(lookDiscardEach){

@@ -389,7 +389,7 @@ function oshiAquaCover(p,target,done){
 }
 
 function oshiCanMove(card){
-  return !(isAutoRules()&&(card?.oshiLockedUntil>=match.turn.number||sfnActive(card,"paletteMovementLock")||botDefinition(card)?.cannotMove));
+  return !(isAutoRules()&&(card?.oshiLockedUntil>=match.turn.number||sfnActive(card,"paletteMovementLock")||sfnActive(card,"cpkLock")||botDefinition(card)?.cannotMove));
 }
 
 const oshiExperience=p=>players[p].level.reduce((sum,card)=>sum+oshiLevel(card),0);
@@ -900,10 +900,19 @@ Object.assign(oshiTournamentActions,{
 });
 
 function oshiRrDamageCancel(target,source,result,done){
-  if(!result.cancelled||!source){done();return}
+  if(!result.cancelled){done();return}
   const owner=1-target,board=players[target];
   const battle=autoRuleFrontBattle?.[target];
   const defender=battle&&board[battle.slot].find(card=>card.uid===battle.uid);
+  const finish=done;
+  if(cpkIs(defender,"42"))done=()=>{
+    if(!board[battle.slot].includes(defender))return finish();
+    stellaConfirm(target,"芦花をストックに置く？",use=>{
+      if(use)stellaMove(board,battle.slot,defender,"stock");
+      finish();
+    });
+  };
+  if(!source)return done();
   const attackerSlot=stellaStageSlot(players[owner],source);
   const actions=[...autoRuleCeliaCancelActions(owner,source),...paletteMiushinHealActions(owner,source),...paletteAiriCancel(owner,source)];
   if(sfnActive(source,"oshiKanaCancel")&&!sfnActive(source,"oshiKanaCancelUsed")){

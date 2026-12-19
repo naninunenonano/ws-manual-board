@@ -296,7 +296,7 @@ function completeMulligan(){
   match=next;players=next.players;mulliganSelection=new Set();
   if(isSoloPractice())side=next.side;
   showMatchScreen();
-  if(!remaining){ensureTurn();message(match.bot&&!isSoloPractice()?"マリガンが完了しました":"両プレイヤーのマリガンが完了しました");}
+  if(!remaining){ensureTurn();cpkFirstTurn();message(match.bot&&!isSoloPractice()?"マリガンが完了しました":"両プレイヤーのマリガンが完了しました");}
 }
 function finishMatch(reason) {
   if (!isMatchActive()) return;

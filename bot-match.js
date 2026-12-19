@@ -91,6 +91,7 @@ function appendBotCardDetails(parent,detail){
   parent.append(box);
 }
 function botMove(board,from,index,to,position="top",{faceUp=!["deck","stock"].includes(to)}={}){
+  if(isStageZone(from)&&(to==="memory"||to==="hand")&&sfnActive(board[from][index],"cpkLock"))return null;
   if(from!==to&&isStageZone(from)&&isStageZone(to)&&!oshiCanMove(board[from][index]))return null;
   const card=board[from].splice(index,1)[0];
   if(!card)return null;
@@ -563,6 +564,9 @@ function botAttackTriggeredActions(p,attacker,context={}){
       stellaConfirm(p,"魔王ちゃん・ソウル－1と山札上の公開を行う？",apply);
     }});
   }
+  for(const id of attacker.gainedAbilities??[]){
+    if(id==="cpk-double")actions.push({label:"雷・トリガーチェック2回",run:next=>navelDouble(p,attacker,next,context)});
+  }
   return [...miushin,...actions];
 }
 function botTriggeredActions(p,card,timing,context={}){
@@ -605,7 +609,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(prdActions,effect.id))prdActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
-    else if(Object.hasOwn(cpkActions,effect.id))cpkActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(cpkActions,effect.id))cpkActions[effect.id](p,card,resume,{...context,effectId:effect.id});
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteCommonActions,effect.id))paletteCommonActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteRareActions,effect.id))paletteRareActions[effect.id](p,card,resume,context);
@@ -1537,7 +1541,7 @@ function botDefinitionForAbilities(card,p=side){
   return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
     oshiTournamentAbilityReady(p,card,ability.id)&&oshiRareMainReady(p,card,ability.id)&&stellaCanActivate(p,card,ability)&&
     (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
-    paletteRareActivationReady(p,card,ability.id)&&
+    paletteRareActivationReady(p,card,ability.id)&&cpkActivationReady(p,card,ability.id)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(p,card))&&
     (ability.id!=="lily-renka-stock"||lilyRenkaRestCost(p).length>=2)&&
     (ability.id!=="teresa-recall"||card.orientation===0&&players[p].hand.length>0)&&

@@ -8960,3 +8960,135 @@ test("超かぐや姫！の実装済みカードで組んだデッキを両席�
   assert.equal(page.run("match.phase"),"active");
   assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
 });
+
+test("超かぐや姫！のレベル0はPR込みで全28種を自動処理し、集中は空振りで公開したCXでもスタンドする",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const zeroCards=botCatalog.cards.filter(c=>c.cardNumber.startsWith("CPK/")&&c.stats.level===0);
+    const avatar=cpk("41","avatar");
+    opponent.back0.push(avatar);
+    opponent.stock.push(cpk("08","cost"));
+    opponent.deck.push(cpk("69","cx",true),...Array.from({length:4},(_,i)=>cpk("11","miss"+i)));
+    const focus=botDefinition(avatar).effects.find(e=>e.brainstorm).brainstorm;
+    resolveBrainstorm(1,avatar,focus,()=>{});
+  `);
+  assert.equal(page.run("zeroCards.length"),28);
+  assert.ok(page.run("zeroCards.every(c=>!c.catalogOnly&&c.effects.length)"));
+  assert.equal(page.run("avatar.orientation"),0);
+  assert.equal(page.run("opponent.deck.at(-1).uid"),"cx");
+  assert.equal(page.run("opponent.waiting.length"),5);
+});
+
+test("超かぐや姫！のちびヤチヨは42枚採用でき、他の同名だけ数え相手に2ストックアンコールを与える",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const chibi=cpk("11","first");
+    own.front0.push(chibi);
+    own.back1.push(cpk("11PRR","second"));
+    opponent.front2.push(cpk("46","enemy"));
+  `);
+  assert.equal(page.run("botStats(0,chibi).power-botDefinition(chibi).stats.power"),1500);
+  assert.equal(page.run("autoRuleStockEncoreCost(1,opponent.front2[0])"),2);
+  assert.equal(page.run("autoRuleStockEncoreCost(0,chibi)"),3);
+  page.get("deckText").value="CPK/WE53-11 × 42\nCPK/WE53-69 × 8";
+  await page.click("parseDeckText");
+  assert.equal(page.get("applyDeck").disabled,false);
+});
+
+test("超かぐや姫！の遊びの誘いはPR彩葉でも相方を呼び、山札からの登場では再誘発しない",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const iroha=cpk("P02S","iroha");
+    opponent.front0.push(iroha);
+    opponent.deck.push(cpk("03","kaguya"));
+    opponent.hand.push(cpk("11","cost"),cpk("08","keep"));
+    opponent.stock.push(cpk("11","stock"));
+    botStageEntry(1,iroha,"hand",()=>{});
+    let checks=1;
+    botDispatch(iroha,"on_attack",()=>{},1,{setTriggerChecks:n=>{checks=n}});
+    botDispatch(opponent.front1[0],"on_attack",()=>{},1);
+  `);
+  assert.equal(page.run("opponent.hand.length"),1);
+  assert.equal(page.run("checks"),2);
+  assert.equal(page.run("iroha.turnPowerBonus"),4000);
+  assert.equal(page.run("opponent.front1[0].turnSoulBonus"),1);
+});
+
+test("超かぐや姫！の第1ターン回収は先攻と後攻の各初ターンだけ",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    match.turn.player=1;
+    for(const n of [1,2,3]){
+      match.firstPlayer=n===2?0:1;
+      match.turn.number=n;
+      opponent.waiting.push(cpk("10","first"+n));
+      cpkFirstTurn();
+    }
+  `);
+  assert.equal(page.run("opponent.hand.map(c=>c.uid).join()"),"first1,first2");
+  assert.equal(page.run("opponent.waiting[0].uid"),"first3");
+});
+
+test("超かぐや姫！の通じ合う想いは移動・思い出・手札戻しを当該ターンだけ禁止する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const target=cpk("08","target");
+    own.front0.push(target);
+    cpkActions["cpk-44-lock"](1,cpk("44","lock"),()=>{});
+  `);
+  for(const zone of ["back0","hand","memory"])assert.equal(page.run('stellaMove(own,"front0",target,"'+zone+'")'),null);
+  assert.equal(page.run('own.front0.length'),1);
+  page.run('match.turn.number++;stellaMove(own,"front0",target,"hand")');
+  assert.equal(page.run('own.hand[0].uid'),"target");
+});
+
+test("超かぐや姫！の芦花は自分のバトル中に受けたダメージがキャンセルされた時だけストックへ移動する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const roka=cpk("42","roka"),attacker=cpk("01","attacker");
+    own.front0.push(attacker);
+    opponent.front2.push(roka);
+    autoRuleFrontBattle={0:{slot:"front0",uid:"attacker"},1:{slot:"front2",uid:"roka"}};
+    oshiRrDamageCancel(1,attacker,{cancelled:false},()=>{});
+  `);
+  assert.equal(page.run("opponent.stock.length"),0);
+  page.run('oshiRrDamageCancel(1,attacker,{cancelled:true},()=>{})');
+  assert.equal(page.run("opponent.stock[0].uid"),"roka");
+});
+
+test("超かぐや姫！の破天荒なお姫様は起動で手札から同じ枠へ登場させ、その登場時能力まで処理する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const princess=cpk("01","princess"),partner=cpk("03","partner");
+    opponent.front2.push(princess);
+    opponent.stock.push(cpk("08","stock"));
+    opponent.hand.push(partner,cpk("11","discard"));
+    opponent.deck.push(cpk("40","iroha"));
+    match.turn.player=1;
+    match.turn.phase="main";
+    cpkActions["cpk-01-replace"](1,princess,()=>{});
+  `);
+  assert.equal(page.run("opponent.front2[0].uid"),"partner");
+  assert.equal(page.run("opponent.front0[0].uid"),"iroha");
+  assert.equal(page.run("opponent.stock.length+opponent.hand.length"),0);
+});
+
+test("超かぐや姫！の雷はドローCXの時だけ青のキャラに2回トリガーを付与する",async()=>{
+  const page=await launchCpkEffects();
+  page.run(`
+    const rai=cpk("47","rai"),blue=cpk("50","blue");
+    opponent.front0.push(blue);
+    opponent.back0.push(rai);
+    opponent.stock.push(cpk("11","cost"));
+    let checks=1;
+    botDispatch(rai,"own_cx_placed",()=>{},1,{placedCx:cpk("68","gate",true)});
+  `);
+  assert.equal(page.run("blue.turnPowerBonus"),undefined);
+  page.run(`
+    botDispatch(rai,"own_cx_placed",()=>{},1,{placedCx:cpk("69PRRA","draw",true)});
+    botDispatch(blue,"on_attack",()=>{},1,{setTriggerChecks:n=>{checks=n}});
+  `);
+  assert.equal(page.run("blue.turnPowerBonus"),1000);
+  assert.equal(page.run("checks"),2);
+  assert.equal(page.run("opponent.stock.length"),0);
+});
