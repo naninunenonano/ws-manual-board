@@ -18,6 +18,14 @@ const CardCatalog = (() => {
 
   function deckCopyRule(number){
     const id=normalizeNumber(number);
+    const azl=id.match(/^AZL\/(S102|S119|S139)-([TP]?\d{2,3})[A-Z]*$/);
+    if(azl){
+      // Box bonus CX 141–158 and the Vol.2 AGR share their originals' copy limits.
+      const original=azl[1]==="S102"&&[31,32,33,34,35,69,70,71,72,94,95,96,97,98,137,138,139,140][Number(azl[2])-141];
+      const key=original?"AZL/S102-"+String(original).padStart(3,"0"):
+        id==="AZL/S119-131A"?"AZL/S102-T19":baseNumber(id);
+      return {key,max:4};
+    }
     const print=id.match(/^CPK\/WE53-(P?\d{2})[A-Z0-9+]*$/);
     if(!print)return {key:number,max:4};
     const base=print[1]==="P02"?"40":print[1];

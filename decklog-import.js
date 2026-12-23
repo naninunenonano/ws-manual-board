@@ -11,6 +11,7 @@
     // The high-resolution prints of 僕達の冒険 are scanned sideways.
     if(isKnownClimaxImage(id))return Promise.resolve(true);
     if(/^CPK\/WE53-(?:P?\d{2})[A-Z0-9+]*$/i.test(id))return Promise.resolve(false);
+    if(/^AZL\/S(?:102|119|139)-[TP]?\d{2,3}[A-Z]*$/i.test(id))return Promise.resolve(false);
     if(imageTypeCache.has(id))return imageTypeCache.get(id);
     const promise=new Promise(resolve=>{const url=cardImageUrl(id);if(!url){resolve(null);return}const img=new Image();img.onload=()=>resolve(img.naturalWidth>img.naturalHeight);setCardImage(img,id,()=>resolve(null))});
     imageTypeCache.set(id,promise);return promise;
@@ -146,8 +147,8 @@
     fillDeckSelect(select,list,selected[side]);
     if(typeof onlineMatch!=="undefined")onlineMatch?.refreshDecks();
     refreshBuilderDecks?.();
-    const includesCpk=cards=>cards?.some(card=>/^CPK\//i.test(card.id??card.card_number));
-    manualActions.hidden=!list.some(item=>includesCpk(item.deck.list??item.deck.cards));
+    const includesManualTitle=cards=>cards?.some(card=>/^(?:CPK\/|AZL\/S(?:102|119|139)-)/i.test(card.id??card.card_number));
+    manualActions.hidden=!list.some(item=>includesManualTitle(item.deck.list??item.deck.cards));
     if(!manualActions.hidden)manualDeckSelects.forEach((input,p)=>fillDeckSelect(input,list,selected[p]));
     $("startBattle").disabled=!selected.every(id=>list.some(item=>item.id===id));
     const deck=savedDeck(side);
@@ -278,7 +279,7 @@
     if (total !== 50) throw Error("メインデッキが "+total+"枚です（50枚必要）");
     const cards=[...merged].map(([id,value])=>({id,...value}));
     const over=CardCatalog.deckCopyViolation(cards);
-    if(over)throw Error(over.key.startsWith("CPK/")?over.key+"の合計が"+over.max+"枚を超えています":"同じカード番号が4枚を超えています");
+    if(over)throw Error((over.key.startsWith("CPK/")||over.key.startsWith("AZL/"))?over.key+"の合計が"+over.max+"枚を超えています":"同じカード番号が4枚を超えています");
     return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total};
   }
   function preview(deck) {

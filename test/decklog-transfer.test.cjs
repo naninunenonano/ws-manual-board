@@ -9536,3 +9536,98 @@ test("超かぐや姫！の連射狙撃による起動禁止中はBotも集中�
     assert.equal(page.run("opponent.stock.length"),locked?1:0);
   }
 });
+
+test("アズールレーン Vol.3は新規作成から版を選択しCX8枚のデッキを手動対戦で使える",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("editNewDeck");
+  const filter=page.get("builderTitleFilter"),names=page.get("builderNameFilter");
+  filter.value="AZL";filter.onchange();
+  const product=page.get("builderAzlProductFilter");
+  product.value="S139-";product.onchange();
+  const list=page.get("botDeckCardRows");
+  assert.equal(list.children.length,125);
+  names.value="いらすとりあす";names.oninput();
+  assert.equal(list.children.length,1);
+  assert.equal(list.children[0].children[0].textContent,"航空母艦 イラストリアス");
+  names.value="";names.oninput();
+  const rows=list.children;
+  const choose=(row,id)=>{
+    const edition=row.children[0].children.find(el=>el.value?.startsWith("AZL/S139-"));
+    assert.ok(edition.children.some(opt=>opt.value===id),id);
+    edition.value=id;edition.onchange();
+  };
+  const plus=row=>row.children[1].children[2];
+  const add=(row,n)=>{for(let i=0;i<n;i++){assert.ok(!plus(row).disabled);plus(row).onclick()}};
+  choose(rows[0],"AZL/S139-001EX");add(rows[0],2);
+  choose(rows[0],"AZL/S139-001");add(rows[0],2);
+  assert.equal(plus(rows[0]).disabled,true);
+  for(let i=1;i<=10;i++)add(rows[i],i===10?2:4);
+  for(const [name,id] of [["祝福の装い","AZL/S139-093A"],["聖夜の贈りもの","AZL/S139-125R"]]){
+    const row=rows.find(el=>el.children[0].textContent===name);
+    choose(row,id);add(row,4);
+  }
+  page.get("builtOnlineDeckName").value="アズレン Vol.3";
+  page.get("builtOnlineDeckName").oninput();
+  assert.equal(page.get("saveBuiltOnlineDeck").disabled,false);
+  page.click("saveBuiltOnlineDeck");
+  const [saved]=JSON.parse(page.storage.get(libraryKey));
+  assert.equal(saved.deck.list.find(c=>c.card_number==="AZL/S139-001EX").num,2);
+  assert.equal(saved.deck.list.filter(c=>c.cx).reduce((n,c)=>n+c.num,0),8);
+  page.click("closeBotDeckEditor");
+  assert.equal(page.get("manualTitleMatchActions").hidden,false);
+  for(const id of ["manualDeck1","manualDeck2"]){
+    const select=page.get(id);select.value=saved.id;select.onchange();
+  }
+  assert.equal(page.get("startBattle").disabled,false);
+  page.click("startBattle");page.click("confirmMulligan");page.click("confirmMulligan");
+  assert.equal(page.run("match.phase"),"active");
+  assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+});
+
+test("アズールレーンは商品を切り替えて新旧混成デッキを保存し手動対戦できる",async()=>{
+  const page=launch("",new Map(),null,100,null,true);
+  await page.click("openBotDeckEditor");
+  page.click("editNewDeck");
+  const title=page.get("builderTitleFilter"),product=page.get("builderAzlProductFilter");
+  const rows=()=>page.get("botDeckCardRows").children;
+  const select=(value,count)=>{
+    product.value=value;product.onchange();
+    assert.equal(rows().length,count,value);
+    return rows();
+  };
+  const plus=row=>row.children[1].children[2];
+  const add=(row,n=4)=>{for(let i=0;i<n;i++){assert.ok(!plus(row).disabled);plus(row).onclick()}};
+  assert.ok(page.get("builderAzlProduct").hidden);
+  title.value="AZL";title.onchange();
+  assert.equal(rows().length,482);
+  assert.equal(page.get("builderAzlProduct").hidden,false);
+  select("PR",6);
+  select("TD",80);
+  for(const faction of ["ユニオン","ロイヤル","重桜","鉄血"])add(select(faction,20)[0]);
+  add(select("ユニオン",20).find(row=>row.children[0].textContent==="グレイゴースト"));
+  const second=select("S119-",131);
+  assert.ok(plus(second.find(row=>row.children[0].textContent==="グレイゴースト")).disabled);
+  for(const row of second.slice(0,3))add(row);
+  const first=select("S102-",140);
+  for(const row of first.slice(0,3))add(row);
+  add(first.find(row=>row.children[0].textContent==="メイド隊のご奉仕"));
+  add(select("S139-",125)[0],2);
+  const only=page.get("builderIncludedOnly");
+  only.checked=true;only.onchange();
+  assert.ok(page.get("builderAzlProduct").hidden);
+  assert.equal(rows().length,13);
+  page.get("builtOnlineDeckName").value="アズレン混成";
+  page.get("builtOnlineDeckName").oninput();
+  assert.equal(page.get("saveBuiltOnlineDeck").disabled,false);
+  page.click("saveBuiltOnlineDeck");
+  const [saved]=JSON.parse(page.storage.get(libraryKey));
+  assert.equal(saved.deck.list.filter(c=>c.cx).reduce((n,c)=>n+c.num,0),8);
+  page.click("closeBotDeckEditor");
+  for(const id of ["manualDeck1","manualDeck2"]){
+    const deck=page.get(id);deck.value=saved.id;deck.onchange();
+  }
+  page.click("startBattle");page.click("confirmMulligan");page.click("confirmMulligan");
+  assert.equal(page.run("match.phase"),"active");
+  assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+});
