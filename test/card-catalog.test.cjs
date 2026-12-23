@@ -442,3 +442,60 @@ test("超かぐや姫！の枚数制限はプロゲーマーの実力を8枚、�
   assert.deepEqual(C.deckCopyViolation([{id:"CPK/WE53-69PRRa",num:5},{id:"CPK/WE53-69PRRb",num:4}]),{key:"CPK/WE53-69",max:8});
   assert.deepEqual(C.deckCopyViolation([{id:"CPK/WE53-40",num:3},{id:"CPK/WE53-P02S",num:2}]),{key:"CPK/WE53-40",max:4});
 });
+
+test("アズールレーン Vol.3の通常125種と各版は同じカードを参照し、CXは絵柄によらず判定できる",()=>{
+  const cards=require("../card-data/catalog.json").cards.filter(c=>c.cardNumber.startsWith("AZL/S139-"));
+  assert.equal(cards.length,125);
+  assert.deepEqual(["character","event","climax"].map(type=>cards.filter(c=>c.type===type).length),[107,4,14]);
+  assert.deepEqual(cards.filter(c=>c.type==="climax").map(c=>c.cardNumber.slice(-3)),
+    ["030","031","032","033","061","062","063","091","092","093","094","123","124","125"]);
+  const urls=new Set(),backups=new Set();
+  for(const [index,card] of cards.entries()){
+    assert.equal(card.cardNumber,"AZL/S139-"+String(index+1).padStart(3,"0"));
+    assert.ok(card.manualDeckOnly&&card.catalogOnly);
+    for(const id of C.cardNumbers(card)){
+      assert.equal(C.findCard(cards,id),card);
+      assert.equal(isKnownClimaxImage(id),card.type==="climax",id);
+      assert.equal(C.deckCopyRule(id).key,card.cardNumber);
+      const img={};
+      assert.ok(setCardImage(img,id));
+      assert.match(img.src,/^https:\/\/ws-tcg\.com\/wordpress\/wp-content\/images\/cardlist\/a\/azl_s139\/azl_s139_\w+\.png$/);
+      urls.add(img.src);
+      if(!/[0-9]PS?$/.test(id)){
+        img.onerror();
+        assert.match(img.src,/^https:\/\/img\.colekana\.com\//);
+        backups.add(img.src);
+      }
+    }
+  }
+  assert.equal(urls.size,341);
+  assert.equal(backups.size,301);
+  assert.deepEqual(C.findCard(cards,"AZL/S139-084S").stats,{level:0,cost:0,power:1500,soul:2});
+  assert.deepEqual(C.findCard(cards,"AZL/S139-062R").triggers,["リカバリー"]);
+  assert.deepEqual(C.deckCopyViolation([{id:"AZL/S139-093A",num:2},{id:"AZL/S139-093",num:3}]),{key:"AZL/S139-093",max:4});
+});
+
+test("アズールレーン初弾・Vol.2・TD・PRの全版で画像とCXを判定し、再録を合算する",()=>{
+  const cards=require("../card-data/catalog.json").cards.filter(c=>/^AZL\/S(102|119)-/.test(c.cardNumber));
+  assert.equal(cards.length,357);
+  assert.equal(cards.filter(c=>c.type==="climax").length,45);
+  const ids=new Set();
+  for(const card of cards){
+    assert.ok(card.manualDeckOnly&&card.catalogOnly);
+    for(const id of C.cardNumbers(card)){
+      assert.equal(C.findCard(cards,id),card,id);
+      assert.equal(isKnownClimaxImage(id),card.type==="climax",id);
+      assert.equal(C.deckCopyRule(id).key,card.copyLimitGroup??C.deckCopyRule(card.cardNumber).key,id);
+      const img={};
+      assert.ok(setCardImage(img,id));
+      assert.match(img.src,/azl_s(102|119)_\w+\.png$/);
+      img.onerror();
+      assert.match(img.src,/^https:\/\/img\.colekana\.com\//,id);
+      ids.add(id);
+    }
+  }
+  assert.equal(ids.size,783);
+  for(const [a,b] of [["S102-031","S102-141"],["S102-T19","S119-131A"]]){
+    assert.deepEqual(C.deckCopyViolation([{id:"AZL/"+a,num:2},{id:"AZL/"+b,num:3}]),{key:"AZL/"+a,max:4});
+  }
+});

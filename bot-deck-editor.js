@@ -153,10 +153,18 @@ const connectDeckBuilder=(()=>{
   }
   const titleCode=id=>id.startsWith("P5/")?"PRS":id.split("/")[0];
   const groups=deck=>new Set(Object.keys(deck).map(titleCode));
-  const titles={ORG:"オリジナル1",STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software",OS14:"ぱれっと",CCS:"カードキャプターさくら",PRD:"アニメ プリンセスコネクト！Re:Dive",THP:"東方Project",GBF:"グランブルーファンタジー",MJS:"魔法少女ノ魔女裁判",CPK:"超かぐや姫！"};
+  const titles={ORG:"オリジナル1",STS:"ステラソラ",SFN:"葬送のフリーレン",OSK:"【推しの子】",AOH:"あおぎり高校",PRS:"ペルソナ",SBY:"「青春ブタ野郎」シリーズ",ALL:"アサルトリリィ",OS10:"Navel",OS11:"Purple software",OS14:"ぱれっと",CCS:"カードキャプターさくら",PRD:"アニメ プリンセスコネクト！Re:Dive",THP:"東方Project",GBF:"グランブルーファンタジー",MJS:"魔法少女ノ魔女裁判",CPK:"超かぐや姫！",AZL:"アズールレーン"};
   const deckTitleCode=deck=>[...groups(deck)][0]??"STS";
   const gameTitle=deck=>titles[deckTitleCode(deck)];
+  const azlProduct=get("builderAzlProductFilter");
+  function matchesAzlProduct(card,product){
+    if(product==="PR")return card.cardNumber.includes("-P");
+    if(product==="TD")return card.cardNumber.includes("-T");
+    if(product.startsWith("S"))return card.cardNumber.startsWith("AZL/"+product)&&!/-[PT]/.test(card.cardNumber);
+    return card.product.endsWith("ver."+product);
+  }
   function showDeckTitle(deck){
+    azlProduct.value="";
     titleFilter.value=deckTitleCode(deck);
   }
   function buildDeck(countsForDeck,title){
@@ -208,9 +216,12 @@ const connectDeckBuilder=(()=>{
     list.replaceChildren();
     rowUpdates.length=0;
     const deck=currentDeck(),adopted=includedOnly.checked;
+    const showProducts=!adopted&&titleFilter.value==="AZL";
+    get("builderAzlProduct").hidden=!showProducts;
     const query=normalizeName(nameFilter.value);
     const visible=cards.filter(card=>
       (adopted?totalCopies(deck,variants(card))>0:card.cardNumber.startsWith((titleFilter.value||"STS")+"/"))&&
+      (!showProducts||!azlProduct.value||matchesAzlProduct(card,azlProduct.value))&&
       (!colorFilter.value||card.color===colorFilter.value)&&
       (!levelFilter.value||String(card.stats.level)===levelFilter.value)&&
       (!query||[card.name,card.reading].some(name=>normalizeName(name).includes(query))));
@@ -406,7 +417,8 @@ const connectDeckBuilder=(()=>{
     renderRows();
     refreshCounts();
   }
-  titleFilter.onchange=colorFilter.onchange=levelFilter.onchange=nameFilter.oninput=refreshRows;
+  titleFilter.onchange=()=>{azlProduct.value="";refreshRows()};
+  azlProduct.onchange=colorFilter.onchange=levelFilter.onchange=nameFilter.oninput=refreshRows;
   includedOnly.onchange=()=>{titleFilter.disabled=includedOnly.checked;renderRows();refreshCounts()};
   presetSelect.onchange=refreshPresetSource;
   function applyDeck(deck){

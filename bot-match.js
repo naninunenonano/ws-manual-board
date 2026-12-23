@@ -147,6 +147,10 @@ function startBotMatch(deck,scenario,editedOpponent,{solo=false}={}){
   if(redBlue)deck=mirrorDeck;
   else if(rules)deck=Object.hasOwn(practiceTitles,scenario)?practiceDeck(botDeck,scenario):{...botDeck,title:"共通ルール確認用デッキ"};
   if(!deck){message("プレイヤー1の使用デッキを選択してください");return}
+  if(!custom&&deck.cards.some(card=>/^AZL\/S(?:102|119|139)-/i.test(card.id))){
+    message("アズールレーンは手動対戦用です。保存したデッキを手動対戦で選んでください");
+    return;
+  }
   if(!custom&&deck.cards.some(card=>/^CPK\//i.test(card.id))){
     message("超かぐや姫！でBot戦をする場合は、対応カードだけで組んだデッキをデッキ作成・管理から選んでください");
     return;
