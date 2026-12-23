@@ -97,10 +97,13 @@ async function main() {
     await assert.rejects(as("",()=>db.query("select ws_online_room('create')"),"anon"),/permission denied/);
     await assert.rejects(rpc(guest,"read",room),/ROOM_UNAVAILABLE/);
     await assert.rejects(rpc(guest,"board",room,0,{}),/ROOM_UNAVAILABLE/);
-    a=await rpc(alice,"ready",room,b.revision,{deck:deck("ALICE")});
+    const regalia={title:"残響のレガリア",cards:Array.from({length:13},(_,i)=>({
+      id:"RRG/S01-"+String(i<11?i+1:i+8).padStart(3,"0"),num:i===10?2:4,cx:i>=11
+    }))};
+    a=await rpc(alice,"ready",room,b.revision,{deck:regalia});
     assert.equal((await rpc(bob,"ready",room,b.revision,{deck:deck("BOB")})).error,"REVISION_CONFLICT");
     b=await rpc(bob,"ready",room,a.revision,{deck:deck("BOB")});
-    assert.doesNotMatch(JSON.stringify(b),/ALICE/);
+    assert.doesNotMatch(JSON.stringify(b),/残響のレガリア|RRG\/S01/);
     await assert.rejects(rpc(bob,"start",room,b.revision),/NOT_READY/);
     const startOp=randomUUID();
     a=await rpc(alice,"start",room,b.revision,{},startOp);
@@ -108,7 +111,7 @@ async function main() {
     assert.equal(a.own.board.hand.length,5);
     assert.equal(a.own.board.deck.length,45);
     b=await rpc(bob,"read",room);
-    assert.doesNotMatch(JSON.stringify(b),/ALICE/);
+    assert.doesNotMatch(JSON.stringify(b),/残響のレガリア|RRG\/S01/);
     assert.equal((await rpc(guest,"join",null,null,{code:a.code})).error,"ALREADY_STARTED");
     assert.equal((await rpc(bob,"join",null,null,{code:a.code})).room,room);
     a=await rpc(alice,"mulligan",room,b.revision,{cards:[a.own.board.hand[0].uid]});
