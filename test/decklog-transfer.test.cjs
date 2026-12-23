@@ -9649,7 +9649,8 @@ async function regaliaPage(){
 
 test("残響のレガリア・全21種の定義と画像、CXの補正",async()=>{
   const page=await regaliaPage();
-  assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="残響のレガリア").length'),21);
+  assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="オリジナル2").length'),21);
+  assert.equal(page.run('botDefinition(rr(20)).name'),"残響のレガリア");
   for(let i=1;i<=21;i++){
     const num=String(i).padStart(3,"0");
     assert.equal(page.run('cardImageUrl(rr('+i+').id)'),"original-card/rrg/RRG-S01-"+num+".png");
@@ -9812,7 +9813,7 @@ test("残響のレガリア・相手CX時のストックを辞退でき、対象
 
 test("残響のレガリア・保存デッキから手動対戦を開始し、初手を表示",async()=>{
   const list=Array.from({length:13},(_,i)=>({card_number:"RRG/S01-"+String(i<11?i+1:i+8).padStart(3,"0"),num:i===10?2:4,cx:i>=11}));
-  const saved={id:"rrg-game",deck:{title:"残響のレガリア",list}};
+  const saved={id:"rrg-game",deck:{title:"オリジナル2",list}};
   const page=launch("",new Map([[libraryKey,JSON.stringify([saved])]]),null,101,null,true);
   await page.settle();
   assert.equal(page.get("manualTitleMatchActions").hidden,false);
