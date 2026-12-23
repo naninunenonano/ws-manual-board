@@ -1247,6 +1247,7 @@ function retailImageUrl(id){
 
 function cardImageUrl(id){
   const number=String(id).trim().toUpperCase();
+  if(/^RRG\/S01-\d{3}$/.test(number))return "original-card/rrg/"+number.replace("/","-")+".png";
   if(/^ORG\/[A-Z0-9]+-[A-Z0-9]+$/.test(number))return "original-card/"+number.replace("/","-")+".png";
   if(isPersonaImage(id))return officialImageUrl(id);
   return retailImageUrl(id)??officialImageUrl(id);
@@ -1269,6 +1270,7 @@ function personaDigitalImageUrl(id){
 }
 
 function isKnownClimaxImage(id){
+  if(/^RRG\/S01-0(?:19|20|21)$/i.test(id))return true;
   if(/^AZL\/S102-(?:03[1-5]|069|07[0-2]|09[4-8]|13[7-9]|14\d|15[0-8]|T(?:[1357][89]|[2468]0))[A-Z]*$/i.test(String(id)))return true;
   if(/^AZL\/S119-(?:03[2-4]|06[3-6]|09[4-6]|12[789]|130|131A)[A-Z]*$/i.test(String(id)))return true;
   if(/^AZL\/S139-(?:03[0-3]|06[1-3]|09[1-4]|12[3-5])[A-Z]*$/i.test(String(id)))return true;
@@ -1563,7 +1565,7 @@ function setCardImage(img,id,onMissing,imageUrl=cardImageUrl){
   const source=imageUrl(id);
   if(!source)return false;
   const fallback=isPersonaImage(id)?[personaDigitalImageUrl(id),retailImageUrl(id)]:[];
-  const sources=[...new Set([source,...fallback,officialImageUrl(id),azlScanUrl(id)].filter(Boolean))];
+  const sources=String(id).toUpperCase().startsWith("RRG/")?[source]:[...new Set([source,...fallback,officialImageUrl(id),azlScanUrl(id)].filter(Boolean))];
   const loadNext=()=>{
     const url=sources.shift();
     if(url)img.src=url;

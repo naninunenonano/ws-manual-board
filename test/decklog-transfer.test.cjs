@@ -99,6 +99,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("thp-effects.js"),context);
   vm.runInContext(read("mjs-effects.js"),context);
   vm.runInContext(read("cpk-effects.js"),context);
+  vm.runInContext(read("rrg-effects.js"),context);
   vm.runInContext(read("gbf-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
@@ -9630,4 +9631,219 @@ test("アズールレーンは商品を切り替えて新旧混成デッキを�
   page.click("startBattle");page.click("confirmMulligan");page.click("confirmMulligan");
   assert.equal(page.run("match.phase"),"active");
   assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+});
+
+async function regaliaPage(){
+  const page=await launchStellaAbility();
+  page.run(`
+    let serial=0,resolved=0;
+    const rr=n=>({...card("","rr"+(++serial),n>=19),id:"RRG/S01-"+String(n).padStart(3,"0")});
+    const finish=()=>resolved++;
+    const b=opponent;
+    match.turn.player=1;
+    b.deck.push(rr(1),rr(2),rr(3),rr(4),rr(5));
+    own.deck.push(rr(1),rr(2),rr(3),rr(4),rr(5));
+  `);
+  return page;
+}
+
+test("残響のレガリア・全21種の定義と画像、CXの補正",async()=>{
+  const page=await regaliaPage();
+  assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="オリジナル2").length'),21);
+  assert.equal(page.run('botDefinition(rr(20)).name'),"残響のレガリア");
+  for(let i=1;i<=21;i++){
+    const num=String(i).padStart(3,"0");
+    assert.equal(page.run('cardImageUrl(rr('+i+').id)'),"original-card/rrg/RRG-S01-"+num+".png");
+    assert.equal(page.run('botDefinition(rr('+i+')).traits.every(Boolean)'),true);
+  }
+  page.run('b.front0.push(rr(15));b.cx.push(rr(20))');
+  assert.equal(page.run('botStats(1,b.front0[0]).power'),13500);
+  assert.equal(page.run('botStats(1,b.front0[0]).soul'),2);
+});
+
+test("残響のレガリア・陽菜は同名を1枚だけ展開してレベルを上げ、連動で回収",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const hina=rr(9);b.front0.push(hina);b.hand.push(rr(2),rr(3));b.waiting.push(rr(9),rr(9));
+    botStageEntry(1,hina,"hand",finish);
+  `);
+  assert.equal(page.run('resolved===1&&b.hand.length===1&&stellaLevel(b.front1[0])===2&&stellaStage(1).length===2'),true);
+  page.run('b.cx.push(rr(21));botDispatch(hina,"on_attack",finish,1)');
+  assert.equal(page.run('b.hand.length===2&&b.stock.length===0'),true);
+});
+
+test("残響のレガリア・011から同枠の015へ交代し、直後に2枚回収とストック",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const pair=rr(11),song=rr(20),shion=rr(15);
+    b.front1.push(pair);b.hand.push(shion,rr(6));b.waiting.push(rr(1),rr(2));b.cx.push(song);
+    botDispatch(pair,"own_cx_placed",finish,1,{placedCx:song});
+    botDispatch(shion,"on_attack",finish,1);
+  `);
+  assert.equal(page.run('resolved===2&&b.front1[0]===shion&&b.stock[0]===pair&&b.stock.length===2&&b.hand.length===2'),true);
+});
+
+test("残響のレガリア・起動履歴はプレイヤー別でターン中のみ、010は2回で＋3000",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const duet=rr(10),support=rr(2);
+    b.front0.push(duet);b.front1.push(rr(8));b.front2.push(rr(7));b.back0.push(support);b.back1.push(rr(3));
+    b.stock.push(rr(5));rrgLoot(1,support,finish);rrgRecordActivation(1);
+    for(let i=0;i<2;i++)botDispatch(duet,"own_other_attack",finish,1);
+    botDispatch(duet,"on_attack",finish,1);
+  `);
+  assert.equal(page.run('duet.turnPowerBonus===3000&&b.stock.length===2&&!rrgActivated(0)&&!botDefinitionForAbilities(support,1).length'),true);
+  assert.equal(page.run('match.turn.number++;botTriggeredActions(1,duet,"on_attack").length'),0);
+});
+
+test("残響のレガリア・017は前列なしと全リバースで個別ダメージ、スタンドが残れば不可",async()=>{
+  for(const state of [null,180,0]){
+    const page=await regaliaPage();
+    page.run(`
+      const king=rr(17);b.front0.push(king);b.front1.push(rr(10));b.hand.push(rr(1));b.stock.push(rr(2),rr(3),rr(4));
+      b.deck.push(rr(11),rr(7));
+      if(${state}!==null)own.front0.push({...rr(5),orientation:${state}});
+      const hits=[];botAbilityDamage=(target,amount,next)=>{hits.push(amount);next()};
+      botDispatch(king,"at_encore_start",finish,1);
+    `);
+    assert.equal(page.run('hits.join(",")'),state===0?"":"1,2");
+    assert.equal(page.run('resolved'),1);
+  }
+});
+
+test("残響のレガリア・016の4面条件、018の色無視でもレベルとコストは必要",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const early=rr(16),blue=rr(18),legal=()=>autoRuleLegalPlay(1,blue,"main","character");
+    b.level.push(rr(1),rr(1));b.stock.push(rr(2),rr(2));b.front0.push(rr(7));b.front1.push(rr(9));b.back0.push(rr(2));
+  `);
+  assert.equal(page.run('autoRuleHandLevel(1,early,botDefinition(early))'),3);
+  assert.equal(page.run('b.back1.push(rr(2));autoRuleHandLevel(1,early,botDefinition(early))'),2);
+  assert.match(page.run('legal()'),/レベル/);
+  assert.ok(!page.run('b.level.push(rr(1));legal()'));
+  assert.match(page.run('b.stock.pop();legal()'),/ストック/);
+});
+
+test("残響のレガリア・001と003は相手CXと登場で誘発、006は不足時に支払わず宝も回収できる",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const ritsu=rr(1),nia=rr(3),reo=rr(6),treasure=rr(21);
+    own.front0.push(rr(7));b.back0.push(ritsu);b.front1.push(nia);
+    autoRuleDispatchBoard(1,"opponent_cx_placed",finish);
+    botStageEntry(1,nia,"hand",finish);
+    b.stock.pop();b.hand.push(rr(19));b.waiting.push(treasure);
+    botStageEntry(1,reo,"hand",finish);
+  `);
+  assert.equal(page.run('resolved===3&&b.hand[0].cx&&b.back0.length===0&&!oshiCanMove(own.front0[0])'),true);
+  page.run('b.stock.push(rr(1));botStageEntry(1,reo,"hand",finish)');
+  assert.equal(page.run('b.hand[0]===treasure&&b.stock.length===0'),true);
+  assert.equal(page.run('match.turn.number+=2;oshiCanMove(own.front0[0])'),true);
+});
+
+test("残響のレガリア・004の残りにニアがあればストック下へ、007は対応CXと他3体を要求",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const nia=rr(4),song=rr(7);b.hand.push(rr(5));b.stock.push(rr(2));
+    b.deck.push(rr(4),rr(8));botDispatch(nia,"from_stage_to_waiting",finish,1);
+    b.front0.push(song);b.front1.push(rr(1));b.front2.push(rr(1));b.cx.push(rr(19));
+  `);
+  assert.equal(page.run('resolved===1&&rrgIs(b.stock[0],4)&&rrgIs(b.hand[0],8)'),true);
+  assert.equal(page.run('botTriggeredActions(1,song,"on_attack").length'),0);
+  assert.equal(page.run('b.back0.push(rr(2));botTriggeredActions(1,song,"on_attack").length'),1);
+  assert.equal(page.run('botStats(1,song).power'),8500);
+  assert.equal(page.run('b.cx[0]=rr(20);botTriggeredActions(1,song,"on_attack").length'),0);
+});
+
+test("残響のレガリア・005は相手のクロック上とレベル0のバトル相手を交換",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const source=rr(2),target=rr(5),old=rr(1);target.orientation=180;
+    own.front0.push(source);b.front0.push(target);own.clock.push(old);
+    autoRuleResolveReversals([{owner:0,source,target,slot:"front0",sourceSlot:"front0"}],finish);
+  `);
+  assert.equal(page.run('resolved===1&&own.clock[0]===source&&own.waiting[0]===old'),true);
+});
+
+test("残響のレガリア・011は山切れとレベルアップを挟んでもCXをクロックに置く",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const pair=rr(11);b.front0.push(pair);b.level.push(rr(1),rr(1));
+    b.deck=[rr(19)];b.clock=Array.from({length:6},()=>rr(1));b.waiting.push(rr(4),rr(5),rr(6));
+    botStageEntry(1,pair,"hand",finish);
+  `);
+  assert.equal(page.run('resolved===1&&b.level.length===3&&b.clock.length===1&&b.deck.length===2'),true);
+});
+
+test("残響のレガリア・助太刀の追加効果は012思い出、013追加コスト、014はCX時4500",async()=>{
+  for(const n of [12,13,14]){
+    const page=await regaliaPage();
+    page.run(`
+      const attacker=rr(8),target=rr(7);
+      b.level.push(rr(1),rr(2));b.hand.push(rr(${n}),rr(3));b.stock=Array.from({length:5},()=>rr(2));
+      own.front0.push(attacker);own.cx.push(rr(19));b.front0.push(target);
+      autoRuleCounter(1,attacker,target,finish);
+    `);
+    assert.equal(page.run("resolved"),1);
+    assert.equal(page.run('target.turnPowerBonus'),n===14?4500:2500);
+    if(n===12)assert.equal(page.run('target.botBackupReverse.zone'),"memory");
+    if(n===13)assert.equal(page.run('attacker.orientation===90&&!b.stock.length&&!b.hand.length'),true);
+  }
+});
+
+test("残響のレガリア・016の追撃は登場ターン1回、018は相手ストックを同枚数交換",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const leader=rr(16),hits=[];b.front0.push(leader);botStageEntry(1,leader,"hand",finish);
+    botAbilityDamage=(target,amount,next)=>{hits.push(amount);next()};
+    b.deck.push(rr(15));
+    for(let i=0;i<2;i++)autoRuleResolveShots(leader,{cancelled:true,cards:[rr(19)]},finish);
+    own.stock.push(rr(7),rr(8));botStageEntry(1,rr(18),"hand",finish);
+  `);
+  assert.equal(page.run('hits.join(",")'),"4");
+  assert.equal(page.run('own.stock.length===2&&own.waiting.length===2&&own.stock.every(c=>!c.faceUp)&&leader.turnPowerBonus===2000'),true);
+});
+
+test("残響のレガリア・相手CX時のストックを辞退でき、対象が空の連動も終了する",async()=>{
+  const page=await regaliaPage();
+  page.run('own.front0.push(rr(1));autoRuleDispatchBoard(0,"opponent_cx_placed",finish)');
+  ruleButton(page,"使わない");
+  page.run('b.cx.push(rr(21));botDispatch(rr(9),"on_attack",finish,1)');
+  assert.equal(page.run('resolved===2&&own.front0.length===1&&!own.stock.length'),true);
+});
+
+test("残響のレガリア・保存デッキから手動対戦を開始し、初手を表示",async()=>{
+  const list=Array.from({length:13},(_,i)=>({card_number:"RRG/S01-"+String(i<11?i+1:i+8).padStart(3,"0"),num:i===10?2:4,cx:i>=11}));
+  const saved={id:"rrg-game",deck:{title:"オリジナル2",list}};
+  const page=launch("",new Map([[libraryKey,JSON.stringify([saved])]]),null,101,null,true);
+  await page.settle();
+  assert.equal(page.get("manualTitleMatchActions").hidden,false);
+  for(const id of ["manualDeck1","manualDeck2"]){
+    const select=page.get(id);select.value=saved.id;select.onchange();
+  }
+  page.click("startBattle");
+  assert.equal(page.run('match.phase'),"mulligan");
+  assert.equal(page.run('players[0].hand.length'),5);
+  assert.equal(page.run('players[0].hand.every(c=>cardInfo(c)?.name===botDefinition(c).name)'),true);
+});
+
+test("残響のレガリア・002の集中でレストと起動を記録し、008の公開ストックを解決",async()=>{
+  const page=await regaliaPage();
+  page.run(`
+    const support=rr(2),ritsu=rr(8);
+    b.back0.push(support);b.front0.push(ritsu);b.front1.push(rr(1));b.front2.push(rr(3));b.back1.push(rr(4));
+    b.stock.push(rr(6));b.deck.push(rr(8),rr(7),rr(9),rr(10),rr(19));
+    const abilities=botDefinitionForAbilities(support,1);
+    resolveBrainstorm(1,support,abilities.find(a=>a.brainstorm).brainstorm,finish);
+  `);
+  assert.equal(page.run('abilities.length===2&&b.hand.length===1&&rrgActivated(1)&&!botDefinitionForAbilities(support,1).length'),true);
+  page.run('botDispatch(ritsu,"on_attack",finish,1)');
+  assert.equal(page.run('ritsu.turnPowerBonus===1500&&rrgIs(b.stock[0],8)&&!b.stock[0].faceUp'),true);
+});
+
+test("残響のレガリア・009連動で回収せずストックを選べる",async()=>{
+  const page=await regaliaPage();
+  page.run('own.cx.push(rr(21));own.waiting.push(rr(6));botDispatch(rr(9),"on_attack",finish,0)');
+  ruleButton(page,"1．“静かな決意”怜央");
+  ruleButton(page,"ストックへ");
+  assert.equal(page.run('resolved===1&&!own.hand.length&&rrgIs(own.stock[0],6)&&!own.stock[0].faceUp'),true);
 });

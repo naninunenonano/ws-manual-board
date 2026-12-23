@@ -503,6 +503,973 @@
           ]
         }
       ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-001",
+      "name": "“目覚める王の器”律",
+      "color": "緑",
+      "rarity": "PR",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 1000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "王族"
+      ],
+      "sourceText": "【自】［①］手札から登場した時、コストを払ってよい。払ったら山札の上から3枚までを見て、1枚をクロックに、残りを控え室に置く。クロックに置いたなら、控え室の《共鳴者》のキャラ1枚を手札に戻す。\n【自】相手のCXがCX置場に置かれた時、このカードをストックに置いてよい。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】［①］手札から登場した時、コストを払ってよい。払ったら山札の上から3枚までを見て、1枚をクロックに、残りを控え室に置く。クロックに置いたなら、控え室の《共鳴者》のキャラ1枚を手札に戻す。",
+        "【自】相手のCXがCX置場に置かれた時、このカードをストックに置いてよい。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-1-1",
+          "category": "山上からクロックと回収",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-1-2",
+          "category": "相手CXでストックへ",
+          "type": "auto",
+          "timing": "opponent_cx_placed",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-002",
+      "name": "“歌に込めた願い”詩音",
+      "color": "赤",
+      "rarity": "PR",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【永】他のあなたの《共鳴者》のキャラすべてにパワーを＋500。\n【起】集中［① このカードをレストする］山札の上から4枚をめくり控え室に置く。CX1枚につき、控え室のキャラを1枚まで手札に戻す。\n【起】［このカードをレストする］他のあなたの《共鳴者》のキャラが4枚以上なら、1枚引き、手札を1枚控え室に置く。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】他のあなたの《共鳴者》のキャラすべてにパワーを＋500。",
+        "【起】集中［① このカードをレストする］山札の上から4枚をめくり控え室に置く。CX1枚につき、控え室のキャラを1枚まで手札に戻す。",
+        "【起】［このカードをレストする］他のあなたの《共鳴者》のキャラが4枚以上なら、1枚引き、手札を1枚控え室に置く。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-2-1",
+          "category": "他の共鳴者＋500",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-2-2",
+          "category": "集中・控え室回収",
+          "type": "activated",
+          "timing": "main",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null,
+          "brainstorm": {
+            "stock": 1,
+            "reveal": 4,
+            "salvage": true
+          }
+        },
+        {
+          "id": "rrg-2-3",
+          "category": "4面で手札交換",
+          "type": "activated",
+          "timing": "main",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-003",
+      "name": "“電脳の観測者”ニア",
+      "color": "青",
+      "rarity": "PR",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 2000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "科学"
+      ],
+      "sourceText": "【自】手札から登場した時、相手のキャラを1枚選び、次の相手のターンの終わりまで他の枠に動かせなくする。\n【自】［他のあなたの舞台の《共鳴者》のキャラを1枚控え室に置く］このカードのアタック時、コストを払ってよい。払ったら山札の上の1枚を公開し、《共鳴者》のキャラなら手札に加え、違うなら元に戻す。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】手札から登場した時、相手のキャラを1枚選び、次の相手のターンの終わりまで他の枠に動かせなくする。",
+        "【自】［他のあなたの舞台の《共鳴者》のキャラを1枚控え室に置く］このカードのアタック時、コストを払ってよい。払ったら山札の上の1枚を公開し、《共鳴者》のキャラなら手札に加え、違うなら元に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-3-1",
+          "category": "移動禁止",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-3-2",
+          "category": "味方を控え室に置いて山上公開",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-004",
+      "name": "“情報収集”ニア",
+      "color": "青",
+      "rarity": "PR",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 1500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "科学"
+      ],
+      "sourceText": "【自】［手札を1枚控え室に置く］舞台から控え室に置かれた時、コストを払ってよい。払ったら山札の上から4枚までを見て、《共鳴者》のキャラを1枚まで相手に見せて手札に加え、残りを控え室に置く。その残りに「“情報収集”ニア」があれば、控え室の「“情報収集”ニア」を1枚までストックの下に置く。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】［手札を1枚控え室に置く］舞台から控え室に置かれた時、コストを払ってよい。払ったら山札の上から4枚までを見て、《共鳴者》のキャラを1枚まで相手に見せて手札に加え、残りを控え室に置く。その残りに「“情報収集”ニア」があれば、控え室の「“情報収集”ニア」を1枚までストックの下に置く。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-4-1",
+          "category": "4ルックとニアのストック",
+          "type": "auto",
+          "timing": "from_stage_to_waiting",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-005",
+      "name": "“最前線の戦士”凛花",
+      "color": "緑",
+      "rarity": "PR",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 1500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "武器"
+      ],
+      "sourceText": "【自】このカードがリバースした時、バトル相手のレベルが0以下なら、相手のクロックの上の1枚を控え室に置いてよい。そうしたら、そのバトル相手を相手のクロックに置く。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】このカードがリバースした時、バトル相手のレベルが0以下なら、相手のクロックの上の1枚を控え室に置いてよい。そうしたら、そのバトル相手を相手のクロックに置く。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-5-1",
+          "category": "レベル0クロック相殺",
+          "type": "auto",
+          "timing": "battle_reverse",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-006",
+      "name": "“静かな決意”怜央",
+      "color": "黄",
+      "rarity": "PR",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 2500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "指揮"
+      ],
+      "sourceText": "【自】［① 手札のCXを1枚控え室に置く］手札から登場した時、コストを払ってよい。払ったら控え室のCXを1枚選んで手札に戻す。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】［① 手札のCXを1枚控え室に置く］手札から登場した時、コストを払ってよい。払ったら控え室のCXを1枚選んで手札に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-6-1",
+          "category": "CX交換",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-007",
+      "name": "“あなたに届けたい歌”詩音",
+      "color": "赤",
+      "rarity": "PR",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 4500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【永】自ターン中、他のあなたの《共鳴者》のキャラが3枚以上なら、このカードのパワーを＋2500。\n【自】【CXコンボ】アタック時、CX置場に「君に捧ぐ旋律」があり、他のあなたの《共鳴者》のキャラが3枚以上なら、山札の上から4枚までを見て、《共鳴者》のキャラを1枚まで相手に見せて手札に加え、残りを控え室に置く。加えたキャラがレベル2以上なら、山札の上から2枚までを見て好きな順に山札の上に戻す。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】自ターン中、他のあなたの《共鳴者》のキャラが3枚以上なら、このカードのパワーを＋2500。",
+        "【自】【CXコンボ】アタック時、CX置場に「君に捧ぐ旋律」があり、他のあなたの《共鳴者》のキャラが3枚以上なら、山札の上から4枚までを見て、《共鳴者》のキャラを1枚まで相手に見せて手札に加え、残りを控え室に置く。加えたキャラがレベル2以上なら、山札の上から2枚までを見て好きな順に山札の上に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-7-1",
+          "category": "自ターン＋2500",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-7-2",
+          "category": "CXコンボ・4ルックと並べ替え",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "relatedClimaxes": [
+        "RRG/S01-019"
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-008",
+      "name": "“王の資質”律",
+      "color": "緑",
+      "rarity": "PR",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 4500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "王族"
+      ],
+      "sourceText": "【自】アタック時、あなたの《共鳴者》のキャラを1枚選び、そのターン中、パワーを＋1500。\n【自】アタック時、このターン中にあなたが【起】を使っていたなら、山札の上の1枚を公開し、《共鳴者》のキャラならストックに置いてよい。置かなかったら元に戻す。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】アタック時、あなたの《共鳴者》のキャラを1枚選び、そのターン中、パワーを＋1500。",
+        "【自】アタック時、このターン中にあなたが【起】を使っていたなら、山札の上の1枚を公開し、《共鳴者》のキャラならストックに置いてよい。置かなかったら元に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-8-1",
+          "category": "共鳴者＋1500",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-8-2",
+          "category": "起動後のストック",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-009",
+      "name": "“女神の微笑み”陽菜",
+      "color": "緑",
+      "rarity": "PR",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 3000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "花"
+      ],
+      "sourceText": "【永】自ターン中、他のあなたの《共鳴者》のキャラが2枚以上なら、このカードのパワーを＋4000。\n【自】［手札を1枚控え室に置く］手札から登場した時、コストを払ってよい。払ったら控え室の「“女神の微笑み”陽菜」1枚を舞台の好きな枠に置き、そのターン中、そのキャラのレベルを＋1。\n【自】【CXコンボ】アタック時、CX置場に「いつか花開く未来」があるなら、控え室の《共鳴者》のキャラを1枚選び、手札に戻すかストックに置いてよい。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】自ターン中、他のあなたの《共鳴者》のキャラが2枚以上なら、このカードのパワーを＋4000。",
+        "【自】［手札を1枚控え室に置く］手札から登場した時、コストを払ってよい。払ったら控え室の「“女神の微笑み”陽菜」1枚を舞台の好きな枠に置き、そのターン中、そのキャラのレベルを＋1。",
+        "【自】【CXコンボ】アタック時、CX置場に「いつか花開く未来」があるなら、控え室の《共鳴者》のキャラを1枚選び、手札に戻すかストックに置いてよい。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-9-1",
+          "category": "自ターン＋4000",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-9-2",
+          "category": "同名展開",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-9-3",
+          "category": "CXコンボ・回収かストック",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "relatedClimaxes": [
+        "RRG/S01-021"
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-010",
+      "name": "“重なり合う心”律＆詩音",
+      "color": "緑",
+      "rarity": "PR",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 4000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【自】他のあなたの《共鳴者》のキャラがアタックした時、そのターン中、このカードのパワーを＋1500。\n【自】アタック時、このターン中にあなたが【起】を使っていたなら、山札の上の1枚を公開し、《共鳴者》のキャラならストックに置いてよい。置かなかったら元に戻す。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】他のあなたの《共鳴者》のキャラがアタックした時、そのターン中、このカードのパワーを＋1500。",
+        "【自】アタック時、このターン中にあなたが【起】を使っていたなら、山札の上の1枚を公開し、《共鳴者》のキャラならストックに置いてよい。置かなかったら元に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-10-1",
+          "category": "他の共鳴者の攻撃で＋1500",
+          "type": "auto",
+          "timing": "own_other_attack",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-10-2",
+          "category": "起動後のストック",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-011",
+      "name": "“共鳴する二人”律＆詩音",
+      "color": "赤",
+      "rarity": "PR",
+      "stats": {
+        "level": 2,
+        "cost": 1,
+        "power": 7500,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【自】手札から登場した時、あなたのレベルが2なら、山札の上の1枚をクロックに置く。\n【自】［①］手札から登場した時、コストを払ってよい。払ったら控え室の「“終焉を歌う少女”詩音」を1枚まで手札に戻す。\n【自】【CXコンボ】［このカードをストックに置く］CX置場に「残響のレガリア」が置かれた時、前列にこのカードがいるなら、コストを払ってよい。払ったら手札の「“終焉を歌う少女”詩音」を1枚まで、このカードがいた枠に置く。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】手札から登場した時、あなたのレベルが2なら、山札の上の1枚をクロックに置く。",
+        "【自】［①］手札から登場した時、コストを払ってよい。払ったら控え室の「“終焉を歌う少女”詩音」を1枚まで手札に戻す。",
+        "【自】【CXコンボ】［このカードをストックに置く］CX置場に「残響のレガリア」が置かれた時、前列にこのカードがいるなら、コストを払ってよい。払ったら手札の「“終焉を歌う少女”詩音」を1枚まで、このカードがいた枠に置く。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-11-1",
+          "category": "レベル2でクロック",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-11-2",
+          "category": "詩音を回収",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-11-3",
+          "category": "CXコンボ・詩音に交代",
+          "type": "auto",
+          "timing": "own_cx_placed",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "relatedClimaxes": [
+        "RRG/S01-020"
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-012",
+      "name": "“守り抜く意志”凛花",
+      "color": "赤",
+      "rarity": "PR",
+      "stats": {
+        "level": 2,
+        "cost": 1,
+        "power": 2500,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "武器"
+      ],
+      "sourceText": "【自】このカードの助太刀を使った時、あなたのバトル中のキャラを1枚選び、そのターン中、次の能力を与える。『【自】このカードのバトル相手がリバースした時、そのバトル相手を思い出にしてよい。』\n【起】【カウンター】助太刀2500 レベル2［① 手札のこのカードを控え室に置く］",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】このカードの助太刀を使った時、あなたのバトル中のキャラを1枚選び、そのターン中、次の能力を与える。『【自】このカードのバトル相手がリバースした時、そのバトル相手を思い出にしてよい。』",
+        "【起】【カウンター】助太刀2500 レベル2［① 手札のこのカードを控え室に置く］"
+      ],
+      "effects": [
+        {
+          "id": "rrg-12-1",
+          "category": "リバース相手を思い出へ",
+          "type": "auto",
+          "timing": "on_backup_used",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-12-2",
+          "category": "助太刀2500",
+          "type": "activated",
+          "timing": "backup",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "backup": {
+        "cost": 1,
+        "power": 2500
+      }
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-013",
+      "name": "“神算鬼謀”怜央",
+      "color": "黄",
+      "rarity": "PR",
+      "stats": {
+        "level": 2,
+        "cost": 1,
+        "power": 1500,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "指揮"
+      ],
+      "sourceText": "【自】［④ 手札の《共鳴者》のキャラを1枚控え室に置く］このカードの助太刀を使った時、コストを払ってよい。払ったら相手のキャラ1枚をレストする。\n【起】【カウンター】助太刀2500 レベル2［① 手札のこのカードを控え室に置く］",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】［④ 手札の《共鳴者》のキャラを1枚控え室に置く］このカードの助太刀を使った時、コストを払ってよい。払ったら相手のキャラ1枚をレストする。",
+        "【起】【カウンター】助太刀2500 レベル2［① 手札のこのカードを控え室に置く］"
+      ],
+      "effects": [
+        {
+          "id": "rrg-13-1",
+          "category": "相手をレスト",
+          "type": "auto",
+          "timing": "on_backup_used",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-13-2",
+          "category": "助太刀2500",
+          "type": "activated",
+          "timing": "backup",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "backup": {
+        "cost": 1,
+        "power": 2500
+      }
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-014",
+      "name": "“小さな奇跡”陽菜",
+      "color": "緑",
+      "rarity": "PR",
+      "stats": {
+        "level": 2,
+        "cost": 1,
+        "power": 2000,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "花"
+      ],
+      "sourceText": "【自】このカードの助太刀を使った時、相手のCX置場にCXがあるなら、あなたのフロントアタックされているキャラを1枚選び、そのターン中、パワーを＋2000。\n【起】【カウンター】助太刀2500 レベル2［① 手札のこのカードを控え室に置く］",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】このカードの助太刀を使った時、相手のCX置場にCXがあるなら、あなたのフロントアタックされているキャラを1枚選び、そのターン中、パワーを＋2000。",
+        "【起】【カウンター】助太刀2500 レベル2［① 手札のこのカードを控え室に置く］"
+      ],
+      "effects": [
+        {
+          "id": "rrg-14-1",
+          "category": "相手CXで＋2000",
+          "type": "auto",
+          "timing": "on_backup_used",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-14-2",
+          "category": "助太刀2500",
+          "type": "activated",
+          "timing": "backup",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "backup": {
+        "cost": 1,
+        "power": 2500
+      }
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-015",
+      "name": "“終焉を歌う少女”詩音",
+      "color": "赤",
+      "rarity": "PR",
+      "stats": {
+        "level": 3,
+        "cost": 2,
+        "power": 12500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【自】【CXコンボ】［手札を1枚控え室に置く］このカードがアタックした時、CX置場に「残響のレガリア」があるなら、コストを払ってよい。払ったら控え室の《共鳴者》のキャラを2枚まで手札に戻し、山札の上の1枚をストックに置く。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【自】【CXコンボ】［手札を1枚控え室に置く］このカードがアタックした時、CX置場に「残響のレガリア」があるなら、コストを払ってよい。払ったら控え室の《共鳴者》のキャラを2枚まで手札に戻し、山札の上の1枚をストックに置く。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-15-1",
+          "category": "CXコンボ・2枚まで回収とストック",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "relatedClimaxes": [
+        "RRG/S01-020"
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-016",
+      "name": "“孤高の指導者”怜央",
+      "color": "黄",
+      "rarity": "PR",
+      "stats": {
+        "level": 3,
+        "cost": 2,
+        "power": 9000,
+        "soul": 2
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "指揮"
+      ],
+      "sourceText": "【永】あなたの《共鳴者》のキャラが4枚以上なら、手札のこのカードのレベルを－1。\n【永】他のあなたの《共鳴者》のキャラが2枚以上なら、このカードのパワーを＋2000。\n【自】この能力は1ターンに1回まで発動する。手札から登場したターン中、このカードが与えたダメージがキャンセルされた時、山札の上の1枚を控え室に置き、そのカードのレベル＋1に等しいダメージを相手に与える。（CXはレベル0。ダメージキャンセルあり）",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】あなたの《共鳴者》のキャラが4枚以上なら、手札のこのカードのレベルを－1。",
+        "【永】他のあなたの《共鳴者》のキャラが2枚以上なら、このカードのパワーを＋2000。",
+        "【自】この能力は1ターンに1回まで発動する。手札から登場したターン中、このカードが与えたダメージがキャンセルされた時、山札の上の1枚を控え室に置き、そのカードのレベル＋1に等しいダメージを相手に与える。（CXはレベル0。ダメージキャンセルあり）"
+      ],
+      "effects": [
+        {
+          "id": "rrg-16-1",
+          "category": "4面早出し",
+          "type": "continuous",
+          "timing": "in_hand",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-16-2",
+          "category": "自身＋2000",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-16-3",
+          "category": "キャンセル時追加ダメージ",
+          "type": "auto",
+          "timing": "damage_cancelled",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-017",
+      "name": "“戴冠の刻”律",
+      "color": "緑",
+      "rarity": "PR",
+      "stats": {
+        "level": 3,
+        "cost": 2,
+        "power": 9000,
+        "soul": 2
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "王族"
+      ],
+      "sourceText": "【永】他のあなたの《共鳴者》のキャラ1枚につき、このカードのパワーを＋500。\n【自】手札から登場した時、クロックの上の1枚を控え室に置いてよい。\n【自】［③ 手札の《共鳴者》のキャラを1枚控え室に置く］自分のアンコールステップの始めに、相手の前列が空か全員リバースなら、コストを払ってよい。払ったら自分の前列の《共鳴者》のキャラ1枚につき、次を1回行う。『山札の上の1枚を公開し、山札の下に置き、そのレベル分のダメージを相手に与える。』（CXはレベル0。各回キャンセルあり）その後、山札をシャッフルする。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】他のあなたの《共鳴者》のキャラ1枚につき、このカードのパワーを＋500。",
+        "【自】手札から登場した時、クロックの上の1枚を控え室に置いてよい。",
+        "【自】［③ 手札の《共鳴者》のキャラを1枚控え室に置く］自分のアンコールステップの始めに、相手の前列が空か全員リバースなら、コストを払ってよい。払ったら自分の前列の《共鳴者》のキャラ1枚につき、次を1回行う。『山札の上の1枚を公開し、山札の下に置き、そのレベル分のダメージを相手に与える。』（CXはレベル0。各回キャンセルあり）その後、山札をシャッフルする。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-17-1",
+          "category": "他の共鳴者ごとに＋500",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-17-2",
+          "category": "回復",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-17-3",
+          "category": "前列の枚数分公開してダメージ",
+          "type": "auto",
+          "timing": "at_encore_start",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ]
+    },
+    {
+      "type": "character",
+      "cardNumber": "RRG/S01-018",
+      "name": "“世界を書き換える者”ニア",
+      "color": "青",
+      "rarity": "PR",
+      "stats": {
+        "level": 3,
+        "cost": 2,
+        "power": 9000,
+        "soul": 2
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "科学"
+      ],
+      "sourceText": "【永】このカードは色条件を満たさずに手札からプレイできる。\n【自】手札から登場した時、相手のストックすべてを控え室に置いてよい。そうしたら、相手は同じ枚数を自分の山札の上からストックに置く。\n【自】手札から登場した時、あなたの《共鳴者》のキャラを1枚選び、そのターン中、パワーを＋2000。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】このカードは色条件を満たさずに手札からプレイできる。",
+        "【自】手札から登場した時、相手のストックすべてを控え室に置いてよい。そうしたら、相手は同じ枚数を自分の山札の上からストックに置く。",
+        "【自】手札から登場した時、あなたの《共鳴者》のキャラを1枚選び、そのターン中、パワーを＋2000。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-18-1",
+          "category": "色条件無視",
+          "type": "continuous",
+          "timing": "in_hand",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-18-2",
+          "category": "相手ストック交換",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "rrg-18-3",
+          "category": "共鳴者＋2000",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "canPlayWithoutColor": true
+    },
+    {
+      "type": "climax",
+      "cardNumber": "RRG/S01-019",
+      "name": "君に捧ぐ旋律",
+      "color": "赤",
+      "rarity": "CR",
+      "stats": {},
+      "triggers": [
+        "カムバック"
+      ],
+      "traits": [],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-19-cx",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "climax",
+      "cardNumber": "RRG/S01-020",
+      "name": "残響のレガリア",
+      "color": "赤",
+      "rarity": "CR",
+      "stats": {},
+      "triggers": [
+        "カムバック"
+      ],
+      "traits": [],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-20-cx",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "climax",
+      "cardNumber": "RRG/S01-021",
+      "name": "いつか花開く未来",
+      "color": "緑",
+      "rarity": "CR",
+      "stats": {},
+      "triggers": [
+        "トレジャー"
+      ],
+      "traits": [],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "rrg-21-cx",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -416,7 +416,7 @@ function botStats(p,card){
   }
   if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card)+palettePower(p,card);
   if(isAutoRules()){
-    if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card);
+    if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card)+rrgPower(p,card);
     if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
@@ -577,6 +577,7 @@ function botAttackTriggeredActions(p,attacker,context={}){
 function botTriggeredActions(p,card,timing,context={}){
   const effects=botDefinition(card)?.effects?.filter(item=>item.timing===timing&&item.type==="auto"
     &&(timing!=="on_own_climax_trigger"||item.id==="sfn-examiner-genau-trigger"||card.gainedAbilities?.includes(item.id))
+    &&(!Object.hasOwn(rrgConditions,item.id)||rrgConditions[item.id](p,card,context))
     &&(!Object.hasOwn(cpkConditions,item.id)||cpkConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteTriggeredConditions,item.id)||paletteTriggeredConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteRareConditions,item.id)||paletteRareConditions[item.id](p,card,context))
@@ -614,6 +615,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(prdActions,effect.id))prdActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(rrgActions,effect.id))rrgActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(cpkActions,effect.id))cpkActions[effect.id](p,card,resume,{...context,effectId:effect.id});
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteCommonActions,effect.id))paletteCommonActions[effect.id](p,card,resume,context);
@@ -1546,6 +1548,7 @@ function botDefinitionForAbilities(card,p=side){
   const paletteGranted=paletteHasSanaAbility(p,card)?[paletteSanaGrantedAbility]:[];
   return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
     oshiTournamentAbilityReady(p,card,ability.id)&&oshiRareMainReady(p,card,ability.id)&&stellaCanActivate(p,card,ability)&&
+    (!rrgIs(card,2)||card.orientation===0&&(ability.brainstorm?players[p].stock.length>0:rrgOthers(p,card)>=4))&&
     (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
     paletteRareActivationReady(p,card,ability.id)&&cpkActivationReady(p,card,ability.id)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(p,card))&&
@@ -1623,9 +1626,12 @@ function botReplaceWithNatsuka(p,source,done){
 function runBotActivatedAbility(work){
   const p=side,watch=stellaStage(p).some(card=>paletteIs(card,"046")&&!sfnActive(card,"palettePannyaUsed"));
   const snapshot=()=>JSON.stringify([players,match.bot.uses]);
-  const before=watch?snapshot():null;
+  const track=watch||stellaStage(p).some(c=>c.id.startsWith("RRG/"))||players[p].hand.some(c=>c.id.startsWith("RRG/"));
+  const before=track?snapshot():null;
   runRuleOperation(done=>work(success=>{
-    if(watch&&success!==false&&before!==snapshot())botResolveTriggered(p,palettePannyaActions(p),done);
+    const used=track&&success!==false&&before!==snapshot();
+    if(used)rrgRecordActivation(p);
+    if(watch&&used)botResolveTriggered(p,palettePannyaActions(p),done);
     else done();
   }));
 }
@@ -1639,6 +1645,7 @@ function openBotAbility(){
   setRuleModal(false);
   for(const ability of abilities)deckButton(body,ability.category??ability.id,()=>{
     closeResolution();
+    if(ability.id==="rrg-2-3"){runBotActivatedAbility(done=>rrgLoot(p,card,done));return}
     if(ability.brainstorm){activateBrainstorm(p,card,ability.brainstorm);return}
     if(ability.id==="replace-with-natsuka"){runBotActivatedAbility(done=>botReplaceWithNatsuka(p,card,done));return}
     if(stellaIs(card,"024")&&ability.id==="salvage"){runBotActivatedAbility(done=>stellaKanacheSalvage(p,card,done));return}

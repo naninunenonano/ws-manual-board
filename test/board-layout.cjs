@@ -20,7 +20,7 @@ const files = new Map([
   ["/cloud-decks.js",["cloud-decks.js","text/javascript"]],
   ["/card-images.js",["card-images.js","application/javascript"]],
   ["/online-match.js",["online-match.js","text/javascript"]],
-  ...["deck-restrictions.js","auto-rules.js","stella-effects.js","persona-effects.js","frieren-effects.js","frieren-expansion.js","oshi-effects.js","sby-effects.js","lily-effects.js","navel-effects.js","purple-effects.js","sakura-effects.js","prd-effects.js","thp-effects.js","mjs-effects.js","gbf-effects.js","palette-effects.js","cpk-effects.js","bot-match.js","bot-deck-editor.js","card-catalog.js","effects/engine.js","card-data/load.js"].map(file=>["/"+file,[file,"text/javascript"]]),
+  ...["deck-restrictions.js","auto-rules.js","stella-effects.js","persona-effects.js","frieren-effects.js","frieren-expansion.js","oshi-effects.js","sby-effects.js","lily-effects.js","navel-effects.js","purple-effects.js","sakura-effects.js","prd-effects.js","thp-effects.js","mjs-effects.js","gbf-effects.js","palette-effects.js","cpk-effects.js","rrg-effects.js","bot-match.js","bot-deck-editor.js","card-catalog.js","effects/engine.js","card-data/load.js"].map(file=>["/"+file,[file,"text/javascript"]]),
   ["/card-data/catalog.json",["card-data/catalog.json","application/json"]],
   ["/card-data/original-catalog.json",["card-data/original-catalog.json","application/json"]]
 ]);
@@ -61,7 +61,7 @@ async function main() {
     await desktop.close();
     const page = await browser.newPage({...devices["iPhone 13"],deviceScaleFactor:1});
     await page.route("https://cdn.jsdelivr.net/npm/@supabase/**",route=>route.abort());
-    await page.route("https://www.c-labo-online.jp/data/c-labo/product/wssfns108t_*.jpg",route=>route.fulfill({
+    await page.route("https://www.c-labo-online.jp/data/c-labo/product/wssfns*.jpg",route=>route.fulfill({
       contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="459" height="640"><rect width="459" height="640" fill="#456"/></svg>'
     }));
     const errors = [];
@@ -73,7 +73,7 @@ async function main() {
     assert.equal(await page.locator("#startBattle").isVisible(),false);
     assert.equal(await page.locator("#openBotDeckEditor").isVisible(),true);
     assert.equal(await page.locator("#onlineControls summary").isVisible(),true);
-    await page.locator("#startBattle").evaluate(button=>{button.parentElement.hidden=false});
+    await page.locator("#manualTitleMatchActions").evaluate(section=>{section.hidden=false});
     await page.locator("#startBattle").click();
     const mulliganCard=page.locator("#mulliganCards .mulligan-choice").first();
     await mulliganCard.scrollIntoViewIfNeeded();
@@ -368,7 +368,7 @@ async function checkBotDeckEditor(browser,url){
     await page.locator("#openBotDeckEditor").tap();
     await page.getByRole("textbox",{name:"デッキ名"}).fill("光り物入り");
     await page.locator("#saveBuiltOnlineDeck").tap();
-    await page.getByRole("button",{name:"Bot",exact:true}).tap();
+    await page.locator("#editOpponentBotDeck").tap();
     await page.locator("#loadBuilderDeck").selectOption({label:"光り物入り"});
     await page.locator("#applyBuilderDeck").tap();
     await start.tap();

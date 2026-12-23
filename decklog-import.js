@@ -147,7 +147,7 @@
     fillDeckSelect(select,list,selected[side]);
     if(typeof onlineMatch!=="undefined")onlineMatch?.refreshDecks();
     refreshBuilderDecks?.();
-    const includesManualTitle=cards=>cards?.some(card=>/^(?:CPK\/|AZL\/S(?:102|119|139)-)/i.test(card.id??card.card_number));
+    const includesManualTitle=cards=>cards?.some(card=>/^(?:RRG\/S01-|CPK\/|AZL\/S(?:102|119|139)-)/i.test(card.id??card.card_number));
     manualActions.hidden=!list.some(item=>includesManualTitle(item.deck.list??item.deck.cards));
     if(!manualActions.hidden)manualDeckSelects.forEach((input,p)=>fillDeckSelect(input,list,selected[p]));
     $("startBattle").disabled=!selected.every(id=>list.some(item=>item.id===id));
