@@ -17,6 +17,7 @@
     imageTypeCache.set(id,promise);return promise;
   }
   async function classify(deck){
+    deck=rrgPlayable(deck);
     const results=await Promise.all(deck.cards.map(async card=>({id:card.id,num:card.num,cx:typeof card.cx==="boolean"?card.cx:await detectLandscape(card.id)})));
     return {...deck,cards:results};
   }
@@ -96,7 +97,7 @@
     $("deckRegistrationTitle").textContent=item?"登録デッキの編集":"新規デッキ登録";
     $("applyDeck").textContent=item?"選択デッキを更新":"新しいデッキとして保存";
   }
-  function normalize(v){return parse({title:v.title,list:Array.isArray(v.list)?v.list:v.cards.map(c=>({card_number:c.id,num:c.num,cx:c.cx}))})}
+  function normalize(v){return parse({title:v.title,rrgVersion:v.rrgVersion,list:Array.isArray(v.list)?v.list:v.cards.map(c=>({card_number:c.id,num:c.num,cx:c.cx}))})}
   function migrate(){
     const list=readLibrary(), migrated=[];
     for(const p of [0,1]){
@@ -118,7 +119,7 @@
     }
   }
   function savedDeck(p){
-    try{const id=localStorage.getItem(selectedKey(p)),item=library().find(x=>x.id===id);return item?normalize(item.deck):null}catch(e){return null}
+    try{const id=localStorage.getItem(selectedKey(p)),item=library().find(x=>x.id===id);return item?rrgPlayable(normalize(item.deck)):null}catch(e){message(e.message);return null}
   }
   const manualDeckSelects=[$("manualDeck1"),$("manualDeck2")];
   function fillDeckSelect(select,list,selected){
@@ -150,9 +151,14 @@
     const includesManualTitle=cards=>cards?.some(card=>/^(?:RRG\/S01-|CPK\/|AZL\/S(?:102|119|139)-)/i.test(card.id??card.card_number));
     manualActions.hidden=!list.some(item=>includesManualTitle(item.deck.list??item.deck.cards));
     if(!manualActions.hidden)manualDeckSelects.forEach((input,p)=>fillDeckSelect(input,list,selected[p]));
-    $("startBattle").disabled=!selected.every(id=>list.some(item=>item.id===id));
-    const deck=savedDeck(side);
+    const issues=selected.map(id=>{
+      const saved=list.find(item=>item.id===id);
+      return saved?rrgConvert(normalize(saved.deck)).rrgIssue:null;
+    });
+    $("startBattle").disabled=issues.some(Boolean)||!selected.every(id=>list.some(item=>item.id===id));
+    const deck=list.find(item=>item.id===selected[side])?.deck;
     $("savedDeckStatus").textContent="登録済み "+list.length+"件／プレイヤー"+(side+1)+"："+(deck?deck.title:"未選択");
+    for(const [p,issue] of issues.entries())if(issue)$("savedDeckStatus").textContent+=" ／ プレイヤー"+(p+1)+"："+issue;
   }
   function selectSavedDeck(p,id){
     try{localStorage.setItem(selectedKey(p),id)}catch(e){message("選択を保存できません")}
@@ -170,11 +176,11 @@
     else if(cloud&&!cloud.busy())$("cloudDeckStatus").textContent="クラウド未接続。変更は端末に保存済みです。「同期・再試行」で接続できます。";
   }
   function registeredDecks(){
-    try{return library().map(item=>({id:item.id,title:item.deck.title,deck:normalize(item.deck)}))}
+    try{return library().map(item=>({id:item.id,title:item.deck.title,deck:rrgConvert(normalize(item.deck))}))}
     catch{return []}
   }
   refreshBuilderDecks=connectDeckBuilder(registeredDecks,input=>{
-    const deck=normalize(input);
+    const deck=rrgPlayable(normalize(input));
     if(!cxReady(deck))throw Error("CXを8枚に確定してください");
     const list=readLibrary();
     const id=insertDeck(list,{title:deck.title,list:deck.cards.map(c=>({card_number:c.id,num:c.num,cx:c.cx}))});
@@ -184,6 +190,7 @@
     return id;
   },deleteRegisteredDeck);
   function apply(deck){
+    if(deck.rrgLegacy)setEditing();
     if(!cxReady(deck)){message("CXを8枚に確定してください");return}
     if(!isDeckSetup())return;
     const input=prompt("デッキ名",deck.title||"新しいデッキ");if(input===null)return;
@@ -221,13 +228,16 @@
     if(item.cloud?.conflict){message("先にクラウドの競合を解決してください");return}
     if(botDeckEditorOpen)$("closeBotDeckEditor").click();
     const revision=++transferRevision;
-    setEditing(item);
+    setEditing(rrgConvert(normalize(item.deck)).rrgLegacy?null:item);
     pending=null;$("applyDeck").disabled=true;
     $("deckJson").value=JSON.stringify(item.deck,null,2);
     $("deckJson").closest("details").open=true;
     $("registrationPanel").hidden=false;
     $("toggleDeckRegistration").textContent="登録画面を閉じる";
-    const deck=await classify(normalize(item.deck));
+    let deck;
+    try{deck=await classify(normalize(item.deck))}
+    catch(error){message(error.message);return}
+    if(deck.rrgLegacy)setEditing();
     if(revision===transferRevision && isDeckSetup())preview(deck);
   };
   $("loadSavedDeck").onclick=()=>{
@@ -280,7 +290,7 @@
     const cards=[...merged].map(([id,value])=>({id,...value}));
     const over=CardCatalog.deckCopyViolation(cards);
     if(over)throw Error((over.key.startsWith("CPK/")||over.key.startsWith("AZL/"))?over.key+"の合計が"+over.max+"枚を超えています":"同じカード番号が4枚を超えています");
-    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total};
+    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total,...(data.rrgVersion===3?{rrgVersion:3}:{})};
   }
   function preview(deck) {
     pending=deck;
@@ -389,7 +399,14 @@
     const status = $("deckTransferStatus");
     try {
       const raw = decodeTransfer(encoded);
-      const deck = await classify(parse(raw));
+      const imported=parse(raw);
+      if(imported.cards.some(c=>c.id.startsWith("RRG/"))&&rrgConvert(imported).rrgIssue){
+        // Keep a repairable copy after the transfer fragment is cleared.
+        $("deckJson").value=JSON.stringify(raw,null,2);
+        const details=$("deckJson").closest?.("details");
+        if(details)details.open=true;
+      }
+      const deck = await classify(imported);
       if(revision!==transferRevision || !isDeckSetup())return;
       preview(deck);
       // The transferred deck is stored in the shared library; no code field is needed.
@@ -415,7 +432,7 @@
   if(cloud && typeof initializeOnlineMatch==="function"){
     onlineMatch=initializeOnlineMatch({
       authenticate:cloud.authenticate,
-      getDecks:registeredDecks
+      getDecks:()=>registeredDecks().filter(item=>!item.deck.rrgIssue&&!item.deck.rrgPending)
     });
   }
   cloud?.synchronize();

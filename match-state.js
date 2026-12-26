@@ -124,7 +124,19 @@ function restoreMatch() {
   }
   if (raw === null) return;
   try {
-    const snapshot = JSON.parse(raw);
+    let snapshot = JSON.parse(raw);
+    if(raw.includes("RRG/")&&snapshot.decks?.some(d=>d.rrgVersion!==3&&d.cards?.some(c=>c.id?.startsWith("RRG/")))){
+      try{
+        const backup=matchStorageKey+"-before-rrg-v3";
+        if(!localStorage.getItem(backup))localStorage.setItem(backup,raw);
+        snapshot=rrgRestore(snapshot);
+        if(!validMatch(snapshot))throw Error("対戦のカード構成を確認してください");
+        if(!writeMatch(snapshot))return;
+      }catch(error){
+        showStorageWarning("旧対戦を保持しました。"+error.message);
+        return;
+      }
+    }
     if (!validMatch(snapshot)) throw Error("Invalid match");
     match = snapshot;
     players = snapshot.players;

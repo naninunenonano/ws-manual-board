@@ -1548,7 +1548,7 @@ function botDefinitionForAbilities(card,p=side){
   const paletteGranted=paletteHasSanaAbility(p,card)?[paletteSanaGrantedAbility]:[];
   return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
     oshiTournamentAbilityReady(p,card,ability.id)&&oshiRareMainReady(p,card,ability.id)&&stellaCanActivate(p,card,ability)&&
-    (!rrgIs(card,2)||card.orientation===0&&(ability.brainstorm?players[p].stock.length>0:rrgOthers(p,card)>=4))&&
+    (!rrgIs(card,51)||card.orientation===0&&(ability.brainstorm?players[p].stock.length>0:rrgOthers(p,card)>=4))&&
     (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
     paletteRareActivationReady(p,card,ability.id)&&cpkActivationReady(p,card,ability.id)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(p,card))&&
@@ -1626,12 +1626,10 @@ function botReplaceWithNatsuka(p,source,done){
 function runBotActivatedAbility(work){
   const p=side,watch=stellaStage(p).some(card=>paletteIs(card,"046")&&!sfnActive(card,"palettePannyaUsed"));
   const snapshot=()=>JSON.stringify([players,match.bot.uses]);
-  const track=watch||stellaStage(p).some(c=>c.id.startsWith("RRG/"))||players[p].hand.some(c=>c.id.startsWith("RRG/"));
-  const before=track?snapshot():null;
+  const before=watch?snapshot():null;
   runRuleOperation(done=>work(success=>{
-    const used=track&&success!==false&&before!==snapshot();
-    if(used)rrgRecordActivation(p);
-    if(watch&&used)botResolveTriggered(p,palettePannyaActions(p),done);
+    const used=watch&&success!==false&&before!==snapshot();
+    if(used)botResolveTriggered(p,palettePannyaActions(p),done);
     else done();
   }));
 }

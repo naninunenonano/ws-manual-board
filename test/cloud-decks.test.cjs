@@ -163,3 +163,22 @@ test("server changes require confirmation and a stale confirmation cannot overwr
   await store.resolve("local",false);
   assert.equal(f.list[0].cloud.removed,true);
 });
+
+test("RRG cloud sync retains the legacy row and reloads alternate prints in a separate deck",async()=>{
+  const f=fixture(),store=f.create();
+  const make=(title,ids)=>({title,list:ids.map((id,i)=>({
+    card_number:"RRG/S01-"+id,num:i===10?2:4,cx:i>=11
+  }))});
+  const legacy=make("旧版",["001","002","003","004","005","007","009","010","011","015","016","019","020"]);
+  const v3=make("別版",["026S","051SP","076SSP","078SP","029S","058SP","031SP","032S","053S","054SSP","007SP","072R","073R"]);
+  f.list.push({id:"original",deck:legacy});
+  await store.synchronize({legacy:true});
+  const before=clone([...f.rows.values()][0]);
+  f.list.push({id:"updated",deck:v3,cloud:store.newMetadata()});
+  await store.synchronize();
+  assert.equal(f.rows.size,2);
+  assert.deepEqual(f.rows.get(before.id),before);
+  f.list.length=0;
+  await f.create().synchronize();
+  for(const expected of [legacy,v3])assert.deepEqual(f.list.find(d=>d.deck.title===expected.title).deck.list,expected.list);
+});

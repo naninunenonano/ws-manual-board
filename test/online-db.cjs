@@ -42,6 +42,7 @@ async function onlineTestDatabase() {
       await db.exec(encoreSql);
       await db.exec(copyLimitsSql);
       await db.exec(fs.readFileSync(new URL("../supabase/056-cpk-chibi.sql","file://"+__filename),"utf8"));
+      await db.exec(fs.readFileSync(new URL("../supabase/057-rrg-v3.sql","file://"+__filename),"utf8"));
     }
     return db;
   } catch(error) {
@@ -98,8 +99,11 @@ async function main() {
     await assert.rejects(rpc(guest,"read",room),/ROOM_UNAVAILABLE/);
     await assert.rejects(rpc(guest,"board",room,0,{}),/ROOM_UNAVAILABLE/);
     const regalia={title:"オリジナル2",cards:Array.from({length:13},(_,i)=>({
-      id:"RRG/S01-"+String(i<11?i+1:i+8).padStart(3,"0"),num:i===10?2:4,cx:i>=11
+      id:"RRG/S01-"+String([7,13,26,27,29,31,32,44,51,53,54,72,73][i]).padStart(3,"0"),num:i===10?2:4,cx:i>=11
     }))};
+    const split=[...regalia.cards.slice(1),{id:"RRG/S01-007",num:2,cx:false},{id:"RRG/S01-007SP",num:2,cx:false}];
+    assert.equal((await checkDeck(split)).rows.length,1);
+    await assert.rejects(checkDeck([...split.slice(1),{id:"RRG/S01-007S",num:4,cx:false}]),/INVALID_DECK/);
     a=await rpc(alice,"ready",room,b.revision,{deck:regalia});
     assert.equal((await rpc(bob,"ready",room,b.revision,{deck:deck("BOB")})).error,"REVISION_CONFLICT");
     b=await rpc(bob,"ready",room,a.revision,{deck:deck("BOB")});

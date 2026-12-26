@@ -125,27 +125,42 @@ const connectDeckBuilder=(()=>{
   const canAdd=card=>!card.catalogOnly||newDeck()&&card.manualDeckOnly;
   const fromPreset=deck=>Object.fromEntries(deck.cards.map(({id,num})=>[id,num]));
 
+  const v3Key=key+"-rrg-v3";
+  let migrationNotice="";
+  function convertCounts(item,current){
+    const deck=rrgConvert({cards:Object.entries(item).map(([id,num])=>({id,num})),rrgVersion:current?3:undefined},{ask:true});
+    if(deck.rrgIssue)migrationNotice=deck.rrgIssue;
+    if(deck.rrgIssue&&!deck.rrgVersion)return {};
+    return fromPreset(deck);
+  }
   function loadCounts(){
     try{
-      const saved=JSON.parse(localStorage.getItem(key));
+      const current=localStorage.getItem(v3Key);
+      const saved=JSON.parse(current??localStorage.getItem(key));
       if(Array.isArray(saved)&&saved.length===2&&saved.every(item=>item&&typeof item==="object")){
-        return saved.map(item=>Object.fromEntries(cards.flatMap(card=>{
-          let left=copyLimit(card);
-          return variants(card).flatMap(id=>{
-            const savedCount=item[id];
-            if(!Number.isInteger(savedCount)||savedCount<1||savedCount>copyLimit(card)||left===0)return [];
-            const num=Math.min(savedCount,left);
-            left-=num;
-            return [[id,num]];
-          });
-        })));
+        return saved.map(raw=>{
+          const item=convertCounts(raw,current!==null);
+          if(Object.keys(item).some(id=>id.startsWith("RRG/")))return item;
+          return Object.fromEntries(cards.flatMap(card=>{
+            let left=copyLimit(card);
+            return variants(card).flatMap(id=>{
+              const savedCount=item[id];
+              if(!Number.isInteger(savedCount)||savedCount<1||savedCount>copyLimit(card)||left===0)return [];
+              const num=Math.min(savedCount,left);
+              left-=num;
+              return [[id,num]];
+            });
+          }));
+        });
       }
     }catch{}
     return [fromPreset(stellaDeck),fromPreset(stellaDeck)];
   }
   function saveCounts(){
     try{
-      localStorage.setItem(key,JSON.stringify(counts));
+      const legacy=localStorage.getItem(key)?.includes("RRG/");
+      const target=legacy||localStorage.getItem(v3Key)||counts.some(d=>Object.keys(d).some(id=>id.startsWith("RRG/")))?v3Key:key;
+      localStorage.setItem(target,JSON.stringify(counts));
       notice.textContent="";
     }catch{
       notice.textContent="端末に保存できません。この画面では編集を続けられます。";
@@ -169,7 +184,7 @@ const connectDeckBuilder=(()=>{
   }
   function buildDeck(countsForDeck,title){
     return {
-      title,
+      title,...(groups(countsForDeck).has("RRG")?{rrgVersion:3}:{}),
       cards:cards.flatMap(card=>variants(card).flatMap(id=>{
         const num=countsForDeck[id];
         return num?[{id,num,cx:card.type==="climax"}]:[];
@@ -326,6 +341,7 @@ const connectDeckBuilder=(()=>{
   function supportedDecks(options=readSavedDecks()){
     const cardNumbers=new Set(cards.flatMap(variants));
     return options.filter(({deck})=>{
+      if(deck.rrgIssue||deck.rrgPending)return true;
       if(!deck.cards.every(({id})=>cardNumbers.has(id)))return false;
       const deckCounts=fromPreset(deck);
       return complete(summarize(deckCounts));
@@ -347,7 +363,7 @@ const connectDeckBuilder=(()=>{
     for(const {id,deck} of options){
       const option=document.createElement("option");
       option.value=id;
-      option.textContent=deck.title;
+      option.textContent=deck.title+(deck.rrgIssue?"（要差し替え）":deck.rrgLegacy?"（旧版）":deck.rrgPending?"（番号確認）":"");
       savedSelect.append(option);
     }
     savedSelect.value=options.some(({id})=>id===selected)?selected:"";
@@ -389,6 +405,7 @@ const connectDeckBuilder=(()=>{
         counts=loadCounts();
       }
       selectTab(editing);
+      if(migrationNotice)notice.textContent=migrationNotice;
     }
     refreshSavedDecks();
     refreshPresetSource();
@@ -406,7 +423,12 @@ const connectDeckBuilder=(()=>{
   load.onclick=()=>{
     const saved=supportedDecks().find(({id})=>id===savedSelect.value);
     if(!saved){refreshSavedDecks();return}
-    setCurrentDeck(fromPreset(saved.deck));
+    const converted=rrgConvert(saved.deck,{ask:true});
+    const issue=saved.deck.rrgIssue||converted.rrgIssue;
+    if(issue&&!converted.rrgVersion){notice.textContent=issue;return}
+    if(issue)selectTab(2);
+    setCurrentDeck(fromPreset(converted));
+    notice.textContent=issue||(saved.deck.rrgLegacy?"旧デッキをv3に変換しました。元のデッキは保持されます。":"");
     showDeckTitle(currentDeck());
     deckName.value=saved.deck.title;
     renderRows();

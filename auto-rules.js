@@ -419,7 +419,7 @@ function autoRuleHandLevel(p,card,definition){
   const rareEarly=oshiIs(card,"S107-043")&&new Set(board.memory.filter(entry=>entry.faceUp).map(stellaName)).size>=3||
     oshiIs(card,"S133-036")&&board.memory.length>=4;
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
-  if(rrgIs(card,16)&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
+  if(rrgIs(card,7)&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
   if(cpkIs(card,"24")&&stellaStage(p).filter(cpkAlly).length>=4)return Math.max(0,level-1);
   if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
   if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
@@ -837,7 +837,6 @@ function autoRuleCounter(p,attacker,target,done){
     botMove(board,"hand",board.hand.indexOf(card),backup?.destination??"waiting");
     const bonus=(backup??counter).power;
     autoRuleAddTurnStat(target,"power",bonus);
-    if(backup)rrgRecordActivation(p);
     if(backup?.reverseMove)target.botBackupReverse={...backup.reverseMove,turn:match.turn.number};
     autoRuleLog(botCardInfo(card).name+"を使用（パワー＋"+bonus+"）");
     if(backup)botDispatch(card,"on_backup_used",()=>gbfActives(p,()=>autoRuleResolveWaiting(done)),p,{attacker,defender:target});
@@ -1002,7 +1001,7 @@ function autoRuleResolveReversals(reversals,done){
       ...frierenExpansionReverse(owner,source,target),
       ...gbfAngelReverse(1-owner,target),
       ...cpkExperienceReversals(owner,source),
-      ...(/^(CCS|PRD|THP|GBF|MJS|OS14|CPK)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
+      ...(/^(CCS|PRD|THP|GBF|MJS|OS14|CPK|RRG)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
       ...(source.gainedAbilities??[]).filter(id=>id==="palette-airi-retreat").map(()=>({owner,
@@ -1024,7 +1023,7 @@ function autoRuleResolveReversals(reversals,done){
       ...(methode?[{owner,source,methode:true}]:[]),
       ...(oshiIs(source,"S121-030")&&oshiOther(owner,source).length>=2?[{owner,source,oshiReturn:true}]:[]),
       ...(mage?[{owner:1-owner,target:source,slot:sourceSlot,zone:"deck",position:"bottom",optional:true,anyOrientation:true}]:[]),
-      ...(stellaIs(target,"025")||rrgIs(target,5)?[{owner:1-owner,target:source,slot:sourceSlot,clockSwap:true,maxLevel:0}]:[]),
+      ...(stellaIs(target,"025")||rrgIs(target,29)?[{owner:1-owner,target:source,slot:sourceSlot,clockSwap:true,maxLevel:0}]:[]),
       ...(source.gainedAbilities??[]).flatMap(id=>id==="frieren-reverse-memory"?[{owner,target,slot,zone:"memory",optional:true}]:
         id==="frieren-reverse-retreat"?[{owner,source,frierenRetreat:true}]:[]),
       ...(stellaIs(source,"T03")?[{owner,source,retreat:true}]:[])
@@ -1233,7 +1232,7 @@ function autoRuleCeliaCancelActions(owner,source){
 function autoRuleResolveShots(source,result,done){
   const owner=source?players.findIndex((_,p)=>stellaStage(p).some(card=>card.uid===source.uid)):-1;
   const attacker=owner<0?null:stellaStage(owner).find(card=>card.uid===source.uid);
-  if(result.cancelled&&rrgIs(attacker,16)&&attacker.stellaEntryTurn===match.turn.number&&!sfnActive(attacker,"rrgBurn")){
+  if(result.cancelled&&rrgIs(attacker,7)&&attacker.stellaEntryTurn===match.turn.number&&!sfnActive(attacker,"rrgBurn")){
     sfnApply(attacker,"rrgBurn");
     rrgBurn(owner,attacker,()=>autoRuleResolveShots(source,result,done));return;
   }
@@ -1367,7 +1366,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
       splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
     for(let i=0;i<(attacker.purpleAkaneOrders??0);i++)attackActions.push({location:botActionLocation(p,attacker),label:"共鳴・山札の上を並べ替える",run:next=>autoRuleReorderTop(p,next,true)});
-    if(rrgAlly(attacker))for(const ally of stellaStage(p))if(ally!==attacker&&rrgIs(ally,10))attackActions.push(...botTriggeredActions(p,ally,"own_other_attack"));
+    if(rrgAlly(attacker))for(const ally of stellaStage(p))if(ally!==attacker&&rrgIs(ally,32))attackActions.push(...botTriggeredActions(p,ally,"own_other_attack"));
     if(purpleAlly(attacker))attackActions.push(...purpleOthers(p,attacker).flatMap(card=>botTriggeredActions(p,card,"own_other_attack")));
     attackActions.push(...navelAttackGifts(p,attacker),...prdAttackGifts(p,attacker,context));
     for(let i=0;i<(attacker.navelDoubleGrants??0);i++)attackActions.push({
@@ -2226,7 +2225,6 @@ function resolveBrainstorm(p,source,brainstorm,done){
 function finishBrainstorm(p,source,{stock,reveal,salvage,traits,lookEach,requiredTrigger,extraRecovery,sameOs,lookDiscardEach,onceIfHit,searchEach,searchTrait,sortThenSalvage},resting,done){
   const board=players[p];
   autoRulePay(p,stock);
-  rrgRecordActivation(p);
   for(const card of resting)card.orientation=90;
   const revealed=[],drawn=[];
   const finishActivation=done;

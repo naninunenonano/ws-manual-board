@@ -18,6 +18,7 @@ const CardCatalog = (() => {
 
   function deckCopyRule(number){
     const id=normalizeNumber(number);
+    if(id.startsWith("RRG/S01-"))return {key:baseNumber(id),max:4};
     const azl=id.match(/^AZL\/(S102|S119|S139)-([TP]?\d{2,3})[A-Z]*$/);
     if(azl){
       // Box bonus CX 141–158 and the Vol.2 AGR share their originals' copy limits.
@@ -243,7 +244,7 @@ const CardCatalog = (() => {
     if (!id) return undefined;
     const base=baseNumber(id);
     return cards.find(card=>cardNumbers(card).includes(id))
-      ?? (base!==id ? cards.find(card=>cardNumbers(card).includes(base)) : undefined);
+      ?? (base!==id&&!id.startsWith("RRG/") ? cards.find(card=>cardNumbers(card).includes(base)) : undefined);
   }
 
   function sameCardNumber(left,right,find) {
