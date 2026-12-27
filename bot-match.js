@@ -426,7 +426,7 @@ function botMarkerAbility(card,timing){
   return botDefinition(card)?.effects?.find(effect=>effect.timing===timing);
 }
 function botMarkerExitZone(marker){
-  return match?.bot&&botMarkerAbility(marker.card,"leave_marker")?"memory":"waiting";
+  return (match?.bot||marker.card.id?.startsWith("RRG/"))&&botMarkerAbility(marker.card,"leave_marker")?"memory":"waiting";
 }
 function botResolveRecall(p,entrant,done){
   const board=players[p];
@@ -454,7 +454,7 @@ function botActionLocation(p,card){
   if(!card)return "";
   const board=players[p];
   const slot=stellaStageSlot(board,card);
-  if(slot)return labels[slot];
+  if(slot)return labels[slot]+rrgMarkerLabel(card);
   for(const zone of ["waiting","memory","clock","level","cx","stock","hand"]){
     const index=board[zone].findIndex(entry=>entry.uid===card.uid);
     if(index>=0)return labels[zone]+(zone==="cx"?"":" "+(index+1)+"枚目");
@@ -503,7 +503,8 @@ function botStageEntry(p,card,from,done){
   if(from==="waiting"&&card.prdYuniFromChieru)actions.push(...botTriggeredActions(p,card,"prd_chieru_entry"));
   if(botDefinition(card)?.type==="character"&&!card.markers?.length&&
     players[p].memory.some(entry=>botMarkerAbility(entry,"own_character_enter_stage"))){
-    actions.push({location:labels.memory,label:"回想・マーカーを置く",run:next=>botResolveRecall(p,card,next)});
+    if(players[p].memory.some(c=>c.id.startsWith("RRG/")&&stellaRecallCard(c)))actions.push(...rrgRecallActions(p,card));
+    else actions.push({location:labels.memory,label:"回想・マーカーを置く",run:next=>botResolveRecall(p,card,next)});
   }
   botResolveTriggered(p,actions,done);
 }
@@ -517,7 +518,7 @@ function botAttackTriggeredActions(p,attacker,context={}){
   }));
 
   const board=players[p];
-  const actions=[...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker),...gbfAngelMarkers(p,attacker)];
+  const actions=[...rrgAttackGifts(p,attacker),...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker),...gbfAngelMarkers(p,attacker)];
   const firstStageCount=sfnActive(attacker,"oshiFirstStage")?attacker.oshiFirstStageCount:0;
   delete attacker.oshiFirstStageCount;
   delete attacker.frierenUntil?.oshiFirstStage;
@@ -889,7 +890,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done,icons=botTriggerIcons(p
       botResolveTriggered(p,frieren,done);return;
     }
     const actions=source?botTriggeredActions(p,source,"on_own_climax_trigger",{triggerClimax:true,trigger}):[];
-    actions.push(...cpkTriggerActions(p,source),...purpleTriggerActions(p,source,trigger),...autoRuleBoardActions(p,"on_palette_cx_trigger"));
+    actions.push(...players[p].memory.filter(c=>rrgIs(c,39)).flatMap(c=>botTriggeredActions(p,c,"rrg_memory_trigger")),...cpkTriggerActions(p,source),...purpleTriggerActions(p,source,trigger),...autoRuleBoardActions(p,"on_palette_cx_trigger"));
     if(source&&sfnActive(source,"elderSisterTrigger"))actions.push({
       location:botActionLocation(p,source),label:"年上のお姉さん・トリガー時の能力",
       run:next=>botStockAndLootTrigger(p,next)
@@ -1548,6 +1549,7 @@ function botDefinitionForAbilities(card,p=side){
   const paletteGranted=paletteHasSanaAbility(p,card)?[paletteSanaGrantedAbility]:[];
   return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
     oshiTournamentAbilityReady(p,card,ability.id)&&oshiRareMainReady(p,card,ability.id)&&stellaCanActivate(p,card,ability)&&
+    rrgReady(p,card,ability.id)&&
     (!rrgIs(card,51)||card.orientation===0&&(ability.brainstorm?players[p].stock.length>0:rrgOthers(p,card)>=4))&&
     (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
     paletteRareActivationReady(p,card,ability.id)&&cpkActivationReady(p,card,ability.id)&&
@@ -1643,6 +1645,7 @@ function openBotAbility(){
   setRuleModal(false);
   for(const ability of abilities)deckButton(body,ability.category??ability.id,()=>{
     closeResolution();
+    if(ability.id?.startsWith("green-")){runBotActivatedAbility(done=>rrgActivate(p,card,done));return}
     if(ability.id==="rrg-2-3"){runBotActivatedAbility(done=>rrgLoot(p,card,done));return}
     if(ability.brainstorm){activateBrainstorm(p,card,ability.brainstorm);return}
     if(ability.id==="replace-with-natsuka"){runBotActivatedAbility(done=>botReplaceWithNatsuka(p,card,done));return}

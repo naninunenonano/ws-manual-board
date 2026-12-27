@@ -673,16 +673,109 @@
       ],
       "variantRarities": {
         "RRG/S01-026": "RR",
-        "RRG/S01-026S": "SR"
+        "RRG/S01-026S": "SR",
+        "RRG/S01-026SP": "SP"
       },
       "variants": [
         "RRG/S01-026",
-        "RRG/S01-026S"
+        "RRG/S01-026S",
+        "RRG/S01-026SP"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-027",
+      "name": "“記憶の果てに”律",
+      "color": "緑",
+      "rarity": "RR",
+      "stats": {
+        "level": 3,
+        "cost": 2,
+        "power": 8500,
+        "soul": 2
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "王族"
+      ],
+      "sourceText": "【永】このカードの下のマーカーの「“色褪せない想い”詩音」が3枚以上なら、あなたの《共鳴者》のキャラすべてに、パワーを＋1500。\n【自】手札から登場した時、自分の控え室と思い出の「“色褪せない想い”詩音」を合計4枚まで、このカードの下に表向きのマーカーとして置く。\n【自】アタック時、このカードの下のマーカーの「“色褪せない想い”詩音」が4枚なら、1枚引き、手札の自分のレベル以下のキャラを1枚まで舞台の空いている枠に置く。\n【自】このカードのアタックの終わりに、このカードのマーカーを3枚まで選び、他の自分の「“記憶の果てに”律」1枚の下に表向きのマーカーとして置く。\n【自】【CXコンボ】アタック時、CX置場に「君の声が響く限り」があるなら、そのターン中、このカードのパワーを＋2000し、次の2つの効果のうち1つを選んで行う。\n『［② 手札を1枚控え室に置く］あなたはコストを払ってよい。そうしたら、自分の山札の下から1枚を公開し、山札の上か下か控え室に置く。そのカードのレベルが2以下なら、相手に1ダメージを与える。そのカードのレベルが3なら、相手に2ダメージを与え、自分の山札の上から1枚までを手札に加え、山札の上から1枚までをストック置場に置き、山札の上からX枚を控え室に置く。Xはあなたが宣言した数に等しい。（CXのレベルは0。ダメージキャンセルは発生する）』\n『あなたのアンコールステップの始めに、残響の継承を発動する。』\n【リプレイ】残響の継承　自分の緑のキャラの『あなたのアンコールステップの始めに』で始まる【自】を1つ選び、選んだ【自】を持つキャラの【自】としてプレイする。",
+      "abilityText": [
+        "【永】このカードの下のマーカーの「“色褪せない想い”詩音」が3枚以上なら、あなたの《共鳴者》のキャラすべてに、パワーを＋1500。",
+        "【自】手札から登場した時、自分の控え室と思い出の「“色褪せない想い”詩音」を合計4枚まで、このカードの下に表向きのマーカーとして置く。",
+        "【自】アタック時、このカードの下のマーカーの「“色褪せない想い”詩音」が4枚なら、1枚引き、手札の自分のレベル以下のキャラを1枚まで舞台の空いている枠に置く。",
+        "【自】このカードのアタックの終わりに、このカードのマーカーを3枚まで選び、他の自分の「“記憶の果てに”律」1枚の下に表向きのマーカーとして置く。",
+        "【自】【CXコンボ】アタック時、CX置場に「君の声が響く限り」があるなら、そのターン中、このカードのパワーを＋2000し、次の2つの効果のうち1つを選んで行う。",
+        "『［② 手札を1枚控え室に置く］あなたはコストを払ってよい。そうしたら、自分の山札の下から1枚を公開し、山札の上か下か控え室に置く。そのカードのレベルが2以下なら、相手に1ダメージを与える。そのカードのレベルが3なら、相手に2ダメージを与え、自分の山札の上から1枚までを手札に加え、山札の上から1枚までをストック置場に置き、山札の上からX枚を控え室に置く。Xはあなたが宣言した数に等しい。（CXのレベルは0。ダメージキャンセルは発生する）』",
+        "『あなたのアンコールステップの始めに、残響の継承を発動する。』",
+        "【リプレイ】残響の継承　自分の緑のキャラの『あなたのアンコールステップの始めに』で始まる【自】を1つ選び、選んだ【自】を持つキャラの【自】としてプレイする。"
+      ],
+      "effects": [
+        {
+          "id": "green-27-0",
+          "category": "全体強化",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-27-1",
+          "category": "詩音をマーカーに",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-27-2",
+          "category": "4枚でドローと展開",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-27-3",
+          "category": "マーカー移動",
+          "type": "auto",
+          "timing": "on_attack_end",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-27-4",
+          "category": "君の声が響く限り",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "preferredCx": "RRG/S01-047",
+      "relatedClimaxes": [
+        "RRG/S01-047"
+      ],
+      "variantRarities": {
+        "RRG/S01-027": "RR",
+        "RRG/S01-027S": "SR"
+      },
+      "variants": [
+        "RRG/S01-027",
+        "RRG/S01-027S"
       ]
     },
     {
       "type": "character",
-      "cardNumber": "RRG/S01-027",
+      "cardNumber": "RRG/S01-028",
       "name": "“戴冠の刻”律",
       "color": "緑",
       "rarity": "RR",
@@ -736,14 +829,12 @@
         }
       ],
       "variantRarities": {
-        "RRG/S01-027": "RR",
-        "RRG/S01-027S": "SR",
-        "RRG/S01-027SP": "SP"
+        "RRG/S01-028": "RR",
+        "RRG/S01-028S": "SR"
       },
       "variants": [
-        "RRG/S01-027",
-        "RRG/S01-027S",
-        "RRG/S01-027SP"
+        "RRG/S01-028",
+        "RRG/S01-028S"
       ]
     },
     {
@@ -791,16 +882,18 @@
       ],
       "variantRarities": {
         "RRG/S01-029": "R",
-        "RRG/S01-029S": "SR"
+        "RRG/S01-029S": "SR",
+        "RRG/S01-029SP": "SP"
       },
       "variants": [
         "RRG/S01-029",
-        "RRG/S01-029S"
+        "RRG/S01-029S",
+        "RRG/S01-029SP"
       ]
     },
     {
       "type": "character",
-      "cardNumber": "RRG/S01-031",
+      "cardNumber": "RRG/S01-030",
       "name": "“女神の微笑み”陽菜",
       "color": "緑",
       "rarity": "R",
@@ -852,19 +945,73 @@
         }
       ],
       "relatedClimaxes": [
-        "RRG/S01-047"
+        "RRG/S01-048"
+      ],
+      "variantRarities": {
+        "RRG/S01-030": "R",
+        "RRG/S01-030S": "SR",
+        "RRG/S01-030SP": "SP"
+      },
+      "variants": [
+        "RRG/S01-030",
+        "RRG/S01-030S",
+        "RRG/S01-030SP"
+      ],
+      "preferredCx": "RRG/S01-048"
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-031",
+      "name": "“もう一度、君と”陽菜",
+      "color": "緑",
+      "rarity": "R",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 3000,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "花"
+      ],
+      "sourceText": "【永】あなたのターン中、このカードの下にマーカーがあるなら、このカードのパワーを＋3000。\n【自】［①］手札から登場した時、コストを払ってよい。払ったら、控え室のコスト0以下の《共鳴者》のキャラを1枚まで舞台の好きな枠に置き、控え室の「“あの日の約束”陽菜」を1枚までこのカードの下にマーカーとして表向きに置く。ターンの終わりに、この効果で舞台に置かれたキャラを控え室に置く。",
+      "abilityText": [
+        "【永】あなたのターン中、このカードの下にマーカーがあるなら、このカードのパワーを＋3000。",
+        "【自】［①］手札から登場した時、コストを払ってよい。払ったら、控え室のコスト0以下の《共鳴者》のキャラを1枚まで舞台の好きな枠に置き、控え室の「“あの日の約束”陽菜」を1枚までこのカードの下にマーカーとして表向きに置く。ターンの終わりに、この効果で舞台に置かれたキャラを控え室に置く。"
+      ],
+      "effects": [
+        {
+          "id": "green-31-0",
+          "category": "マーカー強化",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-31-1",
+          "category": "共鳴者を登場",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
       ],
       "variantRarities": {
         "RRG/S01-031": "R",
-        "RRG/S01-031S": "SR",
-        "RRG/S01-031SP": "SP"
+        "RRG/S01-031S": "SR"
       },
       "variants": [
         "RRG/S01-031",
-        "RRG/S01-031S",
-        "RRG/S01-031SP"
-      ],
-      "preferredCx": "RRG/S01-047"
+        "RRG/S01-031S"
+      ]
     },
     {
       "type": "character",
@@ -916,6 +1063,662 @@
       "variants": [
         "RRG/S01-032",
         "RRG/S01-032S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-033",
+      "name": "“色褪せない想い”詩音",
+      "color": "緑",
+      "rarity": "R",
+      "stats": {
+        "level": 2,
+        "cost": 0,
+        "power": 4000,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【永】回想\n【永】記憶　思い出置場にこのカードがあるなら、あなたが各ターン最初に手札からプレイする「“記憶の果てに”律」のコストを－1。\n【永】マーカー置場にこのカードがあるなら、このマーカーを持つキャラのパワーを＋500し、次の能力を与える。『【自】このカードがアタックした時、自分の山札の上から1枚までをストック置場に置く。』\n【起】［① このカードを思い出にする］自分の控え室の《共鳴者》のキャラを1枚選び、山札の下に置く。そうしたら、自分の控え室の、そのカードと同じレベルの《共鳴者》のキャラを1枚まで選び、手札に戻す。",
+      "abilityText": [
+        "【永】回想",
+        "【永】記憶　思い出置場にこのカードがあるなら、あなたが各ターン最初に手札からプレイする「“記憶の果てに”律」のコストを－1。",
+        "【永】マーカー置場にこのカードがあるなら、このマーカーを持つキャラのパワーを＋500し、次の能力を与える。『【自】このカードがアタックした時、自分の山札の上から1枚までをストック置場に置く。』",
+        "【起】［① このカードを思い出にする］自分の控え室の《共鳴者》のキャラを1枚選び、山札の下に置く。そうしたら、自分の控え室の、そのカードと同じレベルの《共鳴者》のキャラを1枚まで選び、手札に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "green-33-0",
+          "category": "回想",
+          "type": "auto",
+          "timing": "own_character_enter_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-33-1",
+          "category": "思い出へ",
+          "type": "auto",
+          "timing": "leave_marker",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-33-2",
+          "category": "記憶・コスト軽減",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-33-3",
+          "category": "マーカー強化とストック",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-33-4",
+          "category": "山下に置き同レベル回収",
+          "type": "activated",
+          "timing": "main",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-033": "R",
+        "RRG/S01-033S": "SR"
+      },
+      "variants": [
+        "RRG/S01-033",
+        "RRG/S01-033S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-034",
+      "name": "“思い出探し”奏",
+      "color": "緑",
+      "rarity": "U",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【永】あなたのキャラすべてが《共鳴者》なら、このカードのパワーを＋3000。\n【自】手札から登場した時、自分の山札を上から3枚まで見て、『回想』を持つキャラかイベントを1枚まで選んで相手に見せ、手札に加え、残りを控え室に置く。手札に加えたなら、自分の手札を1枚選び、控え室に置く。",
+      "abilityText": [
+        "【永】あなたのキャラすべてが《共鳴者》なら、このカードのパワーを＋3000。",
+        "【自】手札から登場した時、自分の山札を上から3枚まで見て、『回想』を持つキャラかイベントを1枚まで選んで相手に見せ、手札に加え、残りを控え室に置く。手札に加えたなら、自分の手札を1枚選び、控え室に置く。"
+      ],
+      "effects": [
+        {
+          "id": "green-34-0",
+          "category": "全員共鳴者",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-34-1",
+          "category": "回想かイベントを探す",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-034": "U",
+        "RRG/S01-034S": "SR"
+      },
+      "variants": [
+        "RRG/S01-034",
+        "RRG/S01-034S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-035",
+      "name": "“あの日の約束”陽菜",
+      "color": "緑",
+      "rarity": "U",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "花"
+      ],
+      "sourceText": "【起】［手札を1枚控え室に置き、スタンドしているこのカードを控え室に置く］自分の控え室のレベル1以上のキャラを1枚選び、手札に戻し、自分の思い出とマーカー置場のカードの合計が2枚以下なら、控え室の「“あの日の約束”陽菜」を1枚まで選び、思い出にする。\n【永】回想\n【永】マーカー置場にこのカードがあるなら、自分のターン中、このマーカーを持つ舞台の《共鳴者》のキャラのパワーを＋1000。",
+      "abilityText": [
+        "【起】［手札を1枚控え室に置き、スタンドしているこのカードを控え室に置く］自分の控え室のレベル1以上のキャラを1枚選び、手札に戻し、自分の思い出とマーカー置場のカードの合計が2枚以下なら、控え室の「“あの日の約束”陽菜」を1枚まで選び、思い出にする。",
+        "【永】回想",
+        "【永】マーカー置場にこのカードがあるなら、自分のターン中、このマーカーを持つ舞台の《共鳴者》のキャラのパワーを＋1000。"
+      ],
+      "effects": [
+        {
+          "id": "green-35-0",
+          "category": "回想",
+          "type": "auto",
+          "timing": "own_character_enter_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-35-1",
+          "category": "思い出へ",
+          "type": "auto",
+          "timing": "leave_marker",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-35-2",
+          "category": "マーカー強化",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-35-3",
+          "category": "回収と思い出",
+          "type": "activated",
+          "timing": "main",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-035": "U",
+        "RRG/S01-035S": "SR"
+      },
+      "variants": [
+        "RRG/S01-035",
+        "RRG/S01-035S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-036",
+      "name": "“未熟な剣技”凛花",
+      "color": "緑",
+      "rarity": "U",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 2000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "武器"
+      ],
+      "sourceText": "【永】経験　あなたのレベル置場の《共鳴者》のキャラ1枚につき、このカードのパワーを＋2500。\n【自】【CXコンボ】［手札を1枚控え室に置き、あなたのCX置場の「この剣に誓って」を1枚控え室に置く］このカードのバトル相手がリバースした時、コストを払ってよい。払ったら、自分の山札を見て《共鳴者》のキャラを2枚まで選んで相手に見せ、手札に加え、その山札をシャッフルする。",
+      "abilityText": [
+        "【永】経験　あなたのレベル置場の《共鳴者》のキャラ1枚につき、このカードのパワーを＋2500。",
+        "【自】【CXコンボ】［手札を1枚控え室に置き、あなたのCX置場の「この剣に誓って」を1枚控え室に置く］このカードのバトル相手がリバースした時、コストを払ってよい。払ったら、自分の山札を見て《共鳴者》のキャラを2枚まで選んで相手に見せ、手札に加え、その山札をシャッフルする。"
+      ],
+      "effects": [
+        {
+          "id": "green-36-0",
+          "category": "経験",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-36-1",
+          "category": "この剣に誓って",
+          "type": "auto",
+          "timing": "on_battle_opponent_reverse",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "preferredCx": "RRG/S01-049",
+      "relatedClimaxes": [
+        "RRG/S01-049"
+      ],
+      "variantRarities": {
+        "RRG/S01-036": "U",
+        "RRG/S01-036S": "SR"
+      },
+      "variants": [
+        "RRG/S01-036",
+        "RRG/S01-036S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-037",
+      "name": "“戦場の指南役”怜央",
+      "color": "緑",
+      "rarity": "U",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 2000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "指揮"
+      ],
+      "sourceText": "【永】他の自分の「“未熟な剣技”凛花」すべてに、次の能力を与える。『【自】このカードがアタックした時、正面のキャラのレベルが2以上なら、そのターン中、このカードのパワーを＋3000。』\n【自】自分のCXフェイズの始めに、自分の《共鳴者》のキャラを1枚選び、そのターン中、パワーを＋2000。\n【起】［手札を1枚控え室に置き、このカードをレストする］自分の控え室の「“未熟な剣技”凛花」を1枚選び、手札に戻す。",
+      "abilityText": [
+        "【永】他の自分の「“未熟な剣技”凛花」すべてに、次の能力を与える。『【自】このカードがアタックした時、正面のキャラのレベルが2以上なら、そのターン中、このカードのパワーを＋3000。』",
+        "【自】自分のCXフェイズの始めに、自分の《共鳴者》のキャラを1枚選び、そのターン中、パワーを＋2000。",
+        "【起】［手札を1枚控え室に置き、このカードをレストする］自分の控え室の「“未熟な剣技”凛花」を1枚選び、手札に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "green-37-0",
+          "category": "凛花のアタック強化",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-37-1",
+          "category": "共鳴者＋2000",
+          "type": "auto",
+          "timing": "at_climax_start",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-37-2",
+          "category": "未熟な剣技を回収",
+          "type": "activated",
+          "timing": "main",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-037": "U",
+        "RRG/S01-037S": "SR"
+      },
+      "variants": [
+        "RRG/S01-037",
+        "RRG/S01-037S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-038",
+      "name": "“記憶を紡ぐ者”奏",
+      "color": "緑",
+      "rarity": "U",
+      "stats": {
+        "level": 2,
+        "cost": 1,
+        "power": 4500,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【永】自分のターン中、このカードの下にマーカーがあるなら、他の自分の《共鳴者》のキャラすべてに、パワーを＋1000。\n【永】自分のターン中、他の自分の《共鳴者》のキャラすべてに、パワーを＋1000。\n【永】このカードは相手の効果に選ばれない。\n【起】［手札を1枚控え室に置き、このカードをレストする］自分の控え室の『回想』を持つキャラを1枚選び、手札に戻す。",
+      "abilityText": [
+        "【永】自分のターン中、このカードの下にマーカーがあるなら、他の自分の《共鳴者》のキャラすべてに、パワーを＋1000。",
+        "【永】自分のターン中、他の自分の《共鳴者》のキャラすべてに、パワーを＋1000。",
+        "【永】このカードは相手の効果に選ばれない。",
+        "【起】［手札を1枚控え室に置き、このカードをレストする］自分の控え室の『回想』を持つキャラを1枚選び、手札に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "green-38-0",
+          "category": "共鳴者強化",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-38-1",
+          "category": "選択不可",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-38-2",
+          "category": "回想を回収",
+          "type": "activated",
+          "timing": "main",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "keywords": [
+        "相手の効果に選ばれない"
+      ],
+      "variantRarities": {
+        "RRG/S01-038": "U",
+        "RRG/S01-038S": "SR",
+        "RRG/S01-038SP": "SP"
+      },
+      "variants": [
+        "RRG/S01-038",
+        "RRG/S01-038S",
+        "RRG/S01-038SP"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "event",
+      "cardNumber": "RRG/S01-039",
+      "name": "記憶の残響",
+      "color": "緑",
+      "rarity": "U",
+      "stats": {
+        "level": 1,
+        "cost": 1
+      },
+      "triggers": [],
+      "traits": [],
+      "sourceText": "［あなたの舞台のキャラを1枚控え室に置く］あなたはコストを払ってよい。そうしたら、自分の山札を上から4枚まで見て、《共鳴者》のキャラかイベントを2枚まで選んで相手に見せ、1枚手札に加え、1枚ストック置場に置き、残りを控え室に置く。このカードを思い出にする。\n【自】記憶［手札のCXを1枚控え室に置く］思い出置場にこのカードがあるなら、自分のCXがトリガーした時、コストを払ってよい。払ったら、自分の控え室の《共鳴者》のキャラを1枚選び、手札に戻す。",
+      "abilityText": [
+        "［あなたの舞台のキャラを1枚控え室に置く］あなたはコストを払ってよい。そうしたら、自分の山札を上から4枚まで見て、《共鳴者》のキャラかイベントを2枚まで選んで相手に見せ、1枚手札に加え、1枚ストック置場に置き、残りを控え室に置く。このカードを思い出にする。",
+        "【自】記憶［手札のCXを1枚控え室に置く］思い出置場にこのカードがあるなら、自分のCXがトリガーした時、コストを払ってよい。払ったら、自分の控え室の《共鳴者》のキャラを1枚選び、手札に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "green-39-0",
+          "category": "記憶の残響",
+          "type": "event",
+          "timing": "event",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-39-1",
+          "category": "記憶・CXトリガー",
+          "type": "auto",
+          "timing": "rrg_memory_trigger",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "eventEffect": "green-39",
+      "variantRarities": {
+        "RRG/S01-039": "U",
+        "RRG/S01-039S": "SR"
+      },
+      "variants": [
+        "RRG/S01-039",
+        "RRG/S01-039S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-040",
+      "name": "“遠い日の旋律”詩音",
+      "color": "緑",
+      "rarity": "C",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 500,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "【自】手札から登場した時、自分の山札の上から1枚を公開する。そのカードが《共鳴者》のキャラなら手札に加え、手札を1枚選び、控え室に置く。（そうでないなら元に戻す）\n【自】このカードがリバースした時、自分の思い出とマーカー置場のカードの合計が1枚以下なら、このカードを思い出にしてよい。\n【永】回想\n【自】マーカー置場にこのカードがあるなら、このマーカーを持つ舞台の《共鳴者》のキャラがアタックした時、自分の山札の上から1枚を見て、山札の上か控え室に置く。",
+      "abilityText": [
+        "【自】手札から登場した時、自分の山札の上から1枚を公開する。そのカードが《共鳴者》のキャラなら手札に加え、手札を1枚選び、控え室に置く。（そうでないなら元に戻す）",
+        "【自】このカードがリバースした時、自分の思い出とマーカー置場のカードの合計が1枚以下なら、このカードを思い出にしてよい。",
+        "【永】回想",
+        "【自】マーカー置場にこのカードがあるなら、このマーカーを持つ舞台の《共鳴者》のキャラがアタックした時、自分の山札の上から1枚を見て、山札の上か控え室に置く。"
+      ],
+      "effects": [
+        {
+          "id": "green-40-0",
+          "category": "回想",
+          "type": "auto",
+          "timing": "own_character_enter_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-40-1",
+          "category": "思い出へ",
+          "type": "auto",
+          "timing": "leave_marker",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-40-2",
+          "category": "山上公開",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-40-3",
+          "category": "思い出へ",
+          "type": "auto",
+          "timing": "on_self_reverse",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-40-4",
+          "category": "山上確認",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-040": "C",
+        "RRG/S01-040S": "SR"
+      },
+      "variants": [
+        "RRG/S01-040",
+        "RRG/S01-040S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-041",
+      "name": "“情報収集”ニア",
+      "color": "緑",
+      "rarity": "C",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 1000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "科学"
+      ],
+      "sourceText": "【自】［手札のトリガーアイコンが宝のCXを1枚控え室に置く］このカードが手札から舞台に置かれた時か舞台から控え室に置かれた時、コストを払ってよい。払ったら、自分の山札を上から5枚まで見て、《共鳴者》のキャラを1枚まで選んで相手に見せ、手札に加え、残りを控え室に置く。\n【自】［自分のストックの上から1枚を控え室に置くか、自分の山札の上から1枚をクロック置場に置く］このカードがアタックした時、コストを払ってよい。払ったら、そのアタック中、トリガーステップにトリガーチェックを2回行う。",
+      "abilityText": [
+        "【自】［手札のトリガーアイコンが宝のCXを1枚控え室に置く］このカードが手札から舞台に置かれた時か舞台から控え室に置かれた時、コストを払ってよい。払ったら、自分の山札を上から5枚まで見て、《共鳴者》のキャラを1枚まで選んで相手に見せ、手札に加え、残りを控え室に置く。",
+        "【自】［自分のストックの上から1枚を控え室に置くか、自分の山札の上から1枚をクロック置場に置く］このカードがアタックした時、コストを払ってよい。払ったら、そのアタック中、トリガーステップにトリガーチェックを2回行う。"
+      ],
+      "effects": [
+        {
+          "id": "green-41-0",
+          "category": "宝を捨てて5枚確認",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-41-1",
+          "category": "宝を捨てて5枚確認",
+          "type": "auto",
+          "timing": "from_stage_to_waiting",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-41-2",
+          "category": "トリガー2回",
+          "type": "auto",
+          "timing": "on_attack",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-041": "C",
+        "RRG/S01-041S": "SR"
+      },
+      "variants": [
+        "RRG/S01-041",
+        "RRG/S01-041S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-042",
+      "name": "“無邪気な笑顔”奏",
+      "color": "緑",
+      "rarity": "C",
+      "stats": {
+        "level": 0,
+        "cost": 0,
+        "power": 3000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "音楽"
+      ],
+      "sourceText": "",
+      "abilityText": [],
+      "effects": [],
+      "variantRarities": {
+        "RRG/S01-042": "C",
+        "RRG/S01-042S": "SR"
+      },
+      "variants": [
+        "RRG/S01-042",
+        "RRG/S01-042S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-043",
+      "name": "“優しい眼差し”律",
+      "color": "緑",
+      "rarity": "C",
+      "stats": {
+        "level": 1,
+        "cost": 0,
+        "power": 3000,
+        "soul": 1
+      },
+      "triggers": [],
+      "traits": [
+        "共鳴者",
+        "王族"
+      ],
+      "sourceText": "【自】このカードが手札から舞台に置かれた時、自分の控え室の「“無邪気な笑顔”奏」を1枚選び、ストック置場に置いてよい。",
+      "abilityText": [
+        "【自】このカードが手札から舞台に置かれた時、自分の控え室の「“無邪気な笑顔”奏」を1枚選び、ストック置場に置いてよい。"
+      ],
+      "effects": [
+        {
+          "id": "green-43-0",
+          "category": "無邪気な笑顔をストックへ",
+          "type": "auto",
+          "timing": "from_hand_to_stage",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-043": "C",
+        "RRG/S01-043S": "SR"
+      },
+      "variants": [
+        "RRG/S01-043",
+        "RRG/S01-043S"
       ]
     },
     {
@@ -977,8 +1780,175 @@
       ]
     },
     {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-045",
+      "name": "“反撃の狼煙”怜央",
+      "color": "緑",
+      "rarity": "C",
+      "stats": {
+        "level": 2,
+        "cost": 1,
+        "power": 6000,
+        "soul": 1
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "指揮"
+      ],
+      "sourceText": "【永】他の自分の《共鳴者》のキャラ1枚につき、このカードのパワーを＋1000。\n【自】【CXコンボ】自分のCX置場に「逆転への一手」が置かれた時、前列にこのカードがいるなら、自分の控え室の《共鳴者》のキャラを1枚まで選び、手札に戻し、そのターン中、このカードは次の能力を得る。『【自】この能力は1ターンにつき1回まで発動する。このカードの与えたダメージがキャンセルされた時、このカードの下にマーカーがあるなら、自分の控え室の《共鳴者》のキャラを2枚まで選び、ストック置場に好きな順番で置く。』",
+      "abilityText": [
+        "【永】他の自分の《共鳴者》のキャラ1枚につき、このカードのパワーを＋1000。",
+        "【自】【CXコンボ】自分のCX置場に「逆転への一手」が置かれた時、前列にこのカードがいるなら、自分の控え室の《共鳴者》のキャラを1枚まで選び、手札に戻し、そのターン中、このカードは次の能力を得る。『【自】この能力は1ターンにつき1回まで発動する。このカードの与えたダメージがキャンセルされた時、このカードの下にマーカーがあるなら、自分の控え室の《共鳴者》のキャラを2枚まで選び、ストック置場に好きな順番で置く。』"
+      ],
+      "effects": [
+        {
+          "id": "green-45-0",
+          "category": "共鳴者強化",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-45-1",
+          "category": "逆転への一手",
+          "type": "auto",
+          "timing": "own_cx_placed",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "preferredCx": "RRG/S01-050",
+      "relatedClimaxes": [
+        "RRG/S01-050"
+      ],
+      "variantRarities": {
+        "RRG/S01-045": "C",
+        "RRG/S01-045S": "SR"
+      },
+      "variants": [
+        "RRG/S01-045",
+        "RRG/S01-045S"
+      ]
+    },
+    {
+      "title": "オリジナル2",
+      "type": "character",
+      "cardNumber": "RRG/S01-046",
+      "name": "“守り抜く意志”凛花",
+      "color": "緑",
+      "rarity": "C",
+      "stats": {
+        "level": 3,
+        "cost": 2,
+        "power": 6500,
+        "soul": 2
+      },
+      "triggers": [
+        "ソウル"
+      ],
+      "traits": [
+        "共鳴者",
+        "武器"
+      ],
+      "sourceText": "【永】記憶　自分の思い出とマーカー置場のカードの合計が3枚以上なら、手札のこのカードのレベルを－1。\n【永】このカードの下にマーカーがあるなら、このカードのパワーを＋5000。\n【自】［手札を1枚控え室に置く］このカードのバトル相手がリバースした時、このカードが手札から舞台に置かれたターン中なら、コストを払ってよい。払ったら、自分のクロック置場のキャラを1枚選び、手札に戻す。",
+      "abilityText": [
+        "【永】記憶　自分の思い出とマーカー置場のカードの合計が3枚以上なら、手札のこのカードのレベルを－1。",
+        "【永】このカードの下にマーカーがあるなら、このカードのパワーを＋5000。",
+        "【自】［手札を1枚控え室に置く］このカードのバトル相手がリバースした時、このカードが手札から舞台に置かれたターン中なら、コストを払ってよい。払ったら、自分のクロック置場のキャラを1枚選び、手札に戻す。"
+      ],
+      "effects": [
+        {
+          "id": "green-46-0",
+          "category": "早出し",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-46-1",
+          "category": "マーカー強化",
+          "type": "continuous",
+          "timing": "on_stage",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": null
+        },
+        {
+          "id": "green-46-2",
+          "category": "クロック回収",
+          "type": "auto",
+          "timing": "on_battle_opponent_reverse",
+          "optional": true,
+          "implementationStatus": "implemented",
+          "steps": null
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-046": "C",
+        "RRG/S01-046S": "SR"
+      },
+      "variants": [
+        "RRG/S01-046",
+        "RRG/S01-046S"
+      ]
+    },
+    {
       "type": "climax",
       "cardNumber": "RRG/S01-047",
+      "name": "君の声が響く限り",
+      "color": "緑",
+      "rarity": "CR",
+      "stats": {},
+      "triggers": [
+        "トレジャー"
+      ],
+      "traits": [],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "green-47-cx",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-047": "CR",
+        "RRG/S01-047R": "RRR"
+      },
+      "variants": [
+        "RRG/S01-047",
+        "RRG/S01-047R"
+      ]
+    },
+    {
+      "type": "climax",
+      "cardNumber": "RRG/S01-048",
       "name": "いつか花開く未来",
       "color": "緑",
       "rarity": "CR",
@@ -1013,12 +1983,102 @@
         }
       ],
       "variantRarities": {
-        "RRG/S01-047": "CR",
-        "RRG/S01-047R": "RRR"
+        "RRG/S01-048": "CR",
+        "RRG/S01-048R": "RRR"
       },
       "variants": [
-        "RRG/S01-047",
-        "RRG/S01-047R"
+        "RRG/S01-048",
+        "RRG/S01-048R"
+      ]
+    },
+    {
+      "type": "climax",
+      "cardNumber": "RRG/S01-049",
+      "name": "この剣に誓って",
+      "color": "緑",
+      "rarity": "CR",
+      "stats": {},
+      "triggers": [
+        "トレジャー"
+      ],
+      "traits": [],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "green-49-cx",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-049": "CR",
+        "RRG/S01-049R": "RRR"
+      },
+      "variants": [
+        "RRG/S01-049",
+        "RRG/S01-049R"
+      ]
+    },
+    {
+      "type": "climax",
+      "cardNumber": "RRG/S01-050",
+      "name": "逆転への一手",
+      "color": "緑",
+      "rarity": "CR",
+      "stats": {},
+      "triggers": [
+        "トレジャー"
+      ],
+      "traits": [],
+      "sourceText": "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。",
+      "title": "オリジナル2",
+      "abilityText": [
+        "【永】あなたのキャラすべてに、パワーを＋1000し、ソウルを＋1。"
+      ],
+      "effects": [
+        {
+          "id": "green-50-cx",
+          "category": "味方全体にパワー＋1000、ソウル＋1",
+          "type": "continuous",
+          "timing": "while_in_cx",
+          "optional": false,
+          "implementationStatus": "implemented",
+          "steps": [
+            {
+              "handler": "continuousCxBuff",
+              "params": {
+                "side": "self",
+                "power": 1000,
+                "soul": 1
+              }
+            }
+          ]
+        }
+      ],
+      "variantRarities": {
+        "RRG/S01-050": "CR",
+        "RRG/S01-050R": "RRR"
+      },
+      "variants": [
+        "RRG/S01-050",
+        "RRG/S01-050R"
       ]
     },
     {

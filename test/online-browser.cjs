@@ -61,6 +61,12 @@ async function main() {
       const fixture={id:"fixture-"+user,deck:{title,list:Array.from({length:13},(_,n)=>({
         card_number:title+"-"+n,num:n===12?2:4,cx:n<2
       }))}};
+      if(title==="HOST"){
+        fixture.deck.rrgVersion=4;
+        fixture.deck.list.forEach((row,i)=>{
+          row.card_number="RRG/S01-"+["047R","050R","026SP","027S","028S","029SP","030SP","031S","032S","033S","036S","038SP","045S"][i];
+        });
+      }
       if(!localStorage.getItem("ws-manual-deck-library-v1"))localStorage.setItem("ws-manual-deck-library-v1",JSON.stringify([fixture]));
       const client={
         auth:{getSession:async()=>({data:{session:{user:{id:user}}}})},
@@ -115,7 +121,8 @@ async function main() {
     assert.equal(await b.locator("#mulliganCards .mulligan-choice").count(),5);
     assert.equal(await b.evaluate(()=>players[side].hand.every(card=>card.id.startsWith("STS/"))),true);
     assert.equal(await b.evaluate(()=>match.decks[side].cards.find(card=>card.id==="STS/W140-004").num),4);
-    assert.doesNotMatch(await b.locator("#mulliganCards").innerText(),/HOST/);
+    assert.doesNotMatch(await b.locator("#mulliganCards").innerText(),/HOST|RRG\/S01/);
+    assert.equal(await a.evaluate(()=>players[side].hand.every(card=>card.id.startsWith("RRG/S01-"))),true);
     await $(a,"confirmMulligan").click();
     await a.getByText(/相手のマリガンを待っています/).first().waitFor();
     await $(b,"onlineMulliganReconnect").click();
@@ -185,7 +192,7 @@ async function main() {
     await $(b,"close").tap();
     const clockCard=clockA.locator('[data-clock-index="0"]');
     await clockCard.tap();
-    await a.locator("#dialogBody").getByRole("button",{name:/クロック 1枚目 /}).tap();
+    await a.locator("#dialogBody").getByRole("button",{name:/クロック 1枚目 /}).tap({position:{x:10,y:10}});
     await clockA.locator('[data-clock-index="0"][aria-pressed="true"]').waitFor();
     await clockA.getByRole("button",{name:"移動先",exact:true}).tap();
     await a.locator("#dialogBody select").first().selectOption("hand");

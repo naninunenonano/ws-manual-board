@@ -419,6 +419,7 @@ function autoRuleHandLevel(p,card,definition){
   const rareEarly=oshiIs(card,"S107-043")&&new Set(board.memory.filter(entry=>entry.faceUp).map(stellaName)).size>=3||
     oshiIs(card,"S133-036")&&board.memory.length>=4;
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
+  if(rrgIs(card,46)&&stellaMemoryTotal(p)>=3)return level-1;
   if(rrgIs(card,7)&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
   if(cpkIs(card,"24")&&stellaStage(p).filter(cpkAlly).length>=4)return Math.max(0,level-1);
   if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
@@ -472,6 +473,8 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
 }
 function autoRulePlayCost(p,definition){
   if(definition.type==="climax")return 0;
+  if(definition.cardNumber==="RRG/S01-027"&&!match.bot.uses[rrgDiscountKey(p)])
+    return Math.max(0,definition.stats.cost-players[p].memory.filter(a=>a.faceUp&&rrgIs(a,33)).length);
   const discount=definition.cardNumber==="OS10/R10-071"?"063":definition.cardNumber==="OS10/R10-072"?"067":null;
   if(discount)return Math.max(0,definition.stats.cost-stellaStage(p).filter(c=>navelIs(c,discount)).length);
   if(frierenIs({id:definition.cardNumber},"S128-003")&&!match.bot.uses["frieren-himmel-played:"+p])
@@ -507,6 +510,7 @@ function autoRulePlace(p,uid,zone,confirmedOccupant){
 }
 function autoRuleResolvePlay(p,index,zone,done){
   const board=players[p],card=board.hand[index],cost=autoRulePlayCost(p,botDefinition(card));
+  if(rrgIs(card,27))match.bot.uses[rrgDiscountKey(p)]=true;
   if(frierenIs(card,"S128-003"))match.bot.uses["frieren-himmel-played:"+p]=true;
   autoRulePay(p,cost);
   if(board[zone].length)botMove(board,zone,0,"waiting");
@@ -523,6 +527,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.eventEffect==="green-39")return rrgEvent;
   if(Object.hasOwn(cpkEvents,definition?.eventEffect))return cpkEvents[definition.eventEffect];
   if(Object.hasOwn(paletteEvents,definition?.eventEffect))return paletteEvents[definition.eventEffect];
   if(definition?.eventEffect==="org-luminalia")return autoRuleLuminalia;
@@ -629,7 +634,7 @@ function autoRuleBoardActions(p,timing){
   if(timing==="at_draw_start")actions.push(...purpleDrawStart(p),...paletteTinaDrawActions(p));
   if(timing==="at_encore_start")actions.push(...cpkReturnActions(p),...navelEncStart(p),...sakuraEncoreActions(p),...paletteYuriEncoreActions(p));
   if(timing==="at_encore_start"&&p===match.turn.player)actions.push(
-    ...players[p].waiting.flatMap(card=>botTriggeredActions(p,card,"waiting_own_encore_start")));
+    ...rrgReplays(p),...players[p].waiting.flatMap(card=>botTriggeredActions(p,card,"waiting_own_encore_start")));
   if(timing==="at_opponent_draw_start"){
     const center=players[p].front1.at(-1);
     const sources=stellaStage(p).filter(card=>card!==center&&oshiIs(card,"S121-031"));
@@ -1232,6 +1237,9 @@ function autoRuleCeliaCancelActions(owner,source){
 function autoRuleResolveShots(source,result,done){
   const owner=source?players.findIndex((_,p)=>stellaStage(p).some(card=>card.uid===source.uid)):-1;
   const attacker=owner<0?null:stellaStage(owner).find(card=>card.uid===source.uid);
+  if(result.cancelled&&rrgIs(attacker,45)&&attacker.markers?.length&&sfnActive(attacker,"greenCancel")&&!sfnActive(attacker,"greenSpent")){
+    rrgCanceled(owner,attacker,()=>autoRuleResolveShots(source,result,done));return;
+  }
   if(result.cancelled&&rrgIs(attacker,7)&&attacker.stellaEntryTurn===match.turn.number&&!sfnActive(attacker,"rrgBurn")){
     sfnApply(attacker,"rrgBurn");
     rrgBurn(owner,attacker,()=>autoRuleResolveShots(source,result,done));return;
