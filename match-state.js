@@ -125,9 +125,9 @@ function restoreMatch() {
   if (raw === null) return;
   try {
     let snapshot = JSON.parse(raw);
-    if(raw.includes("RRG/")&&snapshot.decks?.some(d=>d.rrgVersion!==3&&d.cards?.some(c=>c.id?.startsWith("RRG/")))){
+    if(raw.includes("RRG/")&&snapshot.decks?.some(d=>d.rrgVersion!==4&&d.cards?.some(c=>c.id?.startsWith("RRG/")))){
       try{
-        const backup=matchStorageKey+"-before-rrg-v3";
+        const backup=matchStorageKey+(snapshot.decks.some(d=>d.rrgVersion===3)?"-before-rrg-v4":"-before-rrg-v3");
         if(!localStorage.getItem(backup))localStorage.setItem(backup,raw);
         snapshot=rrgRestore(snapshot);
         if(!validMatch(snapshot))throw Error("対戦のカード構成を確認してください");

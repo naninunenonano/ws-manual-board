@@ -18,7 +18,7 @@
   }
   async function classify(deck){
     deck=rrgPlayable(deck);
-    const results=await Promise.all(deck.cards.map(async card=>({id:card.id,num:card.num,cx:typeof card.cx==="boolean"?card.cx:await detectLandscape(card.id)})));
+    const results=await Promise.all(deck.cards.map(async card=>({...card,cx:typeof card.cx==="boolean"?card.cx:await detectLandscape(card.id)})));
     return {...deck,cards:results};
   }
   function cxCount(deck){return deck.cards.reduce((n,c)=>n+(c.cx===true?c.num:0),0)}
@@ -97,7 +97,15 @@
     $("deckRegistrationTitle").textContent=item?"登録デッキの編集":"新規デッキ登録";
     $("applyDeck").textContent=item?"選択デッキを更新":"新しいデッキとして保存";
   }
-  function normalize(v){return parse({title:v.title,rrgVersion:v.rrgVersion,list:Array.isArray(v.list)?v.list:v.cards.map(c=>({card_number:c.id,num:c.num,cx:c.cx}))})}
+  function deckRow(c){
+    const row={card_number:c.id,num:c.num,cx:c.cx};
+    if(c.id.startsWith("RRG/")&&c.name)row.name=c.name;
+    return row;
+  }
+  function savedData(deck,title=deck.title){
+    return {title,...(deck.rrgVersion?{rrgVersion:deck.rrgVersion}:{}),list:deck.cards.map(deckRow)};
+  }
+  function normalize(v){return parse({title:v.title,rrgVersion:v.rrgVersion,list:Array.isArray(v.list)?v.list:v.cards.map(deckRow)})}
   function migrate(){
     const list=readLibrary(), migrated=[];
     for(const p of [0,1]){
@@ -107,7 +115,7 @@
       try{deck=normalize(JSON.parse(raw))}
       catch(e){message("プレイヤー"+(p+1)+"の旧デッキを読み込めません。元データは保持されています");continue}
       const id="legacy-"+p;
-      if(!list.some(item=>item.id===id))list.push({id,deck:{title:deck.title,list:deck.cards.map(c=>({card_number:c.id,num:c.num,cx:c.cx}))}});
+      if(!list.some(item=>item.id===id))list.push({id,deck:savedData(deck)});
       migrated.push({p,id});
     }
     if(!migrated.length)return;
@@ -183,7 +191,7 @@
     const deck=rrgPlayable(normalize(input));
     if(!cxReady(deck))throw Error("CXを8枚に確定してください");
     const list=readLibrary();
-    const id=insertDeck(list,{title:deck.title,list:deck.cards.map(c=>({card_number:c.id,num:c.num,cx:c.cx}))});
+    const id=insertDeck(list,savedData(deck));
     try{writeLibrary(list)}catch{throw Error("端末にデッキを保存できません。保存容量を確認してください。")}
     updateSavedStatus();
     syncSavedDecks();
@@ -202,7 +210,7 @@
         message("編集中にデッキが変更されました。選択し直してください");
         return;
       }
-      const data={title,list:deck.cards.map(c=>({card_number:c.id,num:c.num,cx:c.cx}))};
+      const data=savedData(deck,title);
       if(editing){
         const meta=editing.cloud;
         list[index]={...editing,deck:data,...(meta?{cloud:{...meta,dirty:meta.revision?"update":"insert"}}:{})};
@@ -281,16 +289,16 @@
       const count = row?.num;
       const num = typeof count === "string" && /^\d+$/.test(count.trim()) ? Number(count) : count;
       if (!id || !Number.isInteger(num) || num < 1 || num > 50) throw Error("カード番号または採用枚数が不正です");
-      return {id, num, cx:typeof row.cx==="boolean"?row.cx:null};
+      return {id,num,...(id.startsWith("RRG/")&&(row.name||row.card_name)?{name:row.name||row.card_name}:{}),cx:typeof row.cx==="boolean"?row.cx:null};
     });
     const merged = new Map();
-    for (const {id,num,cx} of rows){const old=merged.get(id);merged.set(id,{num:(old?.num||0)+num,cx:cx??old?.cx??null})}
+    for (const {id,num,cx,name} of rows){const old=merged.get(id);merged.set(id,{...(name?{name}:{}),num:(old?.num||0)+num,cx:cx??old?.cx??null})}
     const total = [...merged.values()].reduce((a,b)=>a+b.num,0);
     if (total !== 50) throw Error("メインデッキが "+total+"枚です（50枚必要）");
     const cards=[...merged].map(([id,value])=>({id,...value}));
     const over=CardCatalog.deckCopyViolation(cards);
     if(over)throw Error((over.key.startsWith("CPK/")||over.key.startsWith("AZL/"))?over.key+"の合計が"+over.max+"枚を超えています":"同じカード番号が4枚を超えています");
-    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total,...(data.rrgVersion===3?{rrgVersion:3}:{})};
+    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total,...([3,4].includes(data.rrgVersion)?{rrgVersion:data.rrgVersion}:{})};
   }
   function preview(deck) {
     pending=deck;

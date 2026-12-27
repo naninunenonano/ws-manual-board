@@ -43,6 +43,7 @@ async function onlineTestDatabase() {
       await db.exec(copyLimitsSql);
       await db.exec(fs.readFileSync(new URL("../supabase/056-cpk-chibi.sql","file://"+__filename),"utf8"));
       await db.exec(fs.readFileSync(new URL("../supabase/057-rrg-v3.sql","file://"+__filename),"utf8"));
+      await db.exec(fs.readFileSync(new URL("../supabase/058-rrg-green.sql","file://"+__filename),"utf8"));
     }
     return db;
   } catch(error) {
@@ -104,6 +105,18 @@ async function main() {
     const split=[...regalia.cards.slice(1),{id:"RRG/S01-007",num:2,cx:false},{id:"RRG/S01-007SP",num:2,cx:false}];
     assert.equal((await checkDeck(split)).rows.length,1);
     await assert.rejects(checkDeck([...split.slice(1),{id:"RRG/S01-007S",num:4,cx:false}]),/INVALID_DECK/);
+    const green=JSON.parse(fs.readFileSync("card-data/original-catalog.json")).cards.filter(c=>c.cardNumber.startsWith("RRG/")&&c.color==="緑");
+    for(const c of green)for(const id of c.variants){
+      const cards=structuredClone(regalia.cards);
+      const i=cards.findIndex(a=>a.id===c.cardNumber);
+      cards[i<0?(c.type==="climax"?11:0):i].id=id;
+      assert.equal((await checkDeck(cards)).rows.length,1);
+    }
+    for(const id of ["027SP","032SP","028SEC","047S","033SSP","050R"]){
+      await assert.rejects(checkDeck([{...regalia.cards[0],id:"RRG/S01-"+id},...regalia.cards.slice(1)]),/INVALID_DECK/);
+    }
+    regalia.cards[0].id="RRG/S01-038SP";
+    regalia.cards[11].id="RRG/S01-050R";
     a=await rpc(alice,"ready",room,b.revision,{deck:regalia});
     assert.equal((await rpc(bob,"ready",room,b.revision,{deck:deck("BOB")})).error,"REVISION_CONFLICT");
     b=await rpc(bob,"ready",room,a.revision,{deck:deck("BOB")});

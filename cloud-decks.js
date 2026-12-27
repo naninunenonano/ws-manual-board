@@ -44,7 +44,9 @@ function createDeckCloudStore({loadClient, read, write, validate, uuid, storage,
         !Number.isFinite(Date.parse(row.created_at)) || !Number.isFinite(Date.parse(row.updated_at))) {
       throw Error("クラウドのデッキ形式を確認できません");
     }
-    const deck = {title:row.name,list:row.cards};
+    const list=row.cards.map(({rrgVersion,...card})=>card);
+    const version=row.cards.find(card=>card.rrgVersion)?.rrgVersion;
+    const deck = {title:row.name,list,...(version?{rrgVersion:version}:{})};
     validate(deck);
     return deck;
   }
@@ -53,7 +55,7 @@ function createDeckCloudStore({loadClient, read, write, validate, uuid, storage,
   }
   function sameDeck(a,b) {
     const fingerprint = deck=>JSON.stringify([deck.title,deck.list.map(card=>[
-      card.card_number,Number(card.num),card.cx
+      card.card_number,Number(card.num),card.cx,...(card.card_number.startsWith("RRG/")?[deck.rrgVersion,card.name]:[])
     ]).sort(([a],[b])=>a.localeCompare(b))]);
     return fingerprint(a)===fingerprint(b);
   }
@@ -106,7 +108,9 @@ function createDeckCloudStore({loadClient, read, write, validate, uuid, storage,
       return;
     }
     if(!remove)validate(item.deck);
-    const payload={name:item.deck.title,cards:item.deck.list};
+    // The cloud table stores only name and cards. Keep edition metadata on RRG rows.
+    const payload={name:item.deck.title,cards:item.deck.list?.map(card=>
+      item.deck.rrgVersion&&card.card_number.startsWith("RRG/")?{...card,rrgVersion:item.deck.rrgVersion}:card)};
     let result;
     if(remove){
       result=await table(client).delete().eq("id",meta.id).eq("user_id",user)

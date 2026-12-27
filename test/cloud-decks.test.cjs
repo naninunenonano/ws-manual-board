@@ -182,3 +182,16 @@ test("RRG cloud sync retains the legacy row and reloads alternate prints in a se
   await f.create().synchronize();
   for(const expected of [legacy,v3])assert.deepEqual(f.list.find(d=>d.deck.title===expected.title).deck.list,expected.list);
 });
+
+test("RRG green cloud sync preserves version and card names without replacing v3",async()=>{
+  const f=fixture(),store=f.create();
+  const make=(rrgVersion,name)=>({rrgVersion,title:"律",list:["027","031","026","029","032","044","051","053","054","058","007","047","072"].map((n,i)=>({
+    card_number:"RRG/S01-"+n,num:i===10?2:4,cx:i>=11,...(n==="027"?{name}:{})
+  }))});
+  const v3=make(3,"“戴冠の刻”律"),green=make(4,"“記憶の果てに”律");
+  f.list.push({id:"v3",deck:v3},{id:"v4",deck:green});
+  await store.synchronize({legacy:true});
+  f.list.length=0;
+  await f.create().synchronize();
+  for(const original of [v3,green])assert.deepEqual(clone(f.list.find(d=>d.deck.rrgVersion===original.rrgVersion).deck),original);
+});
