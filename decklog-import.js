@@ -99,6 +99,7 @@
   }
   function deckRow(c){
     const row={card_number:c.id,num:c.num,cx:c.cx};
+    if(c.rrgOriginal)row.rrgOriginal=c.rrgOriginal;
     if(c.id.startsWith("RRG/")&&c.name)row.name=c.name;
     return row;
   }
@@ -289,16 +290,16 @@
       const count = row?.num;
       const num = typeof count === "string" && /^\d+$/.test(count.trim()) ? Number(count) : count;
       if (!id || !Number.isInteger(num) || num < 1 || num > 50) throw Error("カード番号または採用枚数が不正です");
-      return {id,num,...(id.startsWith("RRG/")&&(row.name||row.card_name)?{name:row.name||row.card_name}:{}),cx:typeof row.cx==="boolean"?row.cx:null};
+      return {id,num,...(Array.isArray(row.rrgOriginal)?{rrgOriginal:row.rrgOriginal}:{}),...(id.startsWith("RRG/")&&(row.name||row.card_name)?{name:row.name||row.card_name}:{}),cx:typeof row.cx==="boolean"?row.cx:null};
     });
     const merged = new Map();
-    for (const {id,num,cx,name} of rows){const old=merged.get(id);merged.set(id,{...(name?{name}:{}),num:(old?.num||0)+num,cx:cx??old?.cx??null})}
+    for (const {id,num,cx,name,rrgOriginal} of rows){const old=merged.get(id);merged.set(id,{...(rrgOriginal?{rrgOriginal}:{}),...(name?{name}:{}),num:(old?.num||0)+num,cx:cx??old?.cx??null})}
     const total = [...merged.values()].reduce((a,b)=>a+b.num,0);
     if (total !== 50) throw Error("メインデッキが "+total+"枚です（50枚必要）");
     const cards=[...merged].map(([id,value])=>({id,...value}));
     const over=CardCatalog.deckCopyViolation(cards);
     if(over)throw Error((over.key.startsWith("CPK/")||over.key.startsWith("AZL/"))?over.key+"の合計が"+over.max+"枚を超えています":"同じカード番号が4枚を超えています");
-    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total,...([3,4].includes(data.rrgVersion)?{rrgVersion:data.rrgVersion}:{})};
+    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total,...([3,4,5].includes(data.rrgVersion)?{rrgVersion:data.rrgVersion}:{})};
   }
   function preview(deck) {
     pending=deck;

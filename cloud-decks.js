@@ -55,7 +55,7 @@ function createDeckCloudStore({loadClient, read, write, validate, uuid, storage,
   }
   function sameDeck(a,b) {
     const fingerprint = deck=>JSON.stringify([deck.title,deck.list.map(card=>[
-      card.card_number,Number(card.num),card.cx,...(card.card_number.startsWith("RRG/")?[deck.rrgVersion,card.name]:[])
+      card.card_number,Number(card.num),card.cx,...(card.card_number.startsWith("RRG/")?[deck.rrgVersion,card.name,card.rrgOriginal]:[])
     ]).sort(([a],[b])=>a.localeCompare(b))]);
     return fingerprint(a)===fingerprint(b);
   }
