@@ -123,9 +123,14 @@ const connectDeckBuilder=(()=>{
   const copyLimit=card=>CardCatalog.deckCopyRule(card.cardNumber).max;
   const exceedsCopyLimit=deck=>cards.some(card=>totalCopies(deck,limitIds(card))>copyLimit(card));
   const canAdd=card=>!card.catalogOnly||newDeck()&&card.manualDeckOnly;
-  const fromPreset=deck=>Object.fromEntries(deck.cards.map(({id,num})=>[id,num]));
+  const origins=new WeakMap();
+  function fromPreset(deck){
+    const result=Object.fromEntries(deck.cards.map(({id,num})=>[id,num]));
+    origins.set(result,new Map(deck.cards.filter(c=>c.rrgOriginal).map(c=>[c.id,c.rrgOriginal])));
+    return result;
+  }
 
-  const v4Key=key+"-rrg-v4";
+  const v5Key=key+"-rrg-v5";
   let migrationNotice="";
   function convertCounts(item,current){
     const deck=rrgConvert({cards:Object.entries(item).map(([id,num])=>({id,num})),rrgVersion:current},{ask:true});
@@ -135,12 +140,13 @@ const connectDeckBuilder=(()=>{
   }
   function loadCounts(){
     try{
-      const current=localStorage.getItem(v4Key);
+      const current=localStorage.getItem(v5Key);
+      const fourth=localStorage.getItem(key+"-rrg-v4");
       const prior=localStorage.getItem(key+"-rrg-v3");
-      const saved=JSON.parse(current??prior??localStorage.getItem(key));
+      const saved=JSON.parse(current??fourth??prior??localStorage.getItem(key));
       if(Array.isArray(saved)&&saved.length===2&&saved.every(item=>item&&typeof item==="object")){
         return saved.map(raw=>{
-          const item=convertCounts(raw,current!==null?4:prior!==null?3:undefined);
+          const item=convertCounts(raw,current!==null?5:fourth!==null?4:prior!==null?3:undefined);
           if(Object.keys(item).some(id=>id.startsWith("RRG/")))return item;
           return Object.fromEntries(cards.flatMap(card=>{
             let left=copyLimit(card);
@@ -160,7 +166,7 @@ const connectDeckBuilder=(()=>{
   function saveCounts(){
     try{
       const legacy=localStorage.getItem(key)?.includes("RRG/");
-      const target=legacy||localStorage.getItem(key+"-rrg-v3")||localStorage.getItem(v4Key)||counts.some(d=>Object.keys(d).some(id=>id.startsWith("RRG/")))?v4Key:key;
+      const target=legacy||localStorage.getItem(key+"-rrg-v4")||localStorage.getItem(key+"-rrg-v3")||localStorage.getItem(v5Key)||counts.some(d=>Object.keys(d).some(id=>id.startsWith("RRG/")))?v5Key:key;
       localStorage.setItem(target,JSON.stringify(counts));
       notice.textContent="";
     }catch{
@@ -185,10 +191,11 @@ const connectDeckBuilder=(()=>{
   }
   function buildDeck(countsForDeck,title){
     return {
-      title,...(groups(countsForDeck).has("RRG")?{rrgVersion:4}:{}),
+      title,...(groups(countsForDeck).has("RRG")?{rrgVersion:5}:{}),
       cards:cards.flatMap(card=>variants(card).flatMap(id=>{
         const num=countsForDeck[id];
-        return num?[{id,num,cx:card.type==="climax"}]:[];
+        const original=origins.get(countsForDeck)?.get(id);
+        return num?[{id,num,cx:card.type==="climax",...(original?{rrgOriginal:original}:{})}]:[];
       }))
     };
   }
@@ -429,7 +436,7 @@ const connectDeckBuilder=(()=>{
     if(issue&&!converted.rrgVersion){notice.textContent=issue;return}
     if(issue)selectTab(2);
     setCurrentDeck(fromPreset(converted));
-    notice.textContent=issue||(saved.deck.rrgLegacy?"旧デッキを緑新版に変換しました。元のデッキは保持されます。":"");
+    notice.textContent=issue||(saved.deck.rrgLegacy?"旧デッキを新版に変換しました。元のデッキは保持されます。":"");
     showDeckTitle(currentDeck());
     deckName.value=saved.deck.title;
     renderRows();

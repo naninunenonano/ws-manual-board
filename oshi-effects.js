@@ -37,7 +37,7 @@ function oshiStandby(p,done){
       const entrant=stellaMove(board,"waiting",card,slot);
       if(!entrant){done();return}
       entrant.orientation=90;
-      botStageEntry(p,entrant,"waiting",()=>resolveBoardRules(p,done));
+      botStageEntry(p,entrant,"standby",()=>resolveBoardRules(p,done));
     }
     if(isBotControlled(p)){
       const slot=botSlots.find(zone=>!board[zone].length);

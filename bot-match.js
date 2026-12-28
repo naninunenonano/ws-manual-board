@@ -495,6 +495,7 @@ function botStageEntry(p,card,from,done){
   if(from==="hand")card.stellaEntryTurn=match.turn.number;
   const timing={hand:"from_hand_to_stage",deck:"from_deck_to_stage",marker:"from_marker_to_stage",memory:"from_memory_to_stage"}[from];
   const actions=timing?botTriggeredActions(p,card,timing):[];
+  if(from==="standby"||from==="combine")actions.push(...botTriggeredActions(p,card,"rrg_special_entry"));
   if(from==="hand"&&paletteMarkerColorAiri(p,card))actions.push({location:botActionLocation(p,card),
     label:stellaName(card)+"・控え室からマーカー",run:next=>paletteRareActions["palette-airi-memory-marker"](p,card,next)});
   if(from==="hand"&&mjsMagic(card))for(const source of stellaStage(p)){
@@ -1372,6 +1373,10 @@ function showBotRevealResult(title,cards,done){
 }
 
 function botAbilityDamage(target,amount,done,source,{fromTrigger=false}={}){
+  if(!fromTrigger&&source&&sfnCharacter(source)&&stellaStage(target).some(c=>rrgIs(c,58))){
+    autoRuleLog("怜央・相手キャラの自動能力ダメージを受けない");
+    done({cards:[],cancelled:false});return;
+  }
   const total=amount+(fromTrigger?0:autoRuleCeliaDamageBonus(source));
   if(!total){done({cards:[],cancelled:false});return}
   if(autoRuleOpposingDamageBlocked(target,source)){
@@ -1645,6 +1650,7 @@ function openBotAbility(){
   setRuleModal(false);
   for(const ability of abilities)deckButton(body,ability.category??ability.id,()=>{
     closeResolution();
+    if(ability.id?.startsWith("red-")){runBotActivatedAbility(done=>redActivate(p,card,done));return}
     if(ability.id?.startsWith("green-")){runBotActivatedAbility(done=>rrgActivate(p,card,done));return}
     if(ability.id==="rrg-2-3"){runBotActivatedAbility(done=>rrgLoot(p,card,done));return}
     if(ability.brainstorm){activateBrainstorm(p,card,ability.brainstorm);return}

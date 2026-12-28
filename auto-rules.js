@@ -420,7 +420,7 @@ function autoRuleHandLevel(p,card,definition){
     oshiIs(card,"S133-036")&&board.memory.length>=4;
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
   if(rrgIs(card,46)&&stellaMemoryTotal(p)>=3)return level-1;
-  if(rrgIs(card,7)&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
+  if((rrgIs(card,7)||rrgIs(card,58)||rrgIs(card,59))&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
   if(cpkIs(card,"24")&&stellaStage(p).filter(cpkAlly).length>=4)return Math.max(0,level-1);
   if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
   if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
@@ -527,6 +527,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.eventEffect==="red-71")return redEvent;
   if(definition?.eventEffect==="green-39")return rrgEvent;
   if(Object.hasOwn(cpkEvents,definition?.eventEffect))return cpkEvents[definition.eventEffect];
   if(Object.hasOwn(paletteEvents,definition?.eventEffect))return paletteEvents[definition.eventEffect];
@@ -1006,6 +1007,7 @@ function autoRuleResolveReversals(reversals,done){
       ...frierenExpansionReverse(owner,source,target),
       ...gbfAngelReverse(1-owner,target),
       ...cpkExperienceReversals(owner,source),
+      ...redReversals(owner,source,target),
       ...(/^(CCS|PRD|THP|GBF|MJS|OS14|CPK|RRG)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),

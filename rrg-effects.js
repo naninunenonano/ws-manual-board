@@ -62,21 +62,56 @@ const rrgPrints=Object.freeze({
   "RRG/S01-050R": 50,
   "RRG/S01-051": 51,
   "RRG/S01-051S": 51,
-  "RRG/S01-051SP": 51,
+  "RRG/S01-052": 52,
+  "RRG/S01-052S": 52,
   "RRG/S01-053": 53,
   "RRG/S01-053S": 53,
+  "RRG/S01-053SSP": 53,
   "RRG/S01-054": 54,
   "RRG/S01-054S": 54,
-  "RRG/S01-054SSP": 54,
+  "RRG/S01-054SEC": 54,
+  "RRG/S01-055": 55,
+  "RRG/S01-055S": 55,
+  "RRG/S01-056": 56,
+  "RRG/S01-056S": 56,
+  "RRG/S01-057": 57,
+  "RRG/S01-057S": 57,
   "RRG/S01-058": 58,
   "RRG/S01-058S": 58,
-  "RRG/S01-058SP": 58,
+  "RRG/S01-059": 59,
+  "RRG/S01-059S": 59,
+  "RRG/S01-060": 60,
+  "RRG/S01-060S": 60,
+  "RRG/S01-061": 61,
+  "RRG/S01-061S": 61,
+  "RRG/S01-062": 62,
+  "RRG/S01-062S": 62,
+  "RRG/S01-063": 63,
+  "RRG/S01-063S": 63,
+  "RRG/S01-064": 64,
+  "RRG/S01-064S": 64,
+  "RRG/S01-065": 65,
+  "RRG/S01-065S": 65,
+  "RRG/S01-066": 66,
+  "RRG/S01-066S": 66,
+  "RRG/S01-067": 67,
+  "RRG/S01-067S": 67,
+  "RRG/S01-068": 68,
+  "RRG/S01-068S": 68,
   "RRG/S01-069": 69,
   "RRG/S01-069S": 69,
+  "RRG/S01-070": 70,
+  "RRG/S01-070S": 70,
+  "RRG/S01-071": 71,
+  "RRG/S01-071S": 71,
   "RRG/S01-072": 72,
   "RRG/S01-072R": 72,
   "RRG/S01-073": 73,
   "RRG/S01-073R": 73,
+  "RRG/S01-074": 74,
+  "RRG/S01-074R": 74,
+  "RRG/S01-075": 75,
+  "RRG/S01-075R": 75,
   "RRG/S01-076": 76,
   "RRG/S01-076S": 76,
   "RRG/S01-076SSP": 76,
@@ -86,6 +121,44 @@ const rrgPrints=Object.freeze({
   "RRG/S01-078": 78,
   "RRG/S01-078S": 78,
   "RRG/S01-078SP": 78
+});
+const redMigration=Object.freeze({
+  "RRG/S01-053": "RRG/S01-052",
+  "RRG/S01-053S": "RRG/S01-052S",
+  "RRG/S01-058": "RRG/S01-056",
+  "RRG/S01-058S": "RRG/S01-056S",
+  "RRG/S01-069": "RRG/S01-070",
+  "RRG/S01-069S": "RRG/S01-070S",
+  "RRG/S01-051SP": "RRG/S01-051",
+  "RRG/S01-058SP": "RRG/S01-056",
+  "RRG/S01-054SSP": "RRG/S01-054SEC"
+});
+const redNames=Object.freeze({
+  "RRG/S01-051": "“歌に込めた願い”詩音",
+  "RRG/S01-052": "“共鳴する二人”律＆詩音",
+  "RRG/S01-053": "“紅蓮の剣姫”凛花",
+  "RRG/S01-054": "“終焉を歌う少女”詩音",
+  "RRG/S01-055": "“剣を取る理由”凛花",
+  "RRG/S01-056": "“あなたに届けたい歌”詩音",
+  "RRG/S01-057": "“戦場に響く旋律”奏",
+  "RRG/S01-058": "“すべてを見通す者”怜央",
+  "RRG/S01-059": "“癒やしの歌声”陽菜",
+  "RRG/S01-060": "“慌ただしい日常”ニア",
+  "RRG/S01-061": "“気まぐれな歌姫”奏",
+  "RRG/S01-062": "“突破口を開く者”律",
+  "RRG/S01-063": "“覚醒の兆し”凛花",
+  "RRG/S01-064": "“背中を押す言葉”陽菜",
+  "RRG/S01-065": "“燃え盛る闘志”凛花",
+  "RRG/S01-066": "“秘めた決意”律",
+  "RRG/S01-067": "“記録の整理”ニア",
+  "RRG/S01-068": "“懐かしい歌”詩音",
+  "RRG/S01-069": "“鍛錬の日々”凛花",
+  "RRG/S01-070": "“譲れない誓い”凛花",
+  "RRG/S01-071": "三人の帰り道",
+  "RRG/S01-072": "君に捧ぐ旋律",
+  "RRG/S01-073": "残響のレガリア",
+  "RRG/S01-074": "その旋律を力に",
+  "RRG/S01-075": "紅蓮一閃"
 });
 const rrgFromV3=Object.freeze({
   "RRG/S01-027": "RRG/S01-028",
@@ -155,15 +228,19 @@ function rrgConvert(deck,{ask=false,legacy=false}={}){
   const entries=deck.cards.filter(c=>c.id.startsWith("RRG/"));
   if(!entries.length)return deck;
   const old=entries.some(c=>Object.hasOwn(rrgMigration,c.id)&&!rrgPrints[c.id]);
-  const current=deck.rrgVersion>=3||entries.some(c=>(rrgPrints[c.id]||Object.hasOwn(rrgFromV3,c.id))&&!Object.hasOwn(rrgMigration,c.id));
+  const current=deck.rrgVersion>=3||entries.some(c=>(rrgPrints[c.id]||Object.hasOwn(redMigration,c.id)||Object.hasOwn(rrgFromV3,c.id))&&!Object.hasOwn(rrgMigration,c.id));
   if(old&&current)return {...deck,rrgIssue:"旧版と新版の番号が混在しています。元のJSONで版をそろえてください。"};
   const ambiguous=!old&&!current&&!legacy&&entries.some(c=>rrgPrints[c.id]===7);
   if(ambiguous&&!ask)return {...deck,rrgPending:true};
-  if(ambiguous)legacy=confirm("RRG/S01-007 のカード名を確認してください。\nOK：旧版「“あなたに届けたい歌”詩音」→058\nキャンセル：新しい「“孤高の指導者”怜央」→007");
+  if(ambiguous)legacy=confirm("RRG/S01-007 のカード名を確認してください。\nOK：旧版「“あなたに届けたい歌”詩音」→056\nキャンセル：新しい「“孤高の指導者”怜央」→007");
   const convert=old||legacy&&!current;
   const base=id=>id?.replace(/[A-Z]+$/,"");
+  const red=entries.filter(c=>redNames[base(c.id)]);
+  const newRed=c=>rrgPrints[c.id]&&(!/-(051|053|054|058|069)S?$|-(072|073)R?$/.test(c.id)||
+    Object.hasOwn(redMigration,c.id)&&c.name===redNames[base(c.id)]);
   const changes=entries.filter(c=>Object.hasOwn(rrgFromV3,c.id));
-  const versions=new Set([deck.rrgVersion].filter(Boolean));
+  const versions=new Set([deck.rrgVersion===5?4:deck.rrgVersion].filter(Boolean));
+  if(red.some(newRed))versions.add(4);
   const conflict=()=>({...deck,rrgIssue:"緑の版情報とカード名が一致しません。元のデッキの番号を確認してください。"});
   if(!convert)for(const c of entries){
     if(!rrgNames[base(c.id)])continue;
@@ -188,23 +265,53 @@ function rrgConvert(deck,{ask=false,legacy=false}={}){
     if(!ask)return {...deck,rrgPending:true};
     replacement=confirm("旧027SP “戴冠の刻”律の差し替え先を選択してください。元の保存データは保持されます。\nOK＝028（RR） / キャンセル＝028S（SR）")?"RRG/S01-028":"RRG/S01-028S";
   }
+  const priorRed=red.filter(c=>Object.hasOwn(redMigration,c.id));
+  const editions=new Set();
+  if(convert||versions.has(3)||[3,4].includes(deck.rrgVersion))editions.add(4);
+  if(deck.rrgVersion===5)editions.add(5);
+  const mismatch=()=>({...deck,rrgIssue:"赤の版情報とカード名が一致しません。元のデッキを確認してください。"});
+  const former=id=>base(id)==="RRG/S01-069"?"“守り抜く意志”凛花":redNames[base(redMigration[id])];
+  for(const c of red){
+    if(!rrgPrints[c.id]&&priorRed.includes(c))editions.add(4);
+    if(newRed(c))editions.add(5);
+    if(!c.name)continue;
+    if(c.name===redNames[base(c.id)]){if(priorRed.includes(c)&&rrgPrints[c.id])editions.add(5)}
+    else if(priorRed.includes(c)&&c.name===former(c.id))editions.add(4);
+    else return mismatch();
+  }
+  if(editions.size>1)return mismatch();
+  let older=editions.has(4);
+  if(!editions.size&&priorRed.length){
+    if(!ask)return {...deck,rrgPending:true};
+    older=confirm("赤の版を選択してください。OK＝旧版 / キャンセル＝新版\n"+priorRed.map(c=>
+      c.id+"："+former(c.id)+" / "+redNames[base(c.id)]).join("\n"));
+  }
+  const migrated=v3||older&&priorRed.length>0;
   const mapping={},cards=[],seen=new Map(),issues=[];
   for(const card of deck.cards){
     if(!card.id.startsWith("RRG/")){cards.push(card);continue}
     const prior=convert?rrgMigration[card.id]:card.id;
-    const id=v3&&Object.hasOwn(rrgFromV3,prior)?rrgFromV3[prior]??replacement:prior;
+    const intermediate=v3&&Object.hasOwn(rrgFromV3,prior)?rrgFromV3[prior]??replacement:prior;
+    const id=older&&Object.hasOwn(redMigration,intermediate)?redMigration[intermediate]:intermediate;
     mapping[card.id]=id;
     if(!rrgPrints[id]){
       issues.push(card.id==="RRG/S01-008"?"旧008「“王の資質”律」"+card.num+"枚は採用見送り":card.id+"は未登録");
       continue;
     }
-    const cx=[47,48,49,50,72,73].includes(rrgPrints[id]);
-    if(seen.has(id))seen.get(id).num+=card.num;
-    else {const row={...card,id,cx,...(rrgNames[base(id)]?{name:rrgNames[base(id)]}:{})};seen.set(id,row);cards.push(row)}
+    const cx=[47,48,49,50,72,73,74,75].includes(rrgPrints[id]);
+    const name=redNames[base(id)]||rrgNames[base(id)];
+    const origin=migrated?[{id:card.id,num:card.num}]:card.rrgOriginal;
+    if(seen.has(id)){
+      const prev=seen.get(id);
+      prev.num+=card.num;
+      if(origin)(prev.rrgOriginal??=[]).push(...origin);
+    }
+    else {const row={...card,id,cx,...(name?{name}:{}),...(origin?{rrgOriginal:origin}:{})};seen.set(id,row);cards.push(row)}
   }
   const over=CardCatalog.deckCopyViolation(cards);
+  if(cards.reduce((sum,c)=>sum+(c.cx?c.num:0),0)>8)issues.push("CXは合計8枚までです");
   if(over)issues.push(over.key+"は通常版と別版を合わせて4枚までです");
-  return {...deck,cards,rrgVersion:4,rrgPending:false,rrgLegacy:v3,...(v3?{rrgMapping:mapping}:{}),
+  return {...deck,cards,rrgVersion:5,rrgPending:false,rrgLegacy:migrated,...(migrated?{rrgMapping:mapping}:{}),
     rrgIssue:issues.length?issues.join("。")+"。デッキ作成・管理で差し替えてください。":""};
 }
 
@@ -271,11 +378,11 @@ const rrgConditions={
 function rrgPower(p,c){
   if(!c.id.startsWith("RRG/")&&!c.markers?.length&&!botDefinition(c)?.traits?.includes("共鳴者"))return 0;
   if(!stellaStage(p).includes(c))return 0;
-  const green=rrgGreenPower(p,c);
+  const green=rrgGreenPower(p,c)+redPower(p,c);
   if(!c.id.startsWith("RRG/"))return green;
   const own=match.turn.player===p,others=rrgOthers(p,c);
   let power=500*stellaStage(p).filter(a=>a!==c&&rrgIs(a,51)).length;
-  if(own&&rrgIs(c,58)&&others>=3)power+=2500;
+  if(own&&rrgIs(c,56)&&others>=3)power+=2500;
   if(own&&rrgIs(c,30)&&others>=2)power+=4000;
   if(rrgIs(c,7)&&others>=2)power+=2000;
   if(rrgIs(c,28))power+=500*others;
@@ -304,7 +411,7 @@ function rrgLookFour(p,source,done){
   const board=players[p];
   botLookUpTo(p,4,viewed=>stellaChoose(p,"手札に加える共鳴者",viewed.filter(rrgAlly),pick=>{
     const rest=viewed.filter(c=>c!==pick);
-    const reorder=rrgIs(source,58)&&pick&&stellaLevel(pick)>=2;
+    const reorder=rrgIs(source,56)&&pick&&stellaLevel(pick)>=2;
     const nia=rrgIs(source,78)&&rest.some(c=>rrgIs(c,78));
     stellaShow(p,"手札に加えるカードを公開",pick?[pick]:[],()=>{
       if(pick)stellaMove(board,"deck",pick,"hand");
@@ -490,6 +597,11 @@ function rrgAttackGifts(p,c){
   for(const m of c.markers??[]){
     if(!m.faceUp)continue;
     const location=botActionLocation(p,m.card);
+    if(rrgIs(m.card,66)&&rrgResonator(c))actions.push({location,label:"律・助太刀とイベントを禁止",run:next=>
+      stellaChoose(p,"カウンターを禁止する自キャラ",stellaStage(p),a=>{
+        if(a)a.stellaCounterLock=match.turn.number;
+        next();
+      })});
     if(rrgIs(m.card,33))actions.push({location,label:"詩音・山上をストック",run:next=>rrgStock(p,next)});
     if(rrgIs(m.card,40)&&rrgResonator(c))actions.push({location,label:"詩音・山上を確認",run:next=>sfnSortTopToWaiting(p,next)});
   }
@@ -624,6 +736,10 @@ function rrgTake(p,zone,filter,to,title,done,optional=true){
   },{optional});
 }
 function rrgReady(p,c,id){
+  if(id==="red-63-2")return stellaStage(p).some(a=>rrgIs(a,55));
+  if(id==="red-67-1")return players[p].stock.length>0&&players[p].waiting.filter(sfnCharacter).length>=2;
+  if(id==="red-68-0")return players[p].stock.length>0&&!sfnActive(c,"cpkLock");
+  if(id==="rrg-64-focus")return c.orientation===0&&players[p].stock.length>0;
   if(id==="green-33-3")return players[p].stock.length>0&&!sfnActive(c,"cpkLock");
   if(["green-35-2","green-37-2","green-38-2"].includes(id))return c.orientation===0&&players[p].hand.length>0;
   return true;
@@ -745,4 +861,213 @@ Object.assign(rrgActions,{
   },
   "green-46-2":(p,c,done)=>sfnPay(p,"手札を捨ててクロックから回収",0,1,()=>true,
     ()=>rrgTake(p,"clock",sfnCharacter,"hand","クロックのキャラ",done,false),done)
+});
+
+// Red edition. Experience checks the exact print family, not the character's name.
+const redExperience=p=>players[p].level.some(c=>rrgIs(c,53));
+const redLook=(p,count,done)=>stellaLookAndTake(p,count,rrgResonator,false,()=>done());
+function redPower(p,c){
+  const own=match.turn.player===p,b=players[p],slot=stellaStageSlot(b,c);
+  let bonus=sfnActive(c,"redCombine")?1500:0;
+  if(rrgIs(c,65)&&redExperience(p))bonus+=4500;
+  if(rrgIs(c,69)&&redExperience(p))bonus+=3500;
+  if(own&&rrgResonator(c)){
+    bonus+=1500*rrgMarkers(c,68);
+    bonus+=1000*stellaStage(p).filter(a=>a!==c&&rrgIs(a,57)).length;
+  }
+  if(slot?.startsWith("front"))for(const i of [0,1]){
+    if(slot!=="front"+i&&slot!=="front"+(i+1))continue;
+    const support=b["back"+i].at(-1);
+    if(rrgIs(support,64))bonus+=1500;
+    if(rrgIs(support,58)&&rrgResonator(c))bonus+=1000*stellaLevel(c);
+  }
+  return bonus;
+}
+function redReversals(owner,source,target){
+  const actions=[];
+  if(owner===match.turn.player)for(const c of stellaStage(owner)){
+    if(c!==source&&rrgIs(c,58)&&c.orientation===0)
+      actions.push(...botTriggeredActions(owner,c,"on_battle_opponent_reverse",{ally:source}).map(a=>({owner,...a})));
+  }
+  if(sfnActive(target,"redReverse")&&stellaLevel(source)>players[owner].level.length)
+    actions.push({owner:1-owner,source:target,label:"早出ししたバトル相手をリバース",run:next=>{
+      const slot=stellaStageSlot(players[owner],source);
+      if(!slot||source.orientation===180||sfnActive(source,"noReverse")){next();return}
+      stellaConfirm(1-owner,"バトル相手をリバースする？",yes=>{
+        if(!yes){next();return}
+        source.orientation=180;
+        autoRuleResolveReversals([{owner:1-owner,source:target,target:source,slot,
+          sourceSlot:stellaStageSlot(players[1-owner],target)}],next);
+      });
+    }});
+  return actions;
+}
+function redCombine(p,c,done){
+  const b=players[p],slot=stellaStageSlot(b,c);
+  stellaChoose(p,"合体・表向きに重ねる凛花",stellaStage(p).filter(a=>rrgIs(a,55)),a=>{
+    if(!a||!slot){done();return}
+    stellaMove(b,stellaStageSlot(b,a),a,"waiting");
+    rrgAttach(p,c,a);
+    stellaChoose(p,"紅蓮の剣姫を同じ枠に登場",b.deck.filter(x=>rrgIs(x,53)),pick=>{
+      if(!pick){shuffle(b.deck);done();return}
+      const stack=(c.markers??[]).map(m=>m.card).concat(c);
+      sfnChooseMany(p,"マーカーを重ねる順（下から）",stack,stack.length,order=>{
+        delete c.markers;
+        stellaMove(b,slot,c,"waiting");
+        b.waiting.splice(b.waiting.indexOf(c),1);
+        const host=stellaMove(b,"deck",pick,slot);
+        host.markers=order.map(card=>{card.faceUp=true;return {card,faceUp:true}});
+        sfnApply(host,"redCombine",1);
+        shuffle(b.deck);
+        botStageEntry(p,host,"combine",()=>resolveBoardRules(p,done));
+      },{optional:false});
+    },{optional:true});
+  },{optional:true});
+}
+function redActivate(p,c,done){
+  const b=players[p],slot=stellaStageSlot(b,c);
+  if(!slot){done();return}
+  if(rrgIs(c,63))return redCombine(p,c,done);
+  if(rrgIs(c,68)&&rrgReady(p,c,"red-68-0")){
+    autoRulePay(p,1);
+    stellaMove(b,slot,c,"memory");
+    redLook(p,3,done);return;
+  }
+  if(!rrgIs(c,67)||!rrgReady(p,c,"red-67-1")){done();return}
+  sfnChooseMany(p,"山札に戻すキャラ2枚",b.waiting.filter(sfnCharacter),2,picks=>{
+    if(picks.length!==2){done();return}
+    autoRulePay(p,1);
+    for(const a of picks)stellaMove(b,"waiting",a,"deck");
+    stellaMove(b,slot,c,"waiting");
+    shuffle(b.deck);
+    rrgTake(p,"waiting",rrgResonator,"hand","共鳴者を回収",done,false);
+  });
+}
+function redBottom(p,c,done){
+  const b=players[p];
+  sfnChooseMany(p,"山札の下に置く紅蓮の剣姫（2枚まで）",b.waiting.filter(a=>rrgIs(a,53)),2,picks=>{
+    for(const a of picks)stellaMove(b,"waiting",a,"deck","bottom");
+    done();
+  });
+}
+function redEvent(p,done){
+  sfnPay(p,"手札1枚で4ルックを2回",0,1,()=>true,()=>redLook(p,4,()=>
+    resolveBoardRules(p,()=>players[p].level.length>=4?done():redLook(p,4,done))),done);
+}
+function redTrim(p,done){
+  const b=players[p];
+  if(b.memory.length<=4){done();return}
+  sfnChooseMany(p,"思い出に残す4枚",b.memory,4,keep=>{
+    for(const a of [...b.memory])if(!keep.includes(a))stellaMove(b,"memory",a,"waiting");
+    done();
+  },{optional:false});
+}
+function redEncore(p,c,done){
+  const b=players[p],options=[];
+  if(sfnFront(p,c)&&b.stock.length>=2&&b.hand.length)options.push(["②＋手札1枚で2ダメージ",()=>
+    sfnPay(p,"控え室に置く手札",2,1,()=>true,()=>botAbilityDamage(1-p,2,result=>{
+      if(!result?.cancelled){done();return}
+      stellaConfirm(p,"キャンセル・追加1ダメージ？",yes=>yes?botAbilityDamage(1-p,1,done,c):done());
+    },c),done)]);
+  if(b.stock.length)options.push(["①で回復",()=>{
+    autoRulePay(p,1);
+    if(b.clock.length)stellaMove(b,"clock",b.clock.at(-1),"waiting");
+    done();
+  }]);
+  sfnChoice(p,"紅蓮一閃",options,done,{optional:true});
+}
+function redHeal(p,c,done){
+  const b=players[p],top=b.clock.at(-1);
+  if(!top){done();return}
+  const move=zone=>()=>{stellaMove(b,"clock",top,zone);done()};
+  const options=[["控え室へ",move("waiting")]];
+  if(rrgOthers(p,c)>=4)options.unshift(["ストックへ",move("stock")]);
+  sfnChoice(p,"クロックの上を1枚回復",options,done,{optional:true});
+}
+function redBack(p,c,done){
+  const b=players[p];
+  stellaConfirm(p,"山札の上を控え室に置く？",yes=>{
+    if(!yes){done();return}
+    frierenMill(p,1,false,([a])=>{
+      if(!a||!b.waiting.includes(a)||!sfnCharacter(a)||stellaLevel(a)>0){done();return}
+      oshiSlotOptions(p,"登場する後列",["back0","back1"],slot=>{
+        if(!slot){done();return}
+        if(b[slot].length)botMove(b,slot,0,"waiting");
+        botStageEntry(p,stellaMove(b,"waiting",a,slot),"waiting",done);
+      });
+    });
+  });
+}
+Object.assign(rrgConditions,{
+  "red-53-1":p=>sfnOwnEncore(p)&&rrgCx(p,75),
+  "red-57-2":redExperience,
+  "red-57-3":p=>sfnOwnEncore(p)&&rrgCx(p,74),
+  "red-58-3":(p,c,{ally})=>Boolean(ally&&ally!==c&&match.turn.player===p),
+  "red-60-1":p=>!players[p].back0.length&&!players[p].back1.length,
+  "red-65-2":redExperience,
+  "red-66-0":p=>stellaMemoryTotal(p)<=1,
+  "red-66-1":p=>stellaMemoryTotal(p)<=1
+});
+Object.assign(rrgActions,{
+  "red-53-0":(p,c,done)=>rrgTake(p,"waiting",sfnCharacter,"hand","控え室のキャラを回収",done),
+  "red-53-1":redEncore,
+  "red-55-1":(p,c,done)=>stellaConfirm(p,"山札から共鳴者を控え室へ？",yes=>{
+    if(!yes){done();return}
+    rrgTake(p,"deck",rrgResonator,"waiting","控え室に置く共鳴者",()=>{
+      shuffle(players[p].deck);resolveBoardRules(p,done);
+    });
+  }),
+  "red-55-2":(p,c,done)=>frierenMill(p,2,false,cards=>{
+    if(!cards.some(a=>!a.cx&&stellaLevel(a)>=2)){done();return}
+    stellaConfirm(p,"凛花を手札に戻す？",yes=>{
+      const slot=stellaStageSlot(players[p],c);
+      if(yes&&slot)stellaMove(players[p],slot,c,"hand");
+      done();
+    });
+  }),
+  "red-57-1":(p,c,done)=>sfnPay(p,"①で山上操作とスタンド",1,0,()=>true,()=>
+    sfnSortTop(p,p,2,()=>stellaChoose(p,"スタンドする凛花",stellaStage(p).filter(a=>sfnNamed(a,"凛花")),a=>{
+      if(a)a.orientation=0;
+      done();
+    }),{mill:false}),done),
+  "red-57-2":(p,c,done)=>sfnPay(p,"①で山上公開と回収",1,0,()=>true,()=>stellaRevealTop(p,a=>{
+    if(!a){done();return}
+    rrgTake(p,"waiting",x=>rrgResonator(x)&&stellaLevel(x)<=(a.cx?0:stellaLevel(a)),"hand","経験・共鳴者を回収",done);
+  }),done),
+  "red-57-3":(p,c,done)=>{
+    const b=players[p],cx=b.cx.find(a=>rrgIs(a,74));
+    if(!cx){done();return}
+    stellaConfirm(p,"その旋律を力にを控え室に置き6ルック？",yes=>{
+      if(yes&&stellaMove(b,"cx",cx,"waiting"))redLook(p,6,done);
+      else done();
+    });
+  },
+  "red-58-3":(p,c,done,{ally})=>{
+    if(c.orientation!==0||!stellaStage(p).includes(c)||!stellaStage(p).includes(ally)){done();return}
+    sfnPay(p,"①と怜央レストで正面ソウル−2",1,0,()=>true,()=>{
+      c.orientation=90;sfnApply(ally,"oppositeSoul",1);done();
+    },done);
+  },
+  "red-59-2":redHeal,
+  "red-60-0":(p,c,done)=>sfnSortTop(p,p,2,done),
+  "red-60-1":redBack,
+  "red-61-0":(p,c,done)=>frierenMill(p,2,false,cards=>{
+    autoRuleAddTurnStat(c,"power",1000*cards.filter(rrgResonator).length);done();
+  }),
+  "red-61-1":(p,c,done)=>stellaChoose(p,"4ルック・控え室に置く他のキャラ",stellaStage(p).filter(a=>a!==c),a=>{
+    if(!a){done();return}
+    stellaMove(players[p],stellaStageSlot(players[p],a),a,"waiting");
+    redLook(p,4,done);
+  },{optional:true}),
+  "red-62-0":(p,c,done)=>sfnChooseMany(p,"早出し相殺を付与",stellaStage(p),2,picks=>{
+    for(const a of picks)sfnApply(a,"redReverse");
+    done();
+  }),
+  "red-63-0":redBottom,
+  "red-63-1":redBottom,
+  "red-65-2":navelDouble,
+  "red-66-0":rrgActions["green-40-3"],
+  "red-66-1":rrgActions["green-40-3"],
+  "red-67-0":(p,c,done)=>redTrim(p,()=>redTrim(1-p,done)),
+  "red-69-1":navelDouble
 });
