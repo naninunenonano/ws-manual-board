@@ -766,7 +766,7 @@ function autoRuleStageChange(card,from,to,owner){
   if(from==="waiting"&&to!=="waiting"&&match?.bot?.stellaWaitingPlays){
     match.bot.stellaWaitingPlays=match.bot.stellaWaitingPlays.filter(entry=>entry.uid!==card.uid);
   }
-  if(from==="memory"&&to!=="memory")delete card.rrgReturn;
+  if(from==="memory"&&to!=="memory"){delete card.rrgReturn;delete card.rrgSwapPartner}
   if(isStageZone(from)&&!isStageZone(to)){
     if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"lilyShenlinGift")){
       for(let i=0;i<(card.lilyShenlinGifts??0);i++)waitingAbilities.push({p:owner,card,location:labels[from],run:done=>lilyWaitingGift(owner,card,done)});

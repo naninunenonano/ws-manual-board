@@ -10831,3 +10831,45 @@ test("黄新版・007の交代は強制、回想辞退でも003は思い出、00
   page.run('autoRuleDispatchBoard(1,"at_end_start",finish)');
   assert.equal(page.run('b.waiting.includes(a)&&!b.memory.includes(a)&&b.memory.includes(hero)&&b.memory.includes(promise)'),true);
 });
+
+test("黄新版・006と010の再交換は舞台内移動なら強制、領域移動で失効",async()=>{
+  const page=await greenPage();
+  page.run(`
+    b.cx.push(rr(22));
+    const start=slot=>{
+      const src=put(slot,10),dst=rr(6);b.memory.push(dst);fire(src,"at_attack_start");
+      return [src,dst,fullPhase(1,"at_encore_start").at(-1)];
+    };
+    const [a,x,first]=start("front0");
+    stellaMove(b,"front0",x,"back0");first.run(finish);
+  `);
+  assert.equal(page.run('b.back0.includes(a)&&b.memory.includes(x)'),true);
+  page.run(`
+    stellaMove(b,"memory",x,"waiting");
+    const [c,y,second]=start("front1");
+    stellaMove(b,"front1",y,"hand");second.run(finish);
+  `);
+  assert.equal(page.run('b.memory.includes(c)&&b.hand.includes(y)&&!b.front1.length'),true);
+  page.run(`
+    const [d,z,third]=start("front2");
+    stellaMove(b,"memory",d,"waiting");stellaMove(b,"waiting",d,"memory");third.run(finish);
+  `);
+  assert.equal(page.run('b.memory.includes(d)&&b.front2.includes(z)'),true);
+});
+
+test("黄新版・003が舞台を離れると交代の戻しは失効し007だけ控え室へ",async()=>{
+  for(const reenter of [false,true]){
+    const page=await greenPage();
+    page.run(`
+      const src=put("front0",7),hero=rr(3);
+      b.cx.push(rr(23));b.memory.push(rr(4),hero);
+      fire(src,"at_attack_start");
+      const pending=fullPhase(1,"at_encore_start").find(x=>x.label==="交代したキャラを思い出へ");
+      stellaMove(b,"front0",hero,"hand");
+      if(${reenter})stellaMove(b,"hand",hero,"front1");
+      pending.run(finish);
+      autoRuleDispatchBoard(1,"at_end_start",finish);
+    `);
+    assert.equal(page.run('b.waiting.includes(src)&&!b.memory.includes(hero)&&(b.hand.includes(hero)||b.front1.includes(hero))'),true);
+  }
+});

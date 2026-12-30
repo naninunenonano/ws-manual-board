@@ -1600,15 +1600,17 @@ function fullSwap(p,c,done){
   const exchange=yes=>{
     if(!yes){done();return}
     if(!reo)c.orientation=90;
-    stellaMove(b,slot,c,"memory");
-    stellaChoose(p,"同じ枠に登場",b.memory.filter(a=>rrgIs(a,reo?3:6)),a=>{
-      if(!a){done();return}
+    const targets=b.memory.filter(a=>rrgIs(a,reo?3:6));
+    if(!targets.length){done();return}
+    stellaChoose(p,"同じ枠に登場",targets,a=>{
+      if(!a||!b.memory.includes(a)||!stellaMove(b,slot,c,"memory")){done();return}
+      if(!reo)c.rrgSwapPartner=a.uid;
       stellaMove(b,"memory",a,slot);
       a.rrgSwap={turn:match.turn.number,uid:c.uid,reo};
       botStageEntry(p,a,"memory",done);
     });
   };
-  if(reo)return b.memory.some(a=>rrgIs(a,3))?exchange(true):done();
+  if(reo)return exchange(true);
   stellaConfirm(p,"レストして記憶の欠片と交換？",exchange);
 }
 function fullAttackGifts(p,c,context){
@@ -1646,8 +1648,9 @@ function fullPhase(p,timing){
       const swap=a.rrgSwap;
       if(swap?.turn===match.turn.number)add(a,"交代したキャラを思い出へ",next=>{
         const slot=stellaStageSlot(b,a),old=b.memory.find(x=>x.uid===swap.uid);
-        if(!slot||!old&&!swap.reo){next();return}
-        delete a.rrgSwap;stellaMove(b,slot,a,"memory");
+        // A queued return expires on leaving the stage, even if the same UID re-enters.
+        if(!slot||a.rrgSwap!==swap||(!swap.reo&&old?.rrgSwapPartner!==a.uid)){next();return}
+        if(!stellaMove(b,slot,a,"memory")){next();return}
         if(!swap.reo){
           stellaMove(b,"memory",old,slot);botStageEntry(p,old,"memory",next);
         }else next();
@@ -1658,7 +1661,7 @@ function fullPhase(p,timing){
     }
   }
   if(timing==="at_end_start"){
-    for(const c of b.memory.filter(a=>rrgIs(a,7)))add(c,"決戦を前に・控え室へ",next=>{stellaMove(b,"memory",c,"waiting");next()});
+    for(const c of b.memory.filter(a=>rrgIs(a,7)))add(c,"決戦を前に・控え室へ",next=>{if(b.memory.includes(c))stellaMove(b,"memory",c,"waiting");next()});
     for(const a of stellaStage(p))for(const m of a.markers??[])if(m.faceUp&&rrgIs(m.card,4))
       add(a,"交わした約束・思い出へ",next=>{
         if(a.markers?.includes(m)){a.markers.splice(a.markers.indexOf(m),1);b.memory.push(m.card)}
