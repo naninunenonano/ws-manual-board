@@ -10812,3 +10812,22 @@ test("青新版・099の配置だけでイベント回収、2ソウルのトリ�
   `);
   assert.equal(page.run('before===1&&icons.join()==="ソウル,ソウル"&&rrgIs(b.hand[0],84)&&resolved===2'),true);
 });
+
+test("黄新版・007の交代は強制、回想辞退でも003は思い出、007は控え室へ",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",7),hero=rr(3),promise=rr(4);
+    b.cx.push(rr(23));b.memory.push(promise);
+    stellaConfirm=(p,t,d)=>d(false);
+    const choose=stellaChoose;
+    stellaChoose=(p,t,c,d,o)=>o?.optional?d(null):choose(p,t,c,d,o);
+    fire(a,"at_attack_start");
+  `);
+  assert.equal(page.run('b.front0[0]===a'),true);
+  page.run('b.memory.push(hero);fire(a,"at_attack_start")');
+  assert.equal(page.run('b.front0[0]===hero&&b.memory.includes(a)&&!rrgMarkers(hero,7)'),true);
+  page.run('autoRuleDispatchBoard(1,"at_encore_start",finish)');
+  assert.equal(page.run('b.memory.includes(hero)&&b.memory.includes(a)&&!b.front0.length'),true);
+  page.run('autoRuleDispatchBoard(1,"at_end_start",finish)');
+  assert.equal(page.run('b.waiting.includes(a)&&!b.memory.includes(a)&&b.memory.includes(hero)&&b.memory.includes(promise)'),true);
+});

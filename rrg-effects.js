@@ -1597,7 +1597,7 @@ function fullActivate(p,c,done){
 function fullSwap(p,c,done){
   const b=players[p],slot=stellaStageSlot(b,c),reo=rrgIs(c,7);
   if(!slot?.startsWith("front")||(!reo&&c.orientation!==0)||sfnActive(c,"cpkLock")){done();return}
-  stellaConfirm(p,reo?"怜央を思い出にして交代？":"レストして記憶の欠片と交換？",yes=>{
+  const exchange=yes=>{
     if(!yes){done();return}
     if(!reo)c.orientation=90;
     stellaMove(b,slot,c,"memory");
@@ -1607,7 +1607,9 @@ function fullSwap(p,c,done){
       a.rrgSwap={turn:match.turn.number,uid:c.uid,reo};
       botStageEntry(p,a,"memory",done);
     });
-  });
+  };
+  if(reo)return b.memory.some(a=>rrgIs(a,3))?exchange(true):done();
+  stellaConfirm(p,"レストして記憶の欠片と交換？",exchange);
 }
 function fullAttackGifts(p,c,context){
   const actions=[],add=(label,run)=>actions.push({label,location:botActionLocation(p,c),run});
