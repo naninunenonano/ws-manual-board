@@ -420,7 +420,7 @@ function autoRuleHandLevel(p,card,definition){
     oshiIs(card,"S133-036")&&board.memory.length>=4;
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
   if(rrgIs(card,46)&&stellaMemoryTotal(p)>=3)return level-1;
-  if((rrgIs(card,7)||rrgIs(card,58)||rrgIs(card,59))&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
+  if((rrgIs(card,13)||rrgIs(card,58)||rrgIs(card,59))&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
   if(cpkIs(card,"24")&&stellaStage(p).filter(cpkAlly).length>=4)return Math.max(0,level-1);
   if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
   if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
@@ -445,6 +445,9 @@ function autoRuleHandLevel(p,card,definition){
 }
 function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,ignoreStock=false}={}){
   const def=botDefinition(card),board=players[p];
+  if(rrgIs(card,20)&&!stellaStage(p).some(a=>sfnNamed(a,"陽菜")))return "舞台に陽菜が必要です";
+  if(rrgIs(card,90)&&stellaStage(p).filter(rrgResonator).length<2)return "共鳴者が2体必要です";
+  if(rrgIs(card,95)&&phase!=="attack")return "カウンターで使用してください";
   if(def?.eventEffect==="purple-nest-event"&&!stellaStage(p).some(c=>purpleIs(c,"028")))return "楽しい日々 ひなが舞台に必要です";
   if(!def||def.type!==type)return "このカードは現在の操作ではプレイできません";
   if(type==="event"&&paletteCannotUseCounters(p))return "かまってほしい ティナがいる間はイベントをプレイできません";
@@ -472,6 +475,7 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
   return "";
 }
 function autoRulePlayCost(p,definition){
+  if(definition?.type==="event"&&definition.color==="青"&&definition.cardNumber.startsWith("RRG/"))return fullEventCost(p,definition);
   if(definition.type==="climax")return 0;
   if(definition.cardNumber==="RRG/S01-027"&&!match.bot.uses[rrgDiscountKey(p)])
     return Math.max(0,definition.stats.cost-players[p].memory.filter(a=>a.faceUp&&rrgIs(a,33)).length);
@@ -527,6 +531,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.eventEffect?.startsWith("full-"))return fullEvent;
   if(definition?.eventEffect==="red-71")return redEvent;
   if(definition?.eventEffect==="green-39")return rrgEvent;
   if(Object.hasOwn(cpkEvents,definition?.eventEffect))return cpkEvents[definition.eventEffect];
@@ -558,12 +563,15 @@ function autoRulePlayEvent(p,uid){
 }
 function autoRuleResolveEvent(p,index,definition,effect,done,{free=false,attacker,target}={}){
   const board=players[p];
+  if(!free&&definition.color==="青"&&definition.cardNumber.startsWith("RRG/")&&definition.type==="event"){
+    return fullPayEvent(p,definition,()=>autoRuleResolveEvent(p,index,definition,effect,done,{free:true,attacker,target}));
+  }
   const cost=free?0:definition.stats.cost;
   autoRulePay(p,cost);
   const [card]=board.hand.splice(index,1);
   recordBotBattleAction("イベントを使用・ストック−"+cost,p,[card]);
   effect(p,(destination="waiting",host,afterPlacement)=>{
-    card.faceUp=!destination.startsWith("stock");
+    card.faceUp=destination!=="deck"&&!destination.startsWith("stock");
     if(destination==="marker"&&host)(host.markers??=[]).push({card,faceUp:true});
     else if(destination==="stock-bottom")board.stock.unshift(card);
     else if(destination==="deck-bottom"){card.faceUp=false;board.deck.unshift(card)}
@@ -632,6 +640,7 @@ function autoRulePlayFromHand(p,index){
 
 function autoRuleBoardActions(p,timing){
   const actions=stellaStage(p).flatMap(card=>botTriggeredActions(p,card,timing));
+  actions.push(...fullPhase(p,timing));
   if(timing==="at_draw_start")actions.push(...purpleDrawStart(p),...paletteTinaDrawActions(p));
   if(timing==="at_encore_start")actions.push(...cpkReturnActions(p),...navelEncStart(p),...sakuraEncoreActions(p),...paletteYuriEncoreActions(p));
   if(timing==="at_encore_start"&&p===match.turn.player)actions.push(
@@ -757,6 +766,7 @@ function autoRuleStageChange(card,from,to,owner){
   if(from==="waiting"&&to!=="waiting"&&match?.bot?.stellaWaitingPlays){
     match.bot.stellaWaitingPlays=match.bot.stellaWaitingPlays.filter(entry=>entry.uid!==card.uid);
   }
+  if(from==="memory"&&to!=="memory"){delete card.rrgReturn;delete card.rrgSwapPartner}
   if(isStageZone(from)&&!isStageZone(to)){
     if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"lilyShenlinGift")){
       for(let i=0;i<(card.lilyShenlinGifts??0);i++)waitingAbilities.push({p:owner,card,location:labels[from],run:done=>lilyWaitingGift(owner,card,done)});
@@ -768,6 +778,7 @@ function autoRuleStageChange(card,from,to,owner){
     delete card.frierenUntil;
     delete card.cpkChangeMarkerUid;
     delete card.stellaEntryTurn;
+    delete card.rrgSwap;delete card.rrgGifts;delete card.rrgGiftTurn;
     delete card.paletteMioGuardUntil;
     delete card.paletteAnzuReturn;
     delete card.stellaTemporaryTurn;
@@ -819,6 +830,7 @@ function autoRuleEntryBattleBuff(card){
 }
 function autoRuleCounter(p,attacker,target,done){
   const board=players[p];
+  if(rrgIs(attacker,3)&&fullCount(1-p,8)>=2){done();return}
   if(sfnActive(target,"cpkCounterLock")||paletteCannotUseCounters(p)){done();return}
   if(sfnActive(attacker,"mjs-alisa-lock")||navelProtectedMeryl(1-p,attacker)||sfnActive(attacker,"purpleArrivalCounter")||attacker?.stellaCounterLock===match.turn.number||sfnActive(attacker,"repay")||sfnActive(attacker,"oshiCounterLock")||sfnActive(attacker,"sbyCounter")||sfnActive(target,"sbyCounter")||sfnActive(target,"lilyCounterLock")||
      oshiIs(attacker,"S121-009")&&oshiExperience(1-p)>=6){done();return}
@@ -1239,10 +1251,11 @@ function autoRuleCeliaCancelActions(owner,source){
 function autoRuleResolveShots(source,result,done){
   const owner=source?players.findIndex((_,p)=>stellaStage(p).some(card=>card.uid===source.uid)):-1;
   const attacker=owner<0?null:stellaStage(owner).find(card=>card.uid===source.uid);
+  if(result.cancelled&&fullCancel(owner,attacker,()=>autoRuleResolveShots(source,result,done)))return;
   if(result.cancelled&&rrgIs(attacker,45)&&attacker.markers?.length&&sfnActive(attacker,"greenCancel")&&!sfnActive(attacker,"greenSpent")){
     rrgCanceled(owner,attacker,()=>autoRuleResolveShots(source,result,done));return;
   }
-  if(result.cancelled&&rrgIs(attacker,7)&&attacker.stellaEntryTurn===match.turn.number&&!sfnActive(attacker,"rrgBurn")){
+  if(result.cancelled&&rrgIs(attacker,13)&&attacker.stellaEntryTurn===match.turn.number&&!sfnActive(attacker,"rrgBurn")){
     sfnApply(attacker,"rrgBurn");
     rrgBurn(owner,attacker,()=>autoRuleResolveShots(source,result,done));return;
   }

@@ -299,7 +299,7 @@
     const cards=[...merged].map(([id,value])=>({id,...value}));
     const over=CardCatalog.deckCopyViolation(cards);
     if(over)throw Error((over.key.startsWith("CPK/")||over.key.startsWith("AZL/"))?over.key+"の合計が"+over.max+"枚を超えています":"同じカード番号が4枚を超えています");
-    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total,...([3,4,5].includes(data.rrgVersion)?{rrgVersion:data.rrgVersion}:{})};
+    return {title:typeof data.title==="string"?data.title:"Deck Log",cards,total,...([3,4,5,6].includes(data.rrgVersion)?{rrgVersion:data.rrgVersion}:{})};
   }
   function preview(deck) {
     pending=deck;

@@ -225,6 +225,7 @@ function botEffectCard(card,knownOwner){
   const extraKeywords=[];
   if(sfnActive(card,"cpkProtect"))extraKeywords.push("相手の効果に選ばれない");
   if((knownOwner==null?[0,1]:[knownOwner]).some(p=>paletteMiuProtected(p,card)||paletteMiuMemoryProtected(p,card)))extraKeywords.push("相手の効果に選ばれない");
+  if(fullProtected(card))extraKeywords.push("相手の効果に選ばれない");
   if(!keywords.includes("ましろ色")&&paletteMemoryLinkName(card)){
     const linkOwner=knownOwner??players.findIndex(board=>zones.some(zone=>board[zone].some(entry=>entry.uid===card.uid)));
     if(linkOwner>=0&&paletteMashiroMemory(linkOwner))extraKeywords.push("リンク","ましろ色");
@@ -417,7 +418,7 @@ function botStats(p,card){
   if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card)+palettePower(p,card);
   if(isAutoRules()){
     if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card)+rrgPower(p,card);
-    if(soul!=null)soul+=frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
+    if(soul!=null)soul+=(rrgIs(card,86)?fullCount(p,87):0)+frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
 }
@@ -519,7 +520,7 @@ function botAttackTriggeredActions(p,attacker,context={}){
   }));
 
   const board=players[p];
-  const actions=[...rrgAttackGifts(p,attacker),...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker),...gbfAngelMarkers(p,attacker)];
+  const actions=[...rrgAttackGifts(p,attacker,context),...frierenHimmelMemoryActions(p,attacker),...oshiRareAttackActions(p,attacker),...gbfAngelMarkers(p,attacker)];
   const firstStageCount=sfnActive(attacker,"oshiFirstStage")?attacker.oshiFirstStageCount:0;
   delete attacker.oshiFirstStageCount;
   delete attacker.frierenUntil?.oshiFirstStage;
@@ -891,6 +892,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done,icons=botTriggerIcons(p
       botResolveTriggered(p,frieren,done);return;
     }
     const actions=source?botTriggeredActions(p,source,"on_own_climax_trigger",{triggerClimax:true,trigger}):[];
+    if(icons.includes("フォーカス"))actions.push(...autoRuleBoardActions(p,"rrg_focus"));
     actions.push(...players[p].memory.filter(c=>rrgIs(c,39)).flatMap(c=>botTriggeredActions(p,c,"rrg_memory_trigger")),...cpkTriggerActions(p,source),...purpleTriggerActions(p,source,trigger),...autoRuleBoardActions(p,"on_palette_cx_trigger"));
     if(source&&sfnActive(source,"elderSisterTrigger"))actions.push({
       location:botActionLocation(p,source),label:"年上のお姉さん・トリガー時の能力",
@@ -1406,7 +1408,7 @@ function botDamage(target,amount,done){
     recordBotBattleAction(result,target,revealed);
     function apply(){
       for(const card of revealed){card.faceUp=true;board[destination].push(card)}
-      resolveBoardRules(target,()=>done(damage));
+      resolveBoardRules(target,()=>fullDamageTaken(target,damage,()=>done(damage)));
     }
     if(isAutoRules()){
       autoRuleLog(result+(revealed.length?"（"+revealed.map(stellaName).join("、")+"）":""),false);
@@ -1650,6 +1652,7 @@ function openBotAbility(){
   setRuleModal(false);
   for(const ability of abilities)deckButton(body,ability.category??ability.id,()=>{
     closeResolution();
+    if(ability.id?.startsWith("full-")){runBotActivatedAbility(done=>fullActivate(p,card,done));return}
     if(ability.id?.startsWith("red-")){runBotActivatedAbility(done=>redActivate(p,card,done));return}
     if(ability.id?.startsWith("green-")){runBotActivatedAbility(done=>rrgActivate(p,card,done));return}
     if(ability.id==="rrg-2-3"){runBotActivatedAbility(done=>rrgLoot(p,card,done));return}

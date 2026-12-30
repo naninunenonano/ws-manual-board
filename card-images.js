@@ -1247,7 +1247,7 @@ function retailImageUrl(id){
 
 function cardImageUrl(id){
   const number=String(id).trim().toUpperCase();
-  if(/^RRG\/S01-\d{3}[A-Z]*$/.test(number))return "original-card/rrg/"+(/^RRG\/S01-0(?:2[6-9]|[34]\d|50)/.test(number)?"green/":/-0(?:5[1-9]|6\d|7[0-5])/.test(number)?"red/":"v3/")+number.replace("/","-")+".png";
+  if(/^RRG\/S01-\d{3}[A-Z]*$/.test(number))return "original-card/rrg/full/"+number.replace("/","-")+".png";
   if(/^ORG\/[A-Z0-9]+-[A-Z0-9]+$/.test(number))return "original-card/"+number.replace("/","-")+".png";
   if(isPersonaImage(id))return officialImageUrl(id);
   return retailImageUrl(id)??officialImageUrl(id);
@@ -1270,7 +1270,7 @@ function personaDigitalImageUrl(id){
 }
 
 function isKnownClimaxImage(id){
-  if(/^RRG\/S01-0(?:4[789]|50|7[2-5])R?$/i.test(id))return true;
+  if(/^RRG\/S01-(?:02[2-5]|04[7-9]|050|07[2-5]|09[7-9]|100)R?$/i.test(id))return true;
   if(/^AZL\/S102-(?:03[1-5]|069|07[0-2]|09[4-8]|13[7-9]|14\d|15[0-8]|T(?:[1357][89]|[2468]0))[A-Z]*$/i.test(String(id)))return true;
   if(/^AZL\/S119-(?:03[2-4]|06[3-6]|09[4-6]|12[789]|130|131A)[A-Z]*$/i.test(String(id)))return true;
   if(/^AZL\/S139-(?:03[0-3]|06[1-3]|09[1-4]|12[3-5])[A-Z]*$/i.test(String(id)))return true;

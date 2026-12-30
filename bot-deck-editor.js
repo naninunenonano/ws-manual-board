@@ -130,7 +130,7 @@ const connectDeckBuilder=(()=>{
     return result;
   }
 
-  const v5Key=key+"-rrg-v5";
+  const v6Key=key+"-rrg-v6";
   let migrationNotice="";
   function convertCounts(item,current){
     const deck=rrgConvert({cards:Object.entries(item).map(([id,num])=>({id,num})),rrgVersion:current},{ask:true});
@@ -140,13 +140,14 @@ const connectDeckBuilder=(()=>{
   }
   function loadCounts(){
     try{
-      const current=localStorage.getItem(v5Key);
+      const current=localStorage.getItem(v6Key);
+      const fifth=localStorage.getItem(key+"-rrg-v5");
       const fourth=localStorage.getItem(key+"-rrg-v4");
       const prior=localStorage.getItem(key+"-rrg-v3");
-      const saved=JSON.parse(current??fourth??prior??localStorage.getItem(key));
+      const saved=JSON.parse(current??fifth??fourth??prior??localStorage.getItem(key));
       if(Array.isArray(saved)&&saved.length===2&&saved.every(item=>item&&typeof item==="object")){
         return saved.map(raw=>{
-          const item=convertCounts(raw,current!==null?5:fourth!==null?4:prior!==null?3:undefined);
+          const item=convertCounts(raw,current!==null?6:fifth!==null?5:fourth!==null?4:prior!==null?3:undefined);
           if(Object.keys(item).some(id=>id.startsWith("RRG/")))return item;
           return Object.fromEntries(cards.flatMap(card=>{
             let left=copyLimit(card);
@@ -166,7 +167,7 @@ const connectDeckBuilder=(()=>{
   function saveCounts(){
     try{
       const legacy=localStorage.getItem(key)?.includes("RRG/");
-      const target=legacy||localStorage.getItem(key+"-rrg-v4")||localStorage.getItem(key+"-rrg-v3")||localStorage.getItem(v5Key)||counts.some(d=>Object.keys(d).some(id=>id.startsWith("RRG/")))?v5Key:key;
+      const target=legacy||localStorage.getItem(key+"-rrg-v5")||localStorage.getItem(key+"-rrg-v4")||localStorage.getItem(key+"-rrg-v3")||localStorage.getItem(v6Key)||counts.some(d=>Object.keys(d).some(id=>id.startsWith("RRG/")))?v6Key:key;
       localStorage.setItem(target,JSON.stringify(counts));
       notice.textContent="";
     }catch{
@@ -191,7 +192,7 @@ const connectDeckBuilder=(()=>{
   }
   function buildDeck(countsForDeck,title){
     return {
-      title,...(groups(countsForDeck).has("RRG")?{rrgVersion:5}:{}),
+      title,...(groups(countsForDeck).has("RRG")?{rrgVersion:6}:{}),
       cards:cards.flatMap(card=>variants(card).flatMap(id=>{
         const num=countsForDeck[id];
         const original=origins.get(countsForDeck)?.get(id);
@@ -270,6 +271,13 @@ const connectDeckBuilder=(()=>{
       preview.className="bot-deck-card-preview carddetail";
       const info=document.createElement("small");
       label.append(info);
+      if(card.cardNumber.startsWith("RRG/")){
+        const details=document.createElement("details"),summary=document.createElement("summary"),text=document.createElement("div");
+        summary.textContent="能力全文";
+        text.textContent=card.sourceText;
+        text.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5";
+        details.append(summary,text);label.append(details);
+      }
       const editions=document.createElement("select");
       const isPromo=card.cardNumber.split("-").at(-1).startsWith("P");
       const editionNames=ids.map(id=>{

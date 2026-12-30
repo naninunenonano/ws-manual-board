@@ -9637,7 +9637,7 @@ async function regaliaPage(){
   const page=await launchStellaAbility();
   page.run(`
     let serial=0,resolved=0;
-    const rr=n=>({...card("","rr"+(++serial),[47,48,49,50,72,73,74,75].includes(n)),id:"RRG/S01-"+String(n).padStart(3,"0")});
+    const rr=n=>({...card("","rr"+(++serial),[22,23,24,25,47,48,49,50,72,73,74,75,97,98,99,100].includes(n)),id:"RRG/S01-"+String(n).padStart(3,"0")});
     const finish=()=>resolved++;
     const b=opponent;
     match.turn.player=1;
@@ -9647,14 +9647,14 @@ async function regaliaPage(){
   return page;
 }
 
-test("残響のレガリア・通常55種と別版65種の定義と画像、CXの補正",async()=>{
+test("残響のレガリア・全版照合・通常100種と別版130種の定義と画像、CXの補正",async()=>{
   const page=await regaliaPage();
-  assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="オリジナル2").length'),55);
+  assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="オリジナル2").length'),100);
   assert.equal(page.run('botDefinition(rr(73)).name'),"残響のレガリア");
   const catalog=JSON.parse(read("card-data/original-catalog.json")).cards.filter(c=>c.title==="オリジナル2");
-  assert.equal(catalog.flatMap(c=>c.variants).length,120);
+  assert.equal(catalog.flatMap(c=>c.variants).length,230);
   for(const c of catalog)for(const id of c.variants){
-    const url="original-card/rrg/"+(c.color==="緑"?"green/":c.color==="赤"?"red/":"v3/")+id.replace("/","-")+".png";
+    const url="original-card/rrg/"+"full/"+id.replace("/","-")+".png";
     assert.equal(page.run('cardImageUrl("'+id+'")'),url);
     const png=fs.readFileSync(path.join(__dirname,"..",url));
     assert.equal(png.readUInt32BE(16)>png.readUInt32BE(20),c.type==="climax");
@@ -9723,10 +9723,10 @@ test("残響のレガリア・028は前列なしと全リバースで個別ダ�
   }
 });
 
-test("残響のレガリア・007の4面条件、077の色無視でもレベルとコストは必要",async()=>{
+test("残響のレガリア・013の4面条件、083の色無視でもレベルとコストは必要",async()=>{
   const page=await regaliaPage();
   page.run(`
-    const early=rr(7),blue=rr(77),legal=()=>autoRuleLegalPlay(1,blue,"main","character");
+    const early=rr(13),blue=rr(83),legal=()=>autoRuleLegalPlay(1,blue,"main","character");
     b.level.push(rr(26),rr(26));b.stock.push(rr(51),rr(51));b.front0.push(rr(56));b.front1.push(rr(30));b.back0.push(rr(51));
   `);
   assert.equal(page.run('autoRuleHandLevel(1,early,botDefinition(early))'),3);
@@ -9736,10 +9736,10 @@ test("残響のレガリア・007の4面条件、077の色無視でもレベル�
   assert.match(page.run('b.stock.pop();legal()'),/ストック/);
 });
 
-test("残響のレガリア・026と076は相手CXと登場で誘発、029は不足時に支払わず宝も回収できる",async()=>{
+test("残響のレガリア・077と076は相手CXと登場で誘発、029は不足時に支払わず宝も回収できる",async()=>{
   const page=await regaliaPage();
   page.run(`
-    const ritsu=rr(26),nia=rr(76),reo=rr(29),treasure=rr(48);
+    const ritsu=rr(77),nia=rr(76),reo=rr(29),treasure=rr(48);
     own.front0.push(rr(56));b.back0.push(ritsu);b.front1.push(nia);
     autoRuleDispatchBoard(1,"opponent_cx_placed",finish);
     botStageEntry(1,nia,"hand",finish);
@@ -9752,14 +9752,14 @@ test("残響のレガリア・026と076は相手CXと登場で誘発、029は不
   assert.equal(page.run('match.turn.number+=2;oshiCanMove(own.front0[0])'),true);
 });
 
-test("残響のレガリア・078の残りにニアがあればストック下へ、056は対応CXと他3体を要求",async()=>{
+test("残響のレガリア・026の残りに律があればストック下へ、056は対応CXと他3体を要求",async()=>{
   const page=await regaliaPage();
   page.run(`
-    const nia=rr(78),song=rr(56);b.hand.push(rr(29));b.stock.push(rr(51));
-    b.deck.push(rr(78),rr(32));botDispatch(nia,"from_stage_to_waiting",finish,1);
+    const nia=rr(26),song=rr(56);b.hand.push(rr(29));b.stock.push(rr(51));
+    b.deck.push(rr(26),rr(32));botDispatch(nia,"from_stage_to_waiting",finish,1);
     b.front0.push(song);b.front1.push(rr(26));b.front2.push(rr(26));b.cx.push(rr(72));
   `);
-  assert.equal(page.run('resolved===1&&rrgIs(b.stock[0],78)&&rrgIs(b.hand[0],32)'),true);
+  assert.equal(page.run('resolved===1&&rrgIs(b.stock[0],26)&&rrgIs(b.hand[0],32)'),true);
   assert.equal(page.run('botTriggeredActions(1,song,"on_attack").length'),0);
   assert.equal(page.run('b.back0.push(rr(51));botTriggeredActions(1,song,"on_attack").length'),1);
   assert.equal(page.run('botStats(1,song).power'),8500);
@@ -9786,8 +9786,8 @@ test("残響のレガリア・052は山切れとレベルアップを挟んで�
   assert.equal(page.run('resolved===1&&b.level.length===3&&b.clock.length===1&&b.deck.length===2'),true);
 });
 
-test("残響のレガリア・助太刀の追加効果は070思い出、013追加コスト、044はCX時4500",async()=>{
-  for(const n of [70,13,44]){
+test("残響のレガリア・助太刀の追加効果は070思い出、012追加コスト、044はCX時4500",async()=>{
+  for(const n of [70,12,44]){
     const page=await regaliaPage();
     page.run(`
       const attacker=rr(32),target=rr(56);
@@ -9798,18 +9798,18 @@ test("残響のレガリア・助太刀の追加効果は070思い出、013追�
     assert.equal(page.run("resolved"),1);
     assert.equal(page.run('target.turnPowerBonus'),n===44?4500:2500);
     if(n===70)assert.equal(page.run('target.botBackupReverse.zone'),"memory");
-    if(n===13)assert.equal(page.run('attacker.orientation===90&&!b.stock.length&&!b.hand.length'),true);
+    if(n===12)assert.equal(page.run('attacker.orientation===90&&!b.stock.length&&!b.hand.length'),true);
   }
 });
 
-test("残響のレガリア・007の追撃は登場ターン1回、077は相手ストックを同枚数交換",async()=>{
+test("残響のレガリア・013の追撃は登場ターン1回、083は相手ストックを同枚数交換",async()=>{
   const page=await regaliaPage();
   page.run(`
-    const leader=rr(7),hits=[];b.front0.push(leader);botStageEntry(1,leader,"hand",finish);
+    const leader=rr(13),hits=[];b.front0.push(leader);botStageEntry(1,leader,"hand",finish);
     botAbilityDamage=(target,amount,next)=>{hits.push(amount);next()};
     b.deck.push(rr(54));
     for(let i=0;i<2;i++)autoRuleResolveShots(leader,{cancelled:true,cards:[rr(72)]},finish);
-    own.stock.push(rr(56),rr(32));botStageEntry(1,rr(77),"hand",finish);
+    own.stock.push(rr(56),rr(32));botStageEntry(1,rr(83),"hand",finish);
   `);
   assert.equal(page.run('hits.join(",")'),"4");
   assert.equal(page.run('own.stock.length===2&&own.waiting.length===2&&own.stock.every(c=>!c.faceUp)&&leader.turnPowerBonus===2000'),true);
@@ -9817,7 +9817,7 @@ test("残響のレガリア・007の追撃は登場ターン1回、077は相手�
 
 test("残響のレガリア・相手CX時のストックを辞退でき、対象が空の連動も終了する",async()=>{
   const page=await regaliaPage();
-  page.run('own.front0.push(rr(26));autoRuleDispatchBoard(0,"opponent_cx_placed",finish)');
+  page.run('own.front0.push(rr(77));autoRuleDispatchBoard(0,"opponent_cx_placed",finish)');
   ruleButton(page,"使わない");
   page.run('b.cx.push(rr(48));botDispatch(rr(30),"on_attack",finish,1)');
   assert.equal(page.run('resolved===2&&own.front0.length===1&&!own.stock.length'),true);
@@ -9825,7 +9825,7 @@ test("残響のレガリア・相手CX時のストックを辞退でき、対象
 
 test("残響のレガリア・保存デッキから手動対戦を開始し、初手を表示",async()=>{
   const list=Array.from({length:13},(_,i)=>({card_number:"RRG/S01-"+String([7,13,26,27,29,31,32,44,51,52,54,72,73][i]).padStart(3,"0"),num:i===10?2:4,cx:i>=11}));
-  const saved={id:"rrg-game",deck:{title:"オリジナル2",list}};
+  const saved={id:"rrg-game",deck:{title:"オリジナル2",rrgVersion:6,list}};
   const page=launch("",new Map([[libraryKey,JSON.stringify([saved])]]),null,101,null,true);
   await page.settle();
   assert.equal(page.get("manualTitleMatchActions").hidden,false);
@@ -9875,9 +9875,9 @@ test("残響のレガリア・旧007と016を一括変換、曖昧な007は確�
   assert.equal(page.run("rrgPlayable(old).cards[0].id"),"RRG/S01-007");
   page.confirm(true);
   page.run('const converted=rrgPlayable({cards:[{id:"RRG/S01-016",num:1}]})');
-  assert.equal(page.run('rrgPlayable(converted).cards[0].id'),"RRG/S01-007");
+  assert.equal(page.run('rrgPlayable(converted).cards[0].id'),"RRG/S01-013");
   assert.equal(page.run('old.cards[0].id'),"RRG/S01-007");
-  assert.throws(()=>page.run('rrgPlayable({cards:[{id:"RRG/S01-079",num:1}]})'),/未登録/);
+  assert.throws(()=>page.run('rrgPlayable({cards:[{id:"RRG/S01-101",num:1}]})'),/未登録/);
 });
 
 test("残響のレガリア・JSON取り込みとクラウド由来の旧保存デッキを元のまま保持",async()=>{
@@ -9889,7 +9889,7 @@ test("残響のレガリア・JSON取り込みとクラウド由来の旧保存�
   page.apply(0);
   const [old,saved]=JSON.parse(storage.get(libraryKey));
   assert.deepEqual(old,JSON.parse(raw)[0]);
-  assert.deepEqual(saved.deck.list.map(c=>c.card_number.slice(-3)),["026","051","076","078","029","056","030","032","052","054","007","072","073"]);
+  assert.deepEqual(saved.deck.list.map(c=>c.card_number.slice(-3)),["026","051","076","077","029","056","030","032","052","054","013","072","073"]);
   assert.equal(saved.deck.list.filter(c=>c.cx).length,2);
 });
 
@@ -9920,7 +9920,7 @@ test("残響のレガリア・旧対戦を退避し005と006の個体IDを重複
     await restored.settle();
     assert.equal(restored.run('validMatch(match)'),true);
     assert.equal(restored.run('players[0].deck.filter(c=>rrgIs(c,29)).length'),4);
-    assert.equal(restored.run('players[0].deck.filter(c=>rrgIs(c,7)).length'),2);
+    assert.equal(restored.run('players[0].deck.filter(c=>rrgIs(c,13)).length'),2);
     assert.equal(storage.get(matchKey+"-before-rrg-v3"),raw);
   }
 });
@@ -9930,7 +9930,7 @@ test("残響のレガリア・別版の早出し、同名展開と全CX連動は
   page.run(`
     const edition=code=>({...rr(parseInt(code)),id:"RRG/S01-"+code});
     const copies=base=>Object.keys(rrgPrints).filter(id=>rrgPrints[id]===base).map(id=>edition(id.split("-")[1]));
-    const h=edition("030SP");b.front0.push(h);b.hand.push(rr(29));b.waiting.push(edition("030S"));
+    const h=edition("030");b.front0.push(h);b.hand.push(rr(29));b.waiting.push(edition("030S"));
     botStageEntry(1,h,"hand",finish);
     b.back0.push(rr(51));b.back1.push(rr(76));
     const combos=[[30,48],[52,73],[54,73],[56,72]];
@@ -9942,7 +9942,7 @@ test("残響のレガリア・別版の早出し、同名展開と全CX連動は
   `);
   assert.equal(page.run('b.front1[0].id==="RRG/S01-030S"&&stellaLevel(b.front1[0])===2'),true);
   assert.equal(page.run("results.length===20&&results.every(n=>n===1)"),true);
-  assert.equal(page.run("copies(7).every(c=>autoRuleHandLevel(1,c,botDefinition(c))===2)"),true);
+  assert.equal(page.run("copies(13).every(c=>autoRuleHandLevel(1,c,botDefinition(c))===2)"),true);
 });
 
 test("残響のレガリア・054は回収0枚でも控え室から選択、辞退で山上を動かさない",async()=>{
@@ -10011,8 +10011,8 @@ test("緑新版・版別内訳と旧027SPの選択、名称による識別、二
     const special=deck("027SP");
     const ambiguousGreen=deck("027","031","047");
   `);
-  assert.equal(page.run('rows.length===25&&["RR","R","U","C","CR","SR","RRR","SP"].map(r=>rarity.filter(x=>x===r).length).join()==="3,5,6,7,4,21,4,4"'),true);
-  assert.equal(page.run('ids(rrgPlayable(migrated))'),"028S,030SP,048R");
+  assert.equal(page.run('rows.length===25&&["RR","R","U","C","CR","SR","RRR","SP"].map(r=>rarity.filter(x=>x===r).length).join()==="3,5,6,7,4,21,4,6"'),true);
+  assert.equal(page.run('ids(rrgPlayable(migrated))'),"028S,030,048R");
   assert.equal(page.run('ids(oldGreen)'),"027S,031SP,047R");
   assert.equal(page.run('rrgConvert(special).rrgPending&&rrgConvert(ambiguousGreen).rrgPending'),true);
   assert.equal(page.run('ids(rrgPlayable(special))'),"028");
@@ -10022,6 +10022,7 @@ test("緑新版・版別内訳と旧027SPの選択、名称による識別、二
   assert.equal(page.run('ids(rrgPlayable(ambiguousGreen))'),"027,031,047");
   assert.equal(page.run('ambiguousGreen.cards[0].name="“戴冠の刻”律";ids(rrgPlayable(ambiguousGreen))'),"028,030,048");
   assert.throws(()=>page.run('rrgPlayable({...ambiguousGreen,rrgVersion:4})'),/版情報/);
+  page.confirm(true);
   assert.equal(page.run('ids(rrgPlayable(deck("017","009","021")))'),"028,030,048");
 });
 
@@ -10105,7 +10106,7 @@ test("緑新版・後列028を本来の誘発と継承2回で選び直し、毎�
 test("緑新版・034空振り、035自身を思い出、038の回想回収と対象耐性",async()=>{
   const page=await greenPage();
   page.run(`
-    const a=put("front0",34),h=put("back0",35),k=put("back1",38,"SP");
+    const a=put("front0",34),h=put("back0",35),k=put("back1",38,"S");
     b.hand.push(rr(42));fire(a,"from_hand_to_stage");
   `);
   assert.equal(page.run('power(a)===4500&&b.hand.length===1&&!stellaCanTarget(k)&&power(k)===4500'),true);
@@ -10244,7 +10245,7 @@ test("緑新版・対応CX4組は通常版と別版で共通、誤ったCXでは
       }
     }
   `);
-  assert.equal(page.run("checks.length===18&&checks.every(Boolean)"),true);
+  assert.equal(page.run("checks.length===20&&checks.every(Boolean)"),true);
 });
 
 test("赤新版・旧SPを統合して履歴保持、旧SとSSPの置換、名前判定と曖昧な番号の確認",async()=>{
@@ -10257,9 +10258,9 @@ test("赤新版・旧SPを統合して履歴保持、旧SとSSPの置換、名�
     const ambiguousRed=sample("053","058S","069");
     const known=sample("069");known.cards[0].name="“守り抜く意志”凛花";
   `);
-  assert.equal(page.run("ids(after)"),"051,052S,054SEC,056,070S");
-  assert.equal(page.run('after.cards[3].rrgOriginal[1].id'),"RRG/S01-058SP");
-  assert.equal(page.run("after.cards[0].num===2&&after.rrgVersion===5&&rrgConvert(ambiguousRed).rrgPending"),true);
+  assert.equal(page.run("ids(after)"),"051,052S,054SEC,056,056SP,070S");
+  assert.equal(page.run('after.cards[4].rrgOriginal[0].id'),"RRG/S01-058SP");
+  assert.equal(page.run("after.cards[0].num===2&&after.rrgVersion===6&&rrgConvert(ambiguousRed).rrgPending"),true);
   assert.equal(page.run('ids(rrgPlayable(known))'),"070");
   assert.equal(page.run('ids(rrgPlayable(ambiguousRed))'),"052,056S,070");
   page.confirm(false);
@@ -10269,7 +10270,7 @@ test("赤新版・旧SPを統合して履歴保持、旧SとSSPの置換、名�
   assert.equal(page.run("ids(rrgPlayable({...ambiguousRed,rrgVersion:3}))"),"052,056S,070");
   assert.throws(()=>page.run('rrgPlayable({...known,rrgVersion:5})'),/版情報/);
   assert.throws(()=>page.run('rrgPlayable({cards:[72,74,75].map(n=>({id:rr(n).id,num:3}))})'),/8枚/);
-  assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="オリジナル2"&&c.color==="赤").flatMap(c=>c.variants).length'),52);
+  assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="オリジナル2"&&c.color==="赤").flatMap(c=>c.variants).length'),58);
 });
 
 test("赤新版・合体はレスト素材と既存マーカーを移し、登場時回収と期限付き補正",async()=>{
@@ -10481,13 +10482,13 @@ test("赤新版・旧SPと通常版の再接続時に個体を統合しても新
       pending:"0-RRG/S01-058SP-0:cost"};
     const restored=rrgRestore(rrgRestore(state));
   `);
-  assert.equal(page.run('restored.pending'),"0-RRG/S01-056-1:cost");
-  assert.equal(page.run('restored.players[0].hand.map(c=>c.id.slice(8)).join()'),"056,056,052,070S");
+  assert.equal(page.run('restored.pending'),"0-RRG/S01-056SP-0:cost");
+  assert.equal(page.run('restored.players[0].hand.map(c=>c.id.slice(8)).join()'),"056,056SP,052,070S");
   assert.equal(page.run('restored.players[1].hand.map(c=>c.id.slice(8)).join()'),"058,053,069S");
   assert.equal(page.run('state.players[0].hand[1].id'),"RRG/S01-058SP");
 });
 
-test("赤新版・旧クラウド由来JSONは別名保存しSPを保持、v5の再読込は番号維持",async()=>{
+test("赤新版・旧クラウド由来JSONは別名保存しSPを保持、v6の再読込は番号維持",async()=>{
   const deck={title:"赤旧",rrgVersion:4,list:["051SP","053S","054SSP","058SP","069","026","029","030","031","032","033","072","073"].map((n,i)=>({
     card_number:"RRG/S01-"+n,num:i===10?2:4,cx:i>=11
   }))};
@@ -10497,7 +10498,398 @@ test("赤新版・旧クラウド由来JSONは別名保存しSPを保持、v5の
   await page.settle();page.apply(0);
   const [old,saved]=JSON.parse(storage.get(libraryKey));
   assert.deepEqual(old,JSON.parse(raw)[0]);
-  assert.equal(saved.deck.rrgVersion,5);
-  assert.deepEqual(saved.deck.list.slice(0,5).map(c=>c.card_number.slice(8)),["051","052S","054SEC","056","070"]);
+  assert.equal(saved.deck.rrgVersion,6);
+  assert.deepEqual(saved.deck.list.slice(0,5).map(c=>c.card_number.slice(8)),["051","052S","054SEC","056SP","070"]);
   assert.equal(saved.deck.list[3].rrgOriginal[0].id,"RRG/S01-058SP");
+});
+
+test("全版照合・全色の連番、レアリティと各トリガー、全版共有能力",async()=>{
+  const page=await greenPage();
+  const rows=JSON.parse(read("card-data/original-catalog.json")).cards.filter(c=>c.title==="オリジナル2");
+  const ids=rows.flatMap(c=>c.variants);
+  assert.equal(new Set(ids).size,230);
+  const rarities=rows.flatMap(c=>Object.values(c.variantRarities));
+  assert.deepEqual(["SR","RRR","SP","SSP","SEC"].map(r=>rarities.filter(v=>v===r).length),[84,16,18,8,4]);
+  for(const [i,c] of rows.entries()){
+    assert.equal(c.cardNumber,"RRG/S01-"+String(i+1).padStart(3,"0"));
+    assert.equal(c.color,"黄緑赤青"[Math.floor(i/25)]);
+    assert.deepEqual(c.variants,Object.keys(c.variantRarities));
+    for(const id of c.variants)assert.equal(page.run('botDefinition({id:"'+id+'"})===botDefinition(rr('+(i+1)+'))'),true);
+  }
+  assert.deepEqual(["黄","緑","赤","青"].map(k=>rows.filter(c=>c.color===k).flatMap(c=>c.variants).length),[56,58,58,58]);
+  for(const n of [74,75])assert.deepEqual(rows[n-1].triggers,["スタンバイ","ソウル"]);
+  for(const n of [99,100])assert.deepEqual(rows[n-1].triggers,["ソウル","ソウル"]);
+  assert.equal(rows[41].effects.length,0);
+});
+
+test("統合移行・黄と青は同時置換、旧SPと通常の情報、名称で世代を決定",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const pack=(...codes)=>({cards:codes.map(code=>({id:"RRG/S01-"+code,num:1}))});
+    const ids=d=>d.cards.map(c=>c.id.slice(8)).join();
+    const previous={...pack("007","007S","007SP","013","013S","030SP","038SP","076SSP","077SP","078SP"),rrgVersion:5};
+    const converted=rrgPlayable(previous);
+  `);
+  assert.equal(page.run("ids(converted)"),"013,013S,012,012S,030,038,076SP,083SP,077");
+  assert.equal(page.run('converted.cards[0].rrgOriginal[1].id'),"RRG/S01-007SP");
+  assert.equal(page.run("ids(rrgPlayable(converted))===ids(converted)&&previous.cards[0].id===rr(7).id"),true);
+  assert.equal(page.run('rrgConvert(pack("007","013","077","078")).rrgPending'),true);
+  assert.equal(page.run('const named=pack("007","013","077","078");named.cards[0].name=fullNames[13];ids(rrgPlayable(named))'),"013,012,083,077");
+  assert.equal(page.run('named.cards[0].name=fullNames[7];ids(rrgPlayable(named))'),"007,013,077,078");
+  assert.equal(page.run('const special=pack("013SP");special.cards[0].name=fullNames[13];ids(rrgPlayable(special))'),"013");
+  assert.equal(page.run('const mixed=pack("056");mixed.cards[0].rrgOriginal=[{id:rr(58).id+"SP",num:1}];mixed.cards[0].num=2;ids(rrgPlayable({...mixed,rrgVersion:5}))'),"056,056SP");
+});
+
+test("黄新版・001の回想ストブ、集中と004のスタンド条件",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("back0",1),k=put("back1",4);b.memory.push(rr(7));pay(2);
+    botStageEntry(1,a,"hand",finish);
+    b.waiting.push(rr(5));b.deck.push(rr(18),rr(6),rr(23),rr(6),rr(6),rr(6));
+    fullActivate(1,a,finish);
+  `);
+  assert.equal(page.run("b.stock.length===2&&b.hand.length===1&&a.orientation===90&&a.markers.length===0"),true);
+  page.run("k.orientation=90;fullActivate(1,k,finish)");
+  assert.equal(page.run("!fullReady(1,k)&&b.back1.includes(k)"),true);
+  page.run("k.orientation=0;fullActivate(1,k,finish)");
+  assert.equal(page.run("b.memory.includes(k)&&rrgIs(b.hand.at(-1),5)"),true);
+});
+
+test("黄新版・002の前列除去と024、005終了時のマーカー追加処理",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",2),k=put("front1",5);put("front2",42);own.front0.push(rr(42));
+    b.cx.push(rr(24));b.deck.push(rr(18));fire(a,"from_hand_to_stage");
+  `);
+  assert.equal(page.run('!own.front0.length&&!action(a,"on_attack")&&rrgIs(b.deck.at(-1),18)'),true);
+  page.run('put("back0",42);put("back1",42);fire(a,"on_attack");b.cx=[rr(22)];b.memory.push(rr(4));b.deck.push(rr(25));k.markers=[marker(7)];fire(k,"on_attack_end")');
+  assert.equal(page.run('b.hand.length>=2&&rrgIs(b.stock.at(-1),25)&&action(k,"on_attack")===1'),true);
+});
+
+test("黄新版・007と003は同じ枠で交代、回復、分割打点、回想と戻し",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",7),hero=rr(3);put("back0",42);put("back1",42);
+    b.cx.push(rr(23));b.waiting.push(hero);b.clock.push(rr(17));
+    fire(a,"from_hand_to_stage");
+  `);
+  assert.equal(page.run('!action(a,"at_attack_start")'),true);
+  page.run('const chooseOrder=botResolveTriggered;botResolveTriggered=(p,actions,done,collect)=>chooseOrder(p,actions.reverse(),done,collect);b.memory.push(rr(4));fire(a,"at_attack_start")');
+  assert.equal(page.run('b.front0[0]===hero&&rrgMarkers(hero,7)===1&&!b.clock.length&&rrgAttackGifts(1,hero).length===1'),true);
+  page.run(`
+    pay(3);b.hand.push(rr(1));own.waiting.push(rr(22),rr(23),rr(24),rr(25));
+    const hits=[];botAbilityDamage=(p,n,next)=>{hits.push(n);next({cancelled:true})};
+    const choice=sfnChoice;sfnChoice=(p,t,o,d,f)=>t==="運命を超えて"?o[1][1]():choice(p,t,o,d,f);
+    fire(hero,"on_attack_end");autoRuleDispatchBoard(1,"at_encore_start",finish);
+    autoRuleDispatchBoard(1,"at_end_start",finish);
+  `);
+  assert.equal(page.run('hits.join()==="1,1"&&b.memory.includes(hero)&&b.waiting.includes(a)&&!b.front0.length'),true);
+});
+
+test("黄新版・008は山下1枚を維持し支払い後のXで回収登場、記憶閾値と山下確認",async()=>{
+  for(let n=1;n<=4;n++){
+    const page=await greenPage();
+    page.run(`
+      const a=put("front0",8),h=put("front1",3),bottom=own.deck[0];
+      const initial=power(h);pay(2);b.waiting.push(rr(42));
+      for(let i=1;i<${n};i++)b.memory.push(rr(8));
+      fire(a,"from_hand_to_stage");own.waiting.push(rr(1),rr(2));fullActivate(1,a,finish);
+    `);
+    assert.equal(page.run("own.deck[0]===bottom&&rrgIs(b.front0[0],42)&&power(h)===initial+500*"+n),true);
+    assert.equal(page.run("own.deck.length"),n+2);
+    assert.equal(page.run("b.stock.length"),Number(n>=2));
+    assert.equal(page.run("!stellaCanTarget(h)"),n>=3);
+    assert.equal(page.run("rrgAttackGifts(1,h).length"),n===4?4:0);
+  }
+});
+
+test("黄新版・006と010は記憶から交換し相殺後に復帰、009は付与元不在でも6回",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",10),x=rr(6),ally=put("back0",42);b.waiting.push(x);b.cx.push(rr(22));
+    fire(a,"from_hand_to_stage");fire(a,"at_attack_start");
+    const rival=rr(3);own.front2.push(rival);own.stock.push(rr(17));fire(x,"on_self_reverse",{opposingUid:rival.uid});
+    autoRuleDispatchBoard(1,"at_encore_start",finish);
+  `);
+  assert.equal(page.run("b.front0[0]===a&&b.memory.includes(x)&&ally.turnLevelBonus===1&&own.stock[0]===rival"),true);
+  page.run(`
+    put("back1",42);b.front0=[];pay(6);const hits=[];
+    b.deck.push(rr(18),rr(1),rr(2),rr(3));botAbilityDamage=(p,n,next)=>{hits.push(n);next()};
+    for(const slot of ["front0","front1","front2"]){const h=put(slot,9);fire(h,"own_cx_placed");stellaMove(b,slot,h,"waiting")}
+    autoRuleDispatchBoard(1,"at_encore_start",finish);
+  `);
+  assert.equal(page.run("hits.length===6&&!b.stock.length"),true);
+});
+
+test("青新版・076サイド不可と強化、078と080が097を共有し次のドローで登場",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",76),h=put("front1",78),f=put("back0",80);
+    botStageEntry(1,a,"hand",finish);h.markers=[marker(80)];b.cx.push(rr(97));
+    b.deck.push(rr(42),rr(42),rr(42));fire(h,"on_attack");
+  `);
+  assert.equal(page.run('botDefinition(a).cannotSideAttack&&a.turnPowerBonus===3000&&b.stock.length===1&&b.hand.length===1'),true);
+  page.run(`
+    b.waiting.unshift(rr(42),rr(78),rr(42));fire(f,"at_encore_start");
+  `);
+  assert.equal(page.run('!b.cx.length&&b.memory.includes(f)&&fullCount(1,78)===1'),true);
+  page.run('match.turn.number+=2;autoRuleDispatchBoard(1,"at_draw_start",finish)');
+  assert.equal(page.run('!fullCount(1,78)&&stellaStage(1).filter(a=>rrgIs(a,78)).length===2'),true);
+});
+
+test("青新版・079の3分岐とキャンセル時の再スタンド1回",async()=>{
+  for(const [top,want] of [[97,"1,1,1,1"],[3,"2,2"],[42,"3"]]){
+    const page=await greenPage();
+    page.run(`
+      const a=put("front1",79),hits=[];pay(1);b.cx.push(rr(98));
+      const inactive=!action(a,"on_attack");a.markers=[marker(4)];b.deck.push(rr(${top}));
+      botAbilityDamage=(p,n,next)=>{hits.push(n);next()};fire(a,"on_attack");
+      a.orientation=90;b.hand.push(rr(3),rr(4),rr(5),rr(6));
+      autoRuleResolveShots(a,{cancelled:true,cards:["a"]},finish);
+      const stood=a.orientation===0;a.orientation=90;autoRuleResolveShots(a,{cancelled:true,cards:["b"]},finish);
+    `);
+    assert.equal(page.run("hits.join()"),want);
+    assert.equal(page.run("inactive&&stood&&a.orientation===90&&b.hand.length===2"),true);
+  }
+});
+
+test("青新版・081の門集中、084の記憶軽減と5回ダメージ、次ターンの再使用",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("back0",81),ev=rr(84),def=botDefinition(ev);pay(10);
+    b.deck.push(rr(97),rr(22),rr(24),rr(99),rr(75));
+    fullActivate(1,a,finish);b.memory.push(rr(91));a.markers=[marker(4)];
+    const discount=autoRulePlayCost(1,def),hits=[];
+    botAbilityDamage=(p,n,next)=>{hits.push(n);next()};
+    b.hand.push(ev);autoRuleResolveEvent(1,1,def,autoRuleEventEffect(def),finish);
+  `);
+  assert.equal(page.run("a.orientation===90&&b.hand.length===1&&b.stock.length===9-discount&&hits.length===5"),true);
+  assert.equal(page.run('autoRulePlayCost(1,def)===Math.max(0,def.stats.cost-2)&&fullDiscounts(1).length===0'),true);
+  assert.equal(page.run('match.turn.number++;fullDiscounts(1).length'),1);
+});
+
+test("青新版・082と091の記憶、イベント回収、山下5枚とCXごとのダメージ",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front1",82),d=put("back0",91);b.waiting.push(rr(87));pay(1);
+    const before=power(a);b.deck.push(rr(86));fullActivate(1,d,finish);
+    b.waiting.unshift(rr(84));botStageEntry(1,a,"hand",finish);
+    const encore=autoRuleHandEncoreCards(1,a);b.cx.push(rr(100));own.deck.unshift(rr(99),rr(98));
+    const hits=[];botAbilityDamage=(p,n,next)=>{hits.push(n);next()};fire(a,"on_attack");
+  `);
+  assert.equal(page.run('power(a)===before+6000&&encore.length===1&&rrgIs(b.hand.at(-1),84)&&hits.join()==="1,1"&&rrgAttackGifts(1,a).length===1'),true);
+});
+
+test("青新版・086と087は打点キャンセルと非キャンセル3点を区別",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front1",86),eden=rr(87);b.cx.push(rr(99));b.memory.push(eden);b.waiting.push(rr(84),rr(42));
+    const soul=botStats(1,a).soul;
+    autoRuleResolveShots(a,{cancelled:true,cards:["a"]},finish);
+    fullDamageTaken(1,{cancelled:true,cards:[1,2,3]},finish);
+    fullDamageTaken(1,{cancelled:false,cards:[1,2]},finish);
+  `);
+  assert.equal(page.run("b.stock.length===2&&b.hand.length===1&&b.memory.includes(eden)"),true);
+  page.run('b.deck.push(rr(1),rr(42),rr(3));fullDamageTaken(1,{cancelled:false,cards:[1,2,3]},finish)');
+  assert.equal(page.run("b.stock.length===3&&b.hand.length===2&&!b.memory.length&&botStats(1,a).soul===soul-1"),true);
+});
+
+test("青新版・095カウンターの成功時ダメージ禁止と失敗時山上戻し",async()=>{
+  for(const success of [true,false]){
+    const page=await greenPage();
+    page.run(`
+      const ev=rr(95),a=rr(3);own.front0.push(a);b.hand.push(ev);
+      b.deck.push(rr(42),rr(42),rr(${success?97:42}));pay(5);
+      autoRuleResolveEvent(1,0,botDefinition(ev),fullEvent,finish,{attacker:a});
+    `);
+    assert.equal(page.run('autoRuleOpposingDamageBlocked(1,a)'),success);
+    assert.equal(page.run('b.deck.at(-1)===ev&&!ev.faceUp'),!success);
+  }
+});
+
+test("青新版・085と092・093の登場、088・089・090・094・096の行き先",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",92),d=put("front1",93);
+    b.deck.push(rr(97),rr(1),rr(84));fire(a,"from_hand_to_stage");fire(d,"from_hand_to_stage");
+    b.deck.push(rr(3),rr(3),rr(3),rr(3));fire(rr(85),"from_stage_to_waiting");
+    const dest=[];const event=n=>fullEvent(1,(z="waiting")=>dest.push(z),rr(n));
+    b.clock.push(rr(42),rr(42),rr(42),rr(42));b.deck.push(rr(3),rr(42),rr(97));event(88);event(90);
+    b.waiting.push(rr(87));event(89);event(94);event(96);
+  `);
+  assert.equal(page.run('d.orientation===90&&!b.clock.length&&dest.join()==="memory,memory,waiting,stock,waiting"'),true);
+});
+
+test("黄新版・011共鳴、014前列、015記憶、016イベント誘発の個別上限",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",11),d=put("front1",14),h=put("back0",16);put("back1",2);
+    b.hand.push(rr(19),rr(42),rr(42));b.waiting.push(rr(42),rr(42));
+    fire(a,"from_hand_to_stage");fire(a,"on_battle_opponent_reverse");
+    const triggers=action(h,"on_own_event");fire(h,"on_own_event");
+    b.memory.push(rr(15));pay(4);const hits=[];botAbilityDamage=(p,n,next)=>{hits.push(n);next()};
+    autoRuleDispatchBoard(1,"at_encore_start",finish);
+  `);
+  assert.equal(page.run('a.turnPowerBonus===4000&&triggers===2&&!action(h,"on_own_event")&&hits.length===2&&h.markers.length===1'),true);
+});
+
+test("黄新版・017バウンス、018回収、019手札再利用、020名称条件、021枝サーチ",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front1",17),dest=[];own.front0.push(rr(42));
+    const event=n=>fullEvent(1,(z="waiting")=>dest.push(z),rr(n));
+    const check=()=>autoRuleLegalPlay(1,rr(20),"main","event",{ignoreColor:true,ignoreStock:true});
+    const blocked=check();b.level.push(rr(42));fullActivate(1,a,finish);put("back0",2);
+    b.deck.push(...Array.from({length:15},()=>rr(42)));event(18);b.waiting.push(rr(15));
+    b.hand.unshift(rr(1));event(19);event(20);b.deck.push(rr(22));event(21);
+  `);
+  assert.equal(page.run('blocked.includes("陽菜")&&!check()&&own.hand.length===1&&fullCount(1,15)===1&&dest.join()==="waiting,hand,waiting,waiting"&&b.hand.some(a=>rrgIs(a,22))'),true);
+});
+
+test("統合移行・全色混成の別版を両席へ読み込み一人回しを開始",async()=>{
+  const list=["001SP","003SP","007S","008SP","027SSP","028SEC","051SSP","054SEC","076SP","077S","078SEC","024R","100R"].map((n,i)=>({
+    card_number:"RRG/S01-"+n,num:i===10?2:4,cx:i>10
+  }));
+  const saved={id:"rrg-solo",deck:{title:"オリジナル2",rrgVersion:6,list}};
+  const page=launch("",new Map([[libraryKey,JSON.stringify([saved])]]),null,101,null,true);
+  await page.click("openBotDeckEditor");
+  for(const tab of ["editOwnBotDeck","editOpponentBotDeck"]){
+    page.click(tab);
+    const select=page.get("loadBuilderDeck");
+    select.value=saved.id;select.onchange();page.click("applyBuilderDeck");
+  }
+  assert.equal(page.get("startSoloPractice").disabled,false);
+  page.click("startSoloPractice");page.click("confirmMulligan");page.click("confirmMulligan");
+  assert.equal(page.run('isSoloPractice()&&match.phase==="active"'),true);
+  assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+  assert.equal(page.run('players.every(b=>[...b.hand,...b.deck].some(c=>c.id==="RRG/S01-078SEC"))'),true);
+});
+
+test("統合移行・復活した056SPの旧対戦個体IDと選択を二度復元",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const id=rr(56).id,sp=rr(58).id+"SP";
+    const legacy={rrgVersion:5,cards:[{id,num:2,rrgOriginal:[{id:sp,num:1},{id,num:1}]}]};
+    const live={decks:[legacy,{cards:[]}],pending:"0-"+id+"-0:cost",
+      players:[{hand:[0,1].map(i=>({id,uid:"0-"+id+"-"+i}))},{}]};
+    const resumed=rrgRestore(rrgRestore(live));
+  `);
+  assert.equal(page.run('resumed.pending'),"0-RRG/S01-056SP-0:cost");
+  assert.equal(page.run('resumed.players[0].hand.map(c=>c.id.slice(8)).join()'),"056SP,056");
+  assert.equal(page.run('resumed.players[0].hand[1].uid'),"0-RRG/S01-056-0");
+});
+
+test("黄新版・003のコスト不足、008の非選択とカウンター禁止、016フォーカス",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const h=put("front1",3),k=put("back0",16);put("back1",42);h.markers=[marker(7)];
+    b.cx.push(rr(23));fire(h,"on_attack_end");
+    b.memory.push(rr(8),rr(8));own.hand.push(rr(70));own.stock.push(rr(1));own.level.push(rr(42),rr(42));
+    const defender=rr(42);own.front1.push(defender);autoRuleCounter(0,h,defender,finish);
+    const first=stellaCanTarget(h);b.memory.push(rr(8));pay(1);b.waiting.push(rr(18));fire(k,"rrg_focus");
+  `);
+  assert.equal(page.run('resolved===3&&!own.clock.length&&own.hand.length===1&&first&&!stellaCanTarget(h)&&k.orientation===90&&rrgIs(b.hand[0],18)'),true);
+});
+
+test("青新版・082の4枚記憶で084を無料使用、他の記憶を消費しない",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front1",82);b.cx.push(rr(100));b.memory.push(rr(91),rr(91),rr(91),rr(91),rr(87));b.hand.push(rr(84));
+    const hits=[];botAbilityDamage=(p,n,next)=>{hits.push(n);next()};
+    const choose=sfnChoice;sfnChoice=(p,t,o,d,f)=>t==="神さえ知らない結末"?o[1][1]():choose(p,t,o,d,f);
+    fire(a,"on_attack");
+  `);
+  assert.equal(page.run('resolved===1&&fullCount(1,91)===3&&fullCount(1,87)===1&&hits.join()==="1,1,1,1,1"&&!b.hand.length&&rrgIs(b.waiting.at(-1),84)'),true);
+});
+
+test("青新版・099の配置だけでイベント回収、2ソウルのトリガー時は不発",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const song=green(99,"R"),a=put("front1",86);b.waiting.push(rr(84));b.hand.push(song);
+    const icons=botTriggerIcons(1,song);
+    botResolveTriggerIcons(1,song,finish,{attacker:()=>a,icons});
+    const before=b.waiting.length;autoRuleResolvePlay(1,0,"cx",finish);
+  `);
+  assert.equal(page.run('before===1&&icons.join()==="ソウル,ソウル"&&rrgIs(b.hand[0],84)&&resolved===2'),true);
+});
+
+test("黄新版・007の交代は強制、回想辞退でも003は思い出、007は控え室へ",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",7),hero=rr(3),promise=rr(4);
+    b.cx.push(rr(23));b.memory.push(promise);
+    stellaConfirm=(p,t,d)=>d(false);
+    const choose=stellaChoose;
+    stellaChoose=(p,t,c,d,o)=>o?.optional?d(null):choose(p,t,c,d,o);
+    fire(a,"at_attack_start");
+  `);
+  assert.equal(page.run('b.front0[0]===a'),true);
+  page.run('b.memory.push(hero);fire(a,"at_attack_start")');
+  assert.equal(page.run('b.front0[0]===hero&&b.memory.includes(a)&&!rrgMarkers(hero,7)'),true);
+  page.run('autoRuleDispatchBoard(1,"at_encore_start",finish)');
+  assert.equal(page.run('b.memory.includes(hero)&&b.memory.includes(a)&&!b.front0.length'),true);
+  page.run('autoRuleDispatchBoard(1,"at_end_start",finish)');
+  assert.equal(page.run('b.waiting.includes(a)&&!b.memory.includes(a)&&b.memory.includes(hero)&&b.memory.includes(promise)'),true);
+});
+
+test("黄新版・006と010の再交換は舞台内移動なら強制、領域移動で失効",async()=>{
+  const page=await greenPage();
+  page.run(`
+    b.cx.push(rr(22));
+    const start=slot=>{
+      const src=put(slot,10),dst=rr(6);b.memory.push(dst);fire(src,"at_attack_start");
+      return [src,dst,fullPhase(1,"at_encore_start").at(-1)];
+    };
+    const [a,x,first]=start("front0");
+    stellaMove(b,"front0",x,"back0");first.run(finish);
+  `);
+  assert.equal(page.run('b.back0.includes(a)&&b.memory.includes(x)'),true);
+  page.run(`
+    stellaMove(b,"memory",x,"waiting");
+    const [c,y,second]=start("front1");
+    stellaMove(b,"front1",y,"hand");second.run(finish);
+  `);
+  assert.equal(page.run('b.memory.includes(c)&&b.hand.includes(y)&&!b.front1.length'),true);
+  page.run(`
+    const [d,z,third]=start("front2");
+    stellaMove(b,"memory",d,"waiting");stellaMove(b,"waiting",d,"memory");third.run(finish);
+  `);
+  assert.equal(page.run('b.memory.includes(d)&&b.front2.includes(z)'),true);
+});
+
+test("黄新版・003が舞台を離れると交代の戻しは失効し007だけ控え室へ",async()=>{
+  for(const reenter of [false,true]){
+    const page=await greenPage();
+    page.run(`
+      const src=put("front0",7),hero=rr(3);
+      b.cx.push(rr(23));b.memory.push(rr(4),hero);
+      fire(src,"at_attack_start");
+      const pending=fullPhase(1,"at_encore_start").find(x=>x.label==="交代したキャラを思い出へ");
+      stellaMove(b,"front0",hero,"hand");
+      if(${reenter})stellaMove(b,"hand",hero,"front1");
+      pending.run(finish);
+      autoRuleDispatchBoard(1,"at_end_start",finish);
+    `);
+    assert.equal(page.run('b.waiting.includes(src)&&!b.memory.includes(hero)&&(b.hand.includes(hero)||b.front1.includes(hero))'),true);
+  }
+});
+
+test("黄新版・006は自身を除く両舞台を選べ、相手のレベル上昇でストック相殺が成立",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const src=put("front0",6),ally=put("back0",42),rival=rr(42),other=rr(6),bottom=rr(17);
+    b.memory.push(rr(4));own.front2.push(rival);own.back0.push(other);own.stock.push(bottom);
+    const normal=stellaLevel(rival);
+    for(let i=0;i<normal;i++)own.level.push(rr(17));
+    const context={opposingUid:rival.uid};
+    const before=botTriggeredActions(1,src,"on_self_reverse",context).length;
+    let seen=[];
+    const choose=stellaChoose;
+    stellaChoose=(p,t,cards,d)=>{seen=cards;d(cards.find(a=>a===rival))};
+    fire(src,"from_hand_to_stage");stellaChoose=choose;
+  `);
+  assert.equal(page.run('seen.length===3&&!seen.includes(src)&&[ally,rival,other].every(a=>seen.includes(a))'),true);
+  assert.equal(page.run('before===0&&stellaLevel(rival)===normal+1&&!ally.turnLevelBonus'),true);
+  page.run('fire(src,"on_self_reverse",context)');
+  assert.equal(page.run('own.stock.includes(rival)&&own.waiting.includes(bottom)&&stellaLevel(rival)===normal'),true);
 });
