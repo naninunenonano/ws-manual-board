@@ -62,9 +62,9 @@ async function main() {
         card_number:title+"-"+n,num:n===12?2:4,cx:n<2
       }))}};
       if(title==="HOST"){
-        fixture.deck.rrgVersion=5;
+        fixture.deck.rrgVersion=6;
         fixture.deck.list.forEach((row,i)=>{
-          row.card_number="RRG/S01-"+["074R","075R","051S","052S","053SSP","054SEC","055S","056S","058S","061S","063S","069S","070S"][i];
+          row.card_number="RRG/S01-"+["024R","099R","001SP","002SSP","003SP","007S","008SP","028SEC","053SSP","076SP","077S","078SEC","087SEC"][i];
         });
       }
       if(!localStorage.getItem("ws-manual-deck-library-v1"))localStorage.setItem("ws-manual-deck-library-v1",JSON.stringify([fixture]));

@@ -1,41 +1,96 @@
 "use strict";
 
 const rrgPrints=Object.freeze({
+  "RRG/S01-001": 1,
+  "RRG/S01-001S": 1,
+  "RRG/S01-001SP": 1,
+  "RRG/S01-002": 2,
+  "RRG/S01-002S": 2,
+  "RRG/S01-002SSP": 2,
+  "RRG/S01-003": 3,
+  "RRG/S01-003S": 3,
+  "RRG/S01-003SP": 3,
+  "RRG/S01-004": 4,
+  "RRG/S01-004S": 4,
+  "RRG/S01-005": 5,
+  "RRG/S01-005S": 5,
+  "RRG/S01-006": 6,
+  "RRG/S01-006S": 6,
   "RRG/S01-007": 7,
   "RRG/S01-007S": 7,
-  "RRG/S01-007SP": 7,
+  "RRG/S01-008": 8,
+  "RRG/S01-008S": 8,
+  "RRG/S01-008SP": 8,
+  "RRG/S01-009": 9,
+  "RRG/S01-009S": 9,
+  "RRG/S01-009SP": 9,
+  "RRG/S01-010": 10,
+  "RRG/S01-010S": 10,
+  "RRG/S01-011": 11,
+  "RRG/S01-011S": 11,
+  "RRG/S01-012": 12,
+  "RRG/S01-012S": 12,
   "RRG/S01-013": 13,
   "RRG/S01-013S": 13,
+  "RRG/S01-014": 14,
+  "RRG/S01-014S": 14,
+  "RRG/S01-015": 15,
+  "RRG/S01-015S": 15,
+  "RRG/S01-015SP": 15,
+  "RRG/S01-016": 16,
+  "RRG/S01-016S": 16,
+  "RRG/S01-017": 17,
+  "RRG/S01-017S": 17,
+  "RRG/S01-018": 18,
+  "RRG/S01-018S": 18,
+  "RRG/S01-019": 19,
+  "RRG/S01-019S": 19,
+  "RRG/S01-020": 20,
+  "RRG/S01-020S": 20,
+  "RRG/S01-021": 21,
+  "RRG/S01-021S": 21,
+  "RRG/S01-022": 22,
+  "RRG/S01-022R": 22,
+  "RRG/S01-023": 23,
+  "RRG/S01-023R": 23,
+  "RRG/S01-024": 24,
+  "RRG/S01-024R": 24,
+  "RRG/S01-025": 25,
+  "RRG/S01-025R": 25,
   "RRG/S01-026": 26,
   "RRG/S01-026S": 26,
   "RRG/S01-026SP": 26,
   "RRG/S01-027": 27,
   "RRG/S01-027S": 27,
+  "RRG/S01-027SSP": 27,
   "RRG/S01-028": 28,
   "RRG/S01-028S": 28,
+  "RRG/S01-028SEC": 28,
   "RRG/S01-029": 29,
   "RRG/S01-029S": 29,
   "RRG/S01-029SP": 29,
   "RRG/S01-030": 30,
   "RRG/S01-030S": 30,
-  "RRG/S01-030SP": 30,
   "RRG/S01-031": 31,
   "RRG/S01-031S": 31,
+  "RRG/S01-031SP": 31,
   "RRG/S01-032": 32,
   "RRG/S01-032S": 32,
   "RRG/S01-033": 33,
   "RRG/S01-033S": 33,
+  "RRG/S01-033SP": 33,
   "RRG/S01-034": 34,
   "RRG/S01-034S": 34,
+  "RRG/S01-034SP": 34,
   "RRG/S01-035": 35,
   "RRG/S01-035S": 35,
   "RRG/S01-036": 36,
   "RRG/S01-036S": 36,
+  "RRG/S01-036SP": 36,
   "RRG/S01-037": 37,
   "RRG/S01-037S": 37,
   "RRG/S01-038": 38,
   "RRG/S01-038S": 38,
-  "RRG/S01-038SP": 38,
   "RRG/S01-039": 39,
   "RRG/S01-039S": 39,
   "RRG/S01-040": 40,
@@ -62,6 +117,7 @@ const rrgPrints=Object.freeze({
   "RRG/S01-050R": 50,
   "RRG/S01-051": 51,
   "RRG/S01-051S": 51,
+  "RRG/S01-051SSP": 51,
   "RRG/S01-052": 52,
   "RRG/S01-052S": 52,
   "RRG/S01-053": 53,
@@ -72,18 +128,23 @@ const rrgPrints=Object.freeze({
   "RRG/S01-054SEC": 54,
   "RRG/S01-055": 55,
   "RRG/S01-055S": 55,
+  "RRG/S01-055SP": 55,
   "RRG/S01-056": 56,
   "RRG/S01-056S": 56,
+  "RRG/S01-056SP": 56,
   "RRG/S01-057": 57,
   "RRG/S01-057S": 57,
+  "RRG/S01-057SP": 57,
   "RRG/S01-058": 58,
   "RRG/S01-058S": 58,
+  "RRG/S01-058SSP": 58,
   "RRG/S01-059": 59,
   "RRG/S01-059S": 59,
   "RRG/S01-060": 60,
   "RRG/S01-060S": 60,
   "RRG/S01-061": 61,
   "RRG/S01-061S": 61,
+  "RRG/S01-061SSP": 61,
   "RRG/S01-062": 62,
   "RRG/S01-062S": 62,
   "RRG/S01-063": 63,
@@ -114,89 +175,430 @@ const rrgPrints=Object.freeze({
   "RRG/S01-075R": 75,
   "RRG/S01-076": 76,
   "RRG/S01-076S": 76,
-  "RRG/S01-076SSP": 76,
+  "RRG/S01-076SP": 76,
   "RRG/S01-077": 77,
   "RRG/S01-077S": 77,
-  "RRG/S01-077SP": 77,
   "RRG/S01-078": 78,
   "RRG/S01-078S": 78,
-  "RRG/S01-078SP": 78
+  "RRG/S01-078SEC": 78,
+  "RRG/S01-079": 79,
+  "RRG/S01-079S": 79,
+  "RRG/S01-079SP": 79,
+  "RRG/S01-080": 80,
+  "RRG/S01-080S": 80,
+  "RRG/S01-081": 81,
+  "RRG/S01-081S": 81,
+  "RRG/S01-082": 82,
+  "RRG/S01-082S": 82,
+  "RRG/S01-082SSP": 82,
+  "RRG/S01-083": 83,
+  "RRG/S01-083S": 83,
+  "RRG/S01-083SP": 83,
+  "RRG/S01-084": 84,
+  "RRG/S01-084S": 84,
+  "RRG/S01-084SP": 84,
+  "RRG/S01-085": 85,
+  "RRG/S01-085S": 85,
+  "RRG/S01-086": 86,
+  "RRG/S01-086S": 86,
+  "RRG/S01-086SSP": 86,
+  "RRG/S01-087": 87,
+  "RRG/S01-087S": 87,
+  "RRG/S01-087SEC": 87,
+  "RRG/S01-088": 88,
+  "RRG/S01-088S": 88,
+  "RRG/S01-089": 89,
+  "RRG/S01-089S": 89,
+  "RRG/S01-090": 90,
+  "RRG/S01-090S": 90,
+  "RRG/S01-091": 91,
+  "RRG/S01-091S": 91,
+  "RRG/S01-092": 92,
+  "RRG/S01-092S": 92,
+  "RRG/S01-093": 93,
+  "RRG/S01-093S": 93,
+  "RRG/S01-094": 94,
+  "RRG/S01-094S": 94,
+  "RRG/S01-095": 95,
+  "RRG/S01-095S": 95,
+  "RRG/S01-096": 96,
+  "RRG/S01-096S": 96,
+  "RRG/S01-097": 97,
+  "RRG/S01-097R": 97,
+  "RRG/S01-098": 98,
+  "RRG/S01-098R": 98,
+  "RRG/S01-099": 99,
+  "RRG/S01-099R": 99,
+  "RRG/S01-100": 100,
+  "RRG/S01-100R": 100
 });
-const redMigration=Object.freeze({
-  "RRG/S01-053": "RRG/S01-052",
-  "RRG/S01-053S": "RRG/S01-052S",
-  "RRG/S01-058": "RRG/S01-056",
-  "RRG/S01-058S": "RRG/S01-056S",
-  "RRG/S01-069": "RRG/S01-070",
-  "RRG/S01-069S": "RRG/S01-070S",
-  "RRG/S01-051SP": "RRG/S01-051",
-  "RRG/S01-058SP": "RRG/S01-056",
-  "RRG/S01-054SSP": "RRG/S01-054SEC"
-});
-const redNames=Object.freeze({
-  "RRG/S01-051": "“歌に込めた願い”詩音",
-  "RRG/S01-052": "“共鳴する二人”律＆詩音",
-  "RRG/S01-053": "“紅蓮の剣姫”凛花",
-  "RRG/S01-054": "“終焉を歌う少女”詩音",
-  "RRG/S01-055": "“剣を取る理由”凛花",
-  "RRG/S01-056": "“あなたに届けたい歌”詩音",
-  "RRG/S01-057": "“戦場に響く旋律”奏",
-  "RRG/S01-058": "“すべてを見通す者”怜央",
-  "RRG/S01-059": "“癒やしの歌声”陽菜",
-  "RRG/S01-060": "“慌ただしい日常”ニア",
-  "RRG/S01-061": "“気まぐれな歌姫”奏",
-  "RRG/S01-062": "“突破口を開く者”律",
-  "RRG/S01-063": "“覚醒の兆し”凛花",
-  "RRG/S01-064": "“背中を押す言葉”陽菜",
-  "RRG/S01-065": "“燃え盛る闘志”凛花",
-  "RRG/S01-066": "“秘めた決意”律",
-  "RRG/S01-067": "“記録の整理”ニア",
-  "RRG/S01-068": "“懐かしい歌”詩音",
-  "RRG/S01-069": "“鍛錬の日々”凛花",
-  "RRG/S01-070": "“譲れない誓い”凛花",
-  "RRG/S01-071": "三人の帰り道",
-  "RRG/S01-072": "君に捧ぐ旋律",
-  "RRG/S01-073": "残響のレガリア",
-  "RRG/S01-074": "その旋律を力に",
-  "RRG/S01-075": "紅蓮一閃"
-});
-const rrgFromV3=Object.freeze({
-  "RRG/S01-027": "RRG/S01-028",
-  "RRG/S01-027S": "RRG/S01-028S",
-  "RRG/S01-031": "RRG/S01-030",
-  "RRG/S01-031S": "RRG/S01-030S",
-  "RRG/S01-031SP": "RRG/S01-030SP",
-  "RRG/S01-047": "RRG/S01-048",
-  "RRG/S01-047R": "RRG/S01-048R",
-  "RRG/S01-027SP": null
-});
-const rrgNames=Object.freeze({
-  "RRG/S01-026": "“目覚める王の器”律",
-  "RRG/S01-027": "“記憶の果てに”律",
-  "RRG/S01-028": "“戴冠の刻”律",
-  "RRG/S01-029": "“最前線の戦士”凛花",
-  "RRG/S01-030": "“女神の微笑み”陽菜",
-  "RRG/S01-031": "“もう一度、君と”陽菜",
-  "RRG/S01-032": "“重なり合う心”律＆詩音",
-  "RRG/S01-033": "“色褪せない想い”詩音",
-  "RRG/S01-034": "“思い出探し”奏",
-  "RRG/S01-035": "“あの日の約束”陽菜",
-  "RRG/S01-036": "“未熟な剣技”凛花",
-  "RRG/S01-037": "“戦場の指南役”怜央",
-  "RRG/S01-038": "“記憶を紡ぐ者”奏",
-  "RRG/S01-039": "記憶の残響",
-  "RRG/S01-040": "“遠い日の旋律”詩音",
-  "RRG/S01-041": "“情報収集”ニア",
-  "RRG/S01-042": "“無邪気な笑顔”奏",
-  "RRG/S01-043": "“優しい眼差し”律",
-  "RRG/S01-044": "“小さな奇跡”陽菜",
-  "RRG/S01-045": "“反撃の狼煙”怜央",
-  "RRG/S01-046": "“守り抜く意志”凛花",
-  "RRG/S01-047": "君の声が響く限り",
-  "RRG/S01-048": "いつか花開く未来",
-  "RRG/S01-049": "この剣に誓って",
-  "RRG/S01-050": "逆転への一手"
-});
+const fullNames={
+  "1": "“未来を奏でる者”奏",
+  "2": "“憧れの舞台へ”陽菜",
+  "3": "“運命を切り拓く者”怜央",
+  "4": "“交わした約束”奏",
+  "5": "“希望を奏でる少女”奏",
+  "6": "“記憶の欠片”奏",
+  "7": "“決戦を前に”怜央",
+  "8": "“終局への布石”怜央",
+  "9": "“夢を叶える瞬間”陽菜",
+  "10": "“幼き日の記憶”奏",
+  "11": "“譲れない夢”陽菜",
+  "12": "“神算鬼謀”怜央",
+  "13": "“孤高の指導者”怜央",
+  "14": "“人々を導く光”怜央",
+  "15": "“忘れられない時間”陽菜",
+  "16": "“舞台裏の努力”陽菜",
+  "17": "“冷静な判断”奏",
+  "18": "反撃の旋律",
+  "19": "選ばれし者たち",
+  "20": "聖夜の約束",
+  "21": "黄金に染まる空",
+  "22": "明日へ繋ぐ旋律",
+  "23": "運命を超えて",
+  "24": "夢への第一歩",
+  "25": "世界が私を見つけた日",
+  "26": "“目覚める王の器”律",
+  "27": "“記憶の果てに”律",
+  "28": "“戴冠の刻”律",
+  "29": "“最前線の戦士”凛花",
+  "30": "“女神の微笑み”陽菜",
+  "31": "“もう一度、君と”陽菜",
+  "32": "“重なり合う心”律＆詩音",
+  "33": "“色褪せない想い”詩音",
+  "34": "“思い出探し”奏",
+  "35": "“あの日の約束”陽菜",
+  "36": "“未熟な剣技”凛花",
+  "37": "“戦場の指南役”怜央",
+  "38": "“記憶を紡ぐ者”奏",
+  "39": "記憶の残響",
+  "40": "“遠い日の旋律”詩音",
+  "41": "“情報収集”奏",
+  "42": "“無邪気な笑顔”奏",
+  "43": "“優しい眼差し”律",
+  "44": "“小さな奇跡”陽菜",
+  "45": "“反撃の狼煙”怜央",
+  "46": "“守り抜く意志”凛花",
+  "47": "君の声が響く限り",
+  "48": "いつか花開く未来",
+  "49": "この剣に誓って",
+  "50": "逆転への一手",
+  "51": "“歌に込めた願い”詩音",
+  "52": "“共鳴する二人”律＆詩音",
+  "53": "“紅蓮の剣姫”凛花",
+  "54": "“終焉を歌う少女”詩音",
+  "55": "“剣を取る理由”凛花",
+  "56": "“あなたに届けたい歌”詩音",
+  "57": "“戦場に響く旋律”奏",
+  "58": "“すべてを見通す者”怜央",
+  "59": "“癒やしの歌声”陽菜",
+  "60": "“慌ただしい日常”陽菜",
+  "61": "“気まぐれな歌姫”奏",
+  "62": "“突破口を開く者”律",
+  "63": "“覚醒の兆し”凛花",
+  "64": "“背中を押す言葉”陽菜",
+  "65": "“燃え盛る闘志”凛花",
+  "66": "“秘めた決意”律",
+  "67": "“記録の整理”律",
+  "68": "“懐かしい歌”詩音",
+  "69": "“鍛錬の日々”凛花",
+  "70": "“譲れない誓い”凛花",
+  "71": "三人の帰り道",
+  "72": "君に捧ぐ旋律",
+  "73": "残響のレガリア",
+  "74": "その旋律を力に",
+  "75": "紅蓮一閃",
+  "76": "“電脳の観測者”ニア",
+  "77": "“情報収集”ニア",
+  "78": "“未来を読み解く者”ニア",
+  "79": "“終焉の演算者”ニア",
+  "80": "“未来への布石”ニア",
+  "81": "“情報解析”ニア",
+  "82": "“楽園の管理者”ニア",
+  "83": "“世界を書き換える者”ニア",
+  "84": "終末演算《ラグナロク》",
+  "85": "“未知への好奇心”ニア",
+  "86": "“楽園への案内人”ニア",
+  "87": "仮想楽園《エデン》",
+  "88": "感情干渉プログラム",
+  "89": "記録の復元",
+  "90": "生命再生プログラム",
+  "91": "“楽園の設計者”ニア",
+  "92": "“膨大な知識”ニア",
+  "93": "“予測不能の行動”ニア",
+  "94": "記憶の再配列",
+  "95": "未来予測《オラクル》",
+  "96": "運命への干渉",
+  "97": "観測された未来",
+  "98": "世界の終わりを見届けて",
+  "99": "ようこそ、私の楽園へ",
+  "100": "神さえ知らない結末"
+};
+const fullHistory={
+  "3": {
+    "007": "013",
+    "007S": "013S",
+    "007SP": "013",
+    "013": "012",
+    "013S": "012S",
+    "026": "026",
+    "026S": "026S",
+    "026SP": "026SP",
+    "027": "028",
+    "027S": "028S",
+    "029": "029",
+    "029S": "029S",
+    "029SP": "029SP",
+    "031": "030",
+    "031S": "030S",
+    "032": "032",
+    "032S": "032S",
+    "044": "044",
+    "044S": "044S",
+    "047": "048",
+    "047R": "048R",
+    "051": "051",
+    "051S": "051S",
+    "053": "052",
+    "053S": "052S",
+    "054": "054",
+    "054S": "054S",
+    "058": "056",
+    "058S": "056S",
+    "069": "070",
+    "069S": "070S",
+    "072": "072",
+    "072R": "072R",
+    "073": "073",
+    "073R": "073R",
+    "076": "076",
+    "076S": "076S",
+    "076SSP": "076SP",
+    "077": "083",
+    "077S": "083S",
+    "077SP": "083SP",
+    "078": "077",
+    "078S": "077S",
+    "078SP": "077",
+    "013SP": "013",
+    "051SP": "051",
+    "058SP": "056SP",
+    "054SSP": "054SEC",
+    "031SP": "030",
+    "027SP": null
+  },
+  "4": {
+    "007": "013",
+    "007S": "013S",
+    "007SP": "013",
+    "013": "012",
+    "013S": "012S",
+    "026": "026",
+    "026S": "026S",
+    "026SP": "026SP",
+    "027": "027",
+    "027S": "027S",
+    "028": "028",
+    "028S": "028S",
+    "029": "029",
+    "029S": "029S",
+    "029SP": "029SP",
+    "030": "030",
+    "030S": "030S",
+    "030SP": "030",
+    "031": "031",
+    "031S": "031S",
+    "032": "032",
+    "032S": "032S",
+    "033": "033",
+    "033S": "033S",
+    "034": "034",
+    "034S": "034S",
+    "035": "035",
+    "035S": "035S",
+    "036": "036",
+    "036S": "036S",
+    "037": "037",
+    "037S": "037S",
+    "038": "038",
+    "038S": "038S",
+    "038SP": "038",
+    "039": "039",
+    "039S": "039S",
+    "040": "040",
+    "040S": "040S",
+    "041": "041",
+    "041S": "041S",
+    "042": "042",
+    "042S": "042S",
+    "043": "043",
+    "043S": "043S",
+    "044": "044",
+    "044S": "044S",
+    "045": "045",
+    "045S": "045S",
+    "046": "046",
+    "046S": "046S",
+    "047": "047",
+    "047R": "047R",
+    "048": "048",
+    "048R": "048R",
+    "049": "049",
+    "049R": "049R",
+    "050": "050",
+    "050R": "050R",
+    "051": "051",
+    "051S": "051S",
+    "053": "052",
+    "053S": "052S",
+    "054": "054",
+    "054S": "054S",
+    "058": "056",
+    "058S": "056S",
+    "069": "070",
+    "069S": "070S",
+    "072": "072",
+    "072R": "072R",
+    "073": "073",
+    "073R": "073R",
+    "076": "076",
+    "076S": "076S",
+    "076SSP": "076SP",
+    "077": "083",
+    "077S": "083S",
+    "077SP": "083SP",
+    "078": "077",
+    "078S": "077S",
+    "078SP": "077",
+    "013SP": "013",
+    "051SP": "051",
+    "058SP": "056SP",
+    "054SSP": "054SEC"
+  },
+  "5": {
+    "007": "013",
+    "007S": "013S",
+    "007SP": "013",
+    "013": "012",
+    "013S": "012S",
+    "026": "026",
+    "026S": "026S",
+    "026SP": "026SP",
+    "027": "027",
+    "027S": "027S",
+    "028": "028",
+    "028S": "028S",
+    "029": "029",
+    "029S": "029S",
+    "029SP": "029SP",
+    "030": "030",
+    "030S": "030S",
+    "030SP": "030",
+    "031": "031",
+    "031S": "031S",
+    "032": "032",
+    "032S": "032S",
+    "033": "033",
+    "033S": "033S",
+    "034": "034",
+    "034S": "034S",
+    "035": "035",
+    "035S": "035S",
+    "036": "036",
+    "036S": "036S",
+    "037": "037",
+    "037S": "037S",
+    "038": "038",
+    "038S": "038S",
+    "038SP": "038",
+    "039": "039",
+    "039S": "039S",
+    "040": "040",
+    "040S": "040S",
+    "041": "041",
+    "041S": "041S",
+    "042": "042",
+    "042S": "042S",
+    "043": "043",
+    "043S": "043S",
+    "044": "044",
+    "044S": "044S",
+    "045": "045",
+    "045S": "045S",
+    "046": "046",
+    "046S": "046S",
+    "047": "047",
+    "047R": "047R",
+    "048": "048",
+    "048R": "048R",
+    "049": "049",
+    "049R": "049R",
+    "050": "050",
+    "050R": "050R",
+    "051": "051",
+    "051S": "051S",
+    "052": "052",
+    "052S": "052S",
+    "053": "053",
+    "053S": "053S",
+    "053SSP": "053SSP",
+    "054": "054",
+    "054S": "054S",
+    "054SEC": "054SEC",
+    "055": "055",
+    "055S": "055S",
+    "056": "056",
+    "056S": "056S",
+    "057": "057",
+    "057S": "057S",
+    "058": "058",
+    "058S": "058S",
+    "059": "059",
+    "059S": "059S",
+    "060": "060",
+    "060S": "060S",
+    "061": "061",
+    "061S": "061S",
+    "062": "062",
+    "062S": "062S",
+    "063": "063",
+    "063S": "063S",
+    "064": "064",
+    "064S": "064S",
+    "065": "065",
+    "065S": "065S",
+    "066": "066",
+    "066S": "066S",
+    "067": "067",
+    "067S": "067S",
+    "068": "068",
+    "068S": "068S",
+    "069": "069",
+    "069S": "069S",
+    "070": "070",
+    "070S": "070S",
+    "071": "071",
+    "071S": "071S",
+    "072": "072",
+    "072R": "072R",
+    "073": "073",
+    "073R": "073R",
+    "074": "074",
+    "074R": "074R",
+    "075": "075",
+    "075R": "075R",
+    "076": "076",
+    "076S": "076S",
+    "076SSP": "076SP",
+    "077": "083",
+    "077S": "083S",
+    "077SP": "083SP",
+    "078": "077",
+    "078S": "077S",
+    "078SP": "077",
+    "013SP": "013"
+  }
+};
 const rrgMigration=Object.freeze({
   "RRG/S01-006": "RRG/S01-029",
   "RRG/S01-008": null,
@@ -221,86 +623,71 @@ const rrgMigration=Object.freeze({
   "RRG/S01-004": "RRG/S01-078"
 });
 
-// The original deck library stays intact. Convert from the source once, never
-// by applying a sequence of replacements (016 -> 007 and 007 -> 058).
+// Resolve a whole deck against one generation. Each table maps directly to v6.
 function rrgConvert(deck,{ask=false,legacy=false}={}){
-  if(deck.rrgVersion>=3&&deck.rrgIssue)return deck;
+  if(deck.rrgIssue)return deck;
   const entries=deck.cards.filter(c=>c.id.startsWith("RRG/"));
   if(!entries.length)return deck;
-  const old=entries.some(c=>Object.hasOwn(rrgMigration,c.id)&&!rrgPrints[c.id]);
-  const current=deck.rrgVersion>=3||entries.some(c=>(rrgPrints[c.id]||Object.hasOwn(redMigration,c.id)||Object.hasOwn(rrgFromV3,c.id))&&!Object.hasOwn(rrgMigration,c.id));
-  if(old&&current)return {...deck,rrgIssue:"旧版と新版の番号が混在しています。元のJSONで版をそろえてください。"};
-  const ambiguous=!old&&!current&&!legacy&&entries.some(c=>rrgPrints[c.id]===7);
-  if(ambiguous&&!ask)return {...deck,rrgPending:true};
-  if(ambiguous)legacy=confirm("RRG/S01-007 のカード名を確認してください。\nOK：旧版「“あなたに届けたい歌”詩音」→056\nキャンセル：新しい「“孤高の指導者”怜央」→007");
-  const convert=old||legacy&&!current;
-  const base=id=>id?.replace(/[A-Z]+$/,"");
-  const red=entries.filter(c=>redNames[base(c.id)]);
-  const newRed=c=>rrgPrints[c.id]&&(!/-(051|053|054|058|069)S?$|-(072|073)R?$/.test(c.id)||
-    Object.hasOwn(redMigration,c.id)&&c.name===redNames[base(c.id)]);
-  const changes=entries.filter(c=>Object.hasOwn(rrgFromV3,c.id));
-  const versions=new Set([deck.rrgVersion===5?4:deck.rrgVersion].filter(Boolean));
-  if(red.some(newRed))versions.add(4);
-  const conflict=()=>({...deck,rrgIssue:"緑の版情報とカード名が一致しません。元のデッキの番号を確認してください。"});
-  if(!convert)for(const c of entries){
-    if(!rrgNames[base(c.id)])continue;
-    if(!rrgPrints[c.id]&&Object.hasOwn(rrgFromV3,c.id))versions.add(3);
-    const newNumber=rrgPrints[c.id]&&![26,27,29,31,32,44,47].includes(rrgPrints[c.id]);
-    if(newNumber||/0(26|29)SP$/.test(c.id))versions.add(4);
-    if(!c.name)continue;
-    const before=rrgNames[base(rrgFromV3[c.id]||"RRG/S01-028")];
-    if(c.name===rrgNames[base(c.id)]){if(changes.includes(c))versions.add(4)}
-    else if(changes.includes(c)&&c.name===before)versions.add(3);
-    else return conflict();
+  function lookup(v,id){
+    if(v===6)return rrgPrints[id]?id:undefined;
+    if(v===1){
+      if(!Object.hasOwn(rrgMigration,id))return;
+      const prior=rrgMigration[id];
+      return prior&&lookup(3,prior);
+    }
+    const table=fullHistory[v],code=id.slice(8);
+    if(!table||!id.startsWith("RRG/S01-")||!Object.hasOwn(table,code))return;
+    return table[code]&&"RRG/S01-"+table[code];
   }
-  if(versions.size>1)return conflict();
-  let v3=convert||versions.has(3);
-  if(changes.length&&!versions.size&&!convert){
-    if(!ask)return {...deck,rrgPending:true};
-    v3=confirm("緑の版を選択してください。OK＝旧版 / キャンセル＝新版\n"+changes.map(c=>
-      c.id+"："+rrgNames[base(rrgFromV3[c.id])]+" / "+rrgNames[base(c.id)]).join("\n"));
+  function name(v,c){
+    if(v<=4&&/\-069S?$/.test(c.id))return "“守り抜く意志”凛花";
+    const id=lookup(v,c.id);
+    return id===null?(v===1?"“王の資質”律":fullNames[28]):fullNames[rrgPrints[id]];
+  }
+  const candidates=deck.rrgVersion?[deck.rrgVersion]:legacy?[1]:[1,3,4,5,6];
+  const options=new Map();
+  for(const v of candidates){
+    // The original 019–021 were climaxes. In v6 they are events.
+    if(!deck.rrgVersion&&entries.some(c=>/-(019|020|021)$/.test(c.id)&&typeof c.cx==="boolean"&&c.cx!==(v===1)))continue;
+    if(entries.some(c=>lookup(v,c.id)===undefined||c.name&&c.name!==name(v,c)))continue;
+    options.set(JSON.stringify(entries.map(c=>lookup(v,c.id))),v);
+  }
+  if(!options.size)return {...deck,rrgIssue:"未登録のカード、または版情報とカード名が一致しません。元の番号を確認してください。"};
+  const choices=[...options.values()];
+  if(choices.length>1&&!ask)return {...deck,rrgPending:true};
+  let version=choices.at(-1);
+  for(const v of choices.slice(0,-1)){
+    const changed=entries.filter(c=>lookup(v,c.id)!==lookup(version,c.id));
+    const names=changed.map(c=>c.id+"："+name(v,c)+" / "+name(version,c)).join("\n");
+    if(confirm("残響のレガリアの版を確認してください。\nOK＝旧版（左）／キャンセル＝新版（右）または次の候補\n"+names)){
+      version=v;break;
+    }
   }
   let replacement;
-  if(v3&&entries.some(c=>c.id==="RRG/S01-027SP")){
+  if(version===3&&entries.some(c=>c.id==="RRG/S01-027SP")){
     if(!ask)return {...deck,rrgPending:true};
     replacement=confirm("旧027SP “戴冠の刻”律の差し替え先を選択してください。元の保存データは保持されます。\nOK＝028（RR） / キャンセル＝028S（SR）")?"RRG/S01-028":"RRG/S01-028S";
   }
-  const priorRed=red.filter(c=>Object.hasOwn(redMigration,c.id));
-  const editions=new Set();
-  if(convert||versions.has(3)||[3,4].includes(deck.rrgVersion))editions.add(4);
-  if(deck.rrgVersion===5)editions.add(5);
-  const mismatch=()=>({...deck,rrgIssue:"赤の版情報とカード名が一致しません。元のデッキを確認してください。"});
-  const former=id=>base(id)==="RRG/S01-069"?"“守り抜く意志”凛花":redNames[base(redMigration[id])];
-  for(const c of red){
-    if(!rrgPrints[c.id]&&priorRed.includes(c))editions.add(4);
-    if(newRed(c))editions.add(5);
-    if(!c.name)continue;
-    if(c.name===redNames[base(c.id)]){if(priorRed.includes(c)&&rrgPrints[c.id])editions.add(5)}
-    else if(priorRed.includes(c)&&c.name===former(c.id))editions.add(4);
-    else return mismatch();
-  }
-  if(editions.size>1)return mismatch();
-  let older=editions.has(4);
-  if(!editions.size&&priorRed.length){
-    if(!ask)return {...deck,rrgPending:true};
-    older=confirm("赤の版を選択してください。OK＝旧版 / キャンセル＝新版\n"+priorRed.map(c=>
-      c.id+"："+former(c.id)+" / "+redNames[base(c.id)]).join("\n"));
-  }
-  const migrated=v3||older&&priorRed.length>0;
+  const migrated=version!==6;
   const mapping={},cards=[],seen=new Map(),issues=[];
-  for(const card of deck.cards){
+  const originals=deck.cards.flatMap(card=>{
+    if(version!==5||card.id!=="RRG/S01-056"||!Array.isArray(card.rrgOriginal))return [card];
+    const sp=card.rrgOriginal.filter(a=>a?.id==="RRG/S01-058SP"&&Number.isInteger(a.num)&&a.num>0).reduce((n,a)=>n+a.num,0);
+    if(!sp||sp>card.num)return [card];
+    return [...(sp<card.num?[{...card,num:card.num-sp,rrgOriginal:card.rrgOriginal.filter(a=>a.id!=="RRG/S01-058SP")}]:[]),
+      {id:"RRG/S01-056SP",num:sp,rrgOriginal:[{id:"RRG/S01-058SP",num:sp}]}];
+  });
+  for(const card of originals){
     if(!card.id.startsWith("RRG/")){cards.push(card);continue}
-    const prior=convert?rrgMigration[card.id]:card.id;
-    const intermediate=v3&&Object.hasOwn(rrgFromV3,prior)?rrgFromV3[prior]??replacement:prior;
-    const id=older&&Object.hasOwn(redMigration,intermediate)?redMigration[intermediate]:intermediate;
+    const id=version===5&&card.id==="RRG/S01-056SP"?card.id:lookup(version,card.id)??replacement;
     mapping[card.id]=id;
     if(!rrgPrints[id]){
-      issues.push(card.id==="RRG/S01-008"?"旧008「“王の資質”律」"+card.num+"枚は採用見送り":card.id+"は未登録");
+      issues.push("旧008「“王の資質”律」"+card.num+"枚は採用見送り");
       continue;
     }
-    const cx=[47,48,49,50,72,73,74,75].includes(rrgPrints[id]);
-    const name=redNames[base(id)]||rrgNames[base(id)];
-    const origin=migrated?[{id:card.id,num:card.num}]:card.rrgOriginal;
+    const cx=[22,23,24,25,47,48,49,50,72,73,74,75,97,98,99,100].includes(rrgPrints[id]);
+    const name=fullNames[rrgPrints[id]];
+    const origin=card.rrgOriginal?.length?[...card.rrgOriginal]:migrated?[{id:card.id,num:card.num}]:null;
     if(seen.has(id)){
       const prev=seen.get(id);
       prev.num+=card.num;
@@ -311,7 +698,7 @@ function rrgConvert(deck,{ask=false,legacy=false}={}){
   const over=CardCatalog.deckCopyViolation(cards);
   if(cards.reduce((sum,c)=>sum+(c.cx?c.num:0),0)>8)issues.push("CXは合計8枚までです");
   if(over)issues.push(over.key+"は通常版と別版を合わせて4枚までです");
-  return {...deck,cards,rrgVersion:5,rrgPending:false,rrgLegacy:migrated,...(migrated?{rrgMapping:mapping}:{}),
+  return {...deck,cards,rrgVersion:6,rrgPending:false,rrgLegacy:migrated,...(migrated?{rrgMapping:mapping}:{}),
     rrgIssue:issues.length?issues.join("。")+"。デッキ作成・管理で差し替えてください。":""};
 }
 
@@ -325,13 +712,26 @@ function rrgPlayable(deck){
 // Two old stacks (005/006) share a single sequence of copy indices in v3.
 function rrgRestore(snapshot){
   if(!snapshot.decks?.some(d=>d.cards?.some(c=>c.id?.startsWith("RRG/"))))return snapshot;
-  const uids=new Map(),ids=new Map(),bySeat=[];
+  const uids=new Map(),ids=new Map(),bySeat=[],printByUid=new Map();
   const decks=snapshot.decks.map((deck,p)=>{
     const next=rrgPlayable(deck);
     bySeat[p]=new Map();
     if(!next.rrgLegacy)return next;
     const offsets=new Map();
     for(const {id,num} of deck.cards){
+      if(deck.rrgVersion===5&&id==="RRG/S01-056"){
+        const source=deck.cards.find(c=>c.id===id);
+        const sp=next.cards.find(c=>c.id==="RRG/S01-056SP");
+        if(sp){
+          const order=source.rrgOriginal.flatMap(row=>Array.from({length:Math.min(num,row.num)},()=>row.id==="RRG/S01-058SP"?sp.id:id));
+          if(order.length!==num)throw Error("旧056の版情報と枚数が一致しません");
+          for(const [i,to] of order.entries()){
+            const uid=p+"-"+id+"-"+i,offset=offsets.get(to)||0;
+            printByUid.set(uid,to);uids.set(uid,p+"-"+to+"-"+offset);offsets.set(to,offset+1);
+          }
+          continue;
+        }
+      }
       if(!Object.hasOwn(next.rrgMapping,id))continue;
       const to=next.rrgMapping[id],offset=offsets.get(to)||0;
       bySeat[p].set(id,to);
@@ -348,7 +748,11 @@ function rrgRestore(snapshot){
       return uids.has(uid)?[uids.get(uid),...suffix].join(":"):value;
     }
     if(Array.isArray(value))return value.map(entry=>rewrite(entry,lookup));
-    if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[rewrite(k,lookup),rewrite(v,lookup)]));
+    if(value&&typeof value==="object"){
+      const result=Object.fromEntries(Object.entries(value).map(([k,v])=>[rewrite(k,lookup),rewrite(v,lookup)]));
+      if(value.id&&printByUid.has(value.uid))result.id=printByUid.get(value.uid);
+      return result;
+    }
     return value;
   }
   const result={...snapshot,decks};
@@ -378,13 +782,13 @@ const rrgConditions={
 function rrgPower(p,c){
   if(!c.id.startsWith("RRG/")&&!c.markers?.length&&!botDefinition(c)?.traits?.includes("共鳴者"))return 0;
   if(!stellaStage(p).includes(c))return 0;
-  const green=rrgGreenPower(p,c)+redPower(p,c);
+  const green=rrgGreenPower(p,c)+redPower(p,c)+fullPower(p,c);
   if(!c.id.startsWith("RRG/"))return green;
   const own=match.turn.player===p,others=rrgOthers(p,c);
   let power=500*stellaStage(p).filter(a=>a!==c&&rrgIs(a,51)).length;
   if(own&&rrgIs(c,56)&&others>=3)power+=2500;
   if(own&&rrgIs(c,30)&&others>=2)power+=4000;
-  if(rrgIs(c,7)&&others>=2)power+=2000;
+  if(rrgIs(c,13)&&others>=2)power+=2000;
   if(rrgIs(c,28))power+=500*others;
   return power+green;
 }
@@ -412,14 +816,14 @@ function rrgLookFour(p,source,done){
   botLookUpTo(p,4,viewed=>stellaChoose(p,"手札に加える共鳴者",viewed.filter(rrgAlly),pick=>{
     const rest=viewed.filter(c=>c!==pick);
     const reorder=rrgIs(source,56)&&pick&&stellaLevel(pick)>=2;
-    const nia=rrgIs(source,78)&&rest.some(c=>rrgIs(c,78));
+    const ritsu=rrgIs(source,26)&&rest.some(c=>rrgIs(c,26));
     stellaShow(p,"手札に加えるカードを公開",pick?[pick]:[],()=>{
       if(pick)stellaMove(board,"deck",pick,"hand");
       for(const c of rest)stellaMove(board,"deck",c,"waiting");
       resolveBoardRules(p,()=>{
         if(reorder){autoRuleReorderTop(p,done,true);return}
-        if(!nia){done();return}
-        stellaChoose(p,"ストックの下に置くニア",board.waiting.filter(c=>rrgIs(c,78)),c=>{
+        if(!ritsu){done();return}
+        stellaChoose(p,"ストックの下に置く律",board.waiting.filter(c=>rrgIs(c,26)),c=>{
           if(c)stellaMove(board,"waiting",c,"stock","bottom");
           done();
         },{optional:true});
@@ -489,12 +893,13 @@ const rrgActions={
     if(use)sfnStockTop(p,1,done);else done();
   }),
   "rrg-1-1":rrgClockLook,
-  "rrg-1-2":(p,c,done)=>stellaConfirm(p,"律をストックへ？",use=>{
+  "rrg-1-2":(p,c,done)=>stellaConfirm(p,"ニアをストックへ？",use=>{
     const slot=stellaStageSlot(players[p],c);
     if(use&&slot)stellaMove(players[p],slot,c,"stock");
     done();
   }),
   "rrg-3-1":(p,c,done)=>stellaChoose(p,"移動を禁止するキャラ",stellaStage(1-p).filter(stellaCanTarget),target=>{
+    autoRuleAddTurnStat(c,"power",3000);
     if(target)target.oshiLockedUntil=match.turn.number+1;
     done();
   }),
@@ -503,7 +908,7 @@ const rrgActions={
     const board=players[p];
     stellaMove(board,stellaStageSlot(board,ally),ally,"waiting");
     stellaRevealTop(p,top=>{
-      if(top&&rrgAlly(top))stellaMove(board,"deck",top,"hand");
+      if(top&&fullEligible(top))stellaMove(board,"deck",top,"hand");
       resolveBoardRules(p,done);
     });
   },{optional:true}),
@@ -586,14 +991,14 @@ function rrgRecallActions(p,host){
     run:next=>{
       if(host.markers?.length||!stellaStage(p).includes(host)||!players[p].memory.includes(c)){next();return}
       stellaChoose(p,stellaName(host)+"のマーカーにする？",[c],pick=>{
-        if(pick)rrgAttach(p,host,c);
+        if(pick){rrgAttach(p,host,c);if(rrgIs(host,1))return fullStockMarker(p,host,next)}
         next();
       },{optional:true});
     }
   }));
 }
-function rrgAttackGifts(p,c){
-  const actions=[];
+function rrgAttackGifts(p,c,context={}){
+  const actions=fullAttackGifts(p,c,context);
   for(const m of c.markers??[]){
     if(!m.faceUp)continue;
     const location=botActionLocation(p,m.card);
@@ -736,6 +1141,7 @@ function rrgTake(p,zone,filter,to,title,done,optional=true){
   },{optional});
 }
 function rrgReady(p,c,id){
+  if(id?.startsWith("full-"))return fullReady(p,c);
   if(id==="red-63-2")return stellaStage(p).some(a=>rrgIs(a,55));
   if(id==="red-67-1")return players[p].stock.length>0&&players[p].waiting.filter(sfnCharacter).length>=2;
   if(id==="red-68-0")return players[p].stock.length>0&&!sfnActive(c,"cpkLock");
@@ -1057,7 +1463,7 @@ Object.assign(rrgActions,{
   "red-61-1":(p,c,done)=>stellaChoose(p,"4ルック・控え室に置く他のキャラ",stellaStage(p).filter(a=>a!==c),a=>{
     if(!a){done();return}
     stellaMove(players[p],stellaStageSlot(players[p],a),a,"waiting");
-    redLook(p,4,done);
+    fullHighLook(p,done);
   },{optional:true}),
   "red-62-0":(p,c,done)=>sfnChooseMany(p,"早出し相殺を付与",stellaStage(p),2,picks=>{
     for(const a of picks)sfnApply(a,"redReverse");
@@ -1070,4 +1476,478 @@ Object.assign(rrgActions,{
   "red-66-1":rrgActions["green-40-3"],
   "red-67-0":(p,c,done)=>redTrim(p,()=>redTrim(1-p,done)),
   "red-69-1":navelDouble
+});
+
+// Full edition. Zone references are resolved again when each queued action runs.
+const fullCount=(p,n)=>players[p].memory.filter(c=>c.faceUp&&rrgIs(c,n)).length;
+const fullSalvage=(p,filter,done)=>rrgTake(p,"waiting",filter,"hand","控え室から手札へ",done);
+const fullEligible=c=>rrgResonator(c)||sfnEvent(c);
+const fullYellow=c=>botDefinition(c)?.color==="黄";
+const fullProtected=c=>rrgIs(c,3)&&players.some((b,p)=>stellaStage(p).includes(c)&&fullCount(p,8)>=3);
+const fullHighLook=(p,done)=>stellaLookAndTake(p,4,a=>stellaLevel(a)>=1,false,()=>done());
+const fullLoot=(p,done)=>stellaDraw(p,1,()=>stellaDiscard(p,()=>done()));
+const fullAnyLook=(p,done)=>stellaLookAndTake(p,3,()=>true,false,()=>done(),null,{reveal:false});
+const fullMemory6=p=>fullCount(p,4)+fullCount(p,10)>0;
+const fullGate=c=>c.cx&&botDefinition(c)?.triggers.includes("ゲート");
+function fullPower(p,c){
+  const own=match.turn.player===p;
+  let bonus=0;
+  if(rrgResonator(c))for(const a of stellaStage(p)){
+    bonus+=500*rrgMarkers(a,4);
+    if(c!==a&&own&&rrgIs(a,4))bonus+=500;
+    if(c!==a&&rrgIs(a,14))bonus+=1500;
+  }
+  if(rrgIs(c,3))bonus+=500*fullCount(p,8);
+  if(own&&rrgIs(c,5)||rrgIs(c,6)&&fullMemory6(p))bonus+=2000;
+  if(own&&rrgIs(c,78)&&rrgOthers(p,c)>=2)bonus+=3000;
+  if(rrgIs(c,79)&&c.markers?.length)bonus+=10000;
+  if(rrgIs(c,82)&&fullCount(p,91))bonus+=4000;
+  return bonus;
+}
+function fullRepeat(n,action,done){
+  function next(){
+    if(n--<=0||players.some(b=>b.level.length>=4)){done();return}
+    action(next);
+  }
+  next();
+}
+const fullBurn=(p,c,n,amount,done)=>fullRepeat(n,next=>botAbilityDamage(1-p,amount,next,c),done);
+function fullNumber(p,title,max,fn,min=0){
+  if(max<=min){fn(max);return}
+  sfnChoice(p,title,Array.from({length:max-min+1},(_,i)=>[max-i+"枚",()=>fn(max-i)]),()=>fn(min));
+}
+function fullStockMarker(p,c,done){
+  stellaChoose(p,"ストックに置くマーカー",(c.markers??[]).map(m=>m.card),a=>{
+    if(a){
+      c.markers.splice(c.markers.findIndex(m=>m.card===a),1);
+      a.faceUp=false;players[p].stock.push(a);
+    }
+    done();
+  });
+}
+function fullSearch(p,filter,max,done){
+  const b=players[p];
+  sfnChooseMany(p,"山札から選ぶ",b.deck.filter(filter),max,picks=>stellaShow(p,"選んだカードを公開",picks,()=>{
+    for(const a of picks)stellaMove(b,"deck",a,"hand");
+    shuffle(b.deck);resolveBoardRules(p,done);
+  }));
+}
+function fullPlace(p,zone,a,done){
+  if(!a){done();return}
+  const b=players[p];
+  frierenChooseSlot(p,a,"登場する枠",slot=>{
+    if(b[slot].length)botMove(b,slot,0,"waiting");
+    stellaMove(b,zone,a,slot);
+    botStageEntry(p,a,zone,done);
+  },done, {optional:false});
+}
+function fullReady(p,c){
+  const b=players[p];
+  if(rrgIs(c,17))return true;
+  if(!b.stock.length)return false;
+  if(rrgIs(c,1)||rrgIs(c,81))return c.orientation===0;
+  if(sfnActive(c,"cpkLock"))return false;
+  if(rrgIs(c,4))return c.orientation===0;
+  if(rrgIs(c,8))return b.stock.length>=2;
+  return rrgIs(c,91)&&b.waiting.some(a=>rrgIs(a,87));
+}
+function fullActivate(p,c,done){
+  const b=players[p],slot=stellaStageSlot(b,c);
+  if(!slot||!fullReady(p,c)){done();return}
+  if(rrgIs(c,17)){
+    stellaMove(b,slot,c,"waiting");
+    stellaChoose(p,"相手の手札に戻すキャラ",stellaStage(1-p).filter(stellaCanTarget),a=>{
+      if(a)stellaMove(players[1-p],stellaStageSlot(players[1-p],a),a,"hand");
+      done();
+    });return;
+  }
+  if(rrgIs(c,91)){
+    stellaChoose(p,"思い出にする仮想楽園",b.waiting.filter(a=>rrgIs(a,87)),a=>{
+      if(!a){done();return}
+      autoRulePay(p,1);stellaMove(b,"waiting",a,"memory");stellaMove(b,slot,c,"memory");
+      const find=x=>rrgIs(x,86);
+      sfnChoice(p,"楽園への案内人を探す",[
+        ["山札",()=>fullSearch(p,find,1,done)],
+        ["控え室",()=>rrgTake(p,"waiting",find,"hand","案内人を回収",done)]
+      ],done,{optional:true});
+    });return;
+  }
+  autoRulePay(p,rrgIs(c,8)?2:1);
+  if(rrgIs(c,1)||rrgIs(c,81)){
+    c.orientation=90;
+    const gate=rrgIs(c,81);
+    frierenMill(p,gate?5:4,false,cards=>stellaShow(p,"集中",cards,()=>{
+      fullRepeat(cards.filter(a=>gate?fullGate(a):a.cx).length,next=>{
+        if(!gate){fullAnyLook(p,next);return}
+        fullNumber(p,"引く枚数",3,n=>stellaDraw(p,n,()=>fullRepeat(2,f=>stellaDiscard(p,()=>f()),next)));
+      },done);
+    }));return;
+  }
+  stellaMove(b,slot,c,"memory");
+  if(rrgIs(c,4))return rrgTake(p,"waiting",a=>[3,5,7].includes(rrgPrints[a.id]),"hand","奏か怜央を回収",done,false);
+  const x=fullCount(p,8)+1,r=players[1-p];
+  sfnChooseMany(p,"相手山札の上から順に選択（最大"+x+"枚）",r.waiting,x,picks=>{
+    for(const a of picks.reverse())stellaMove(r,"waiting",a,"deck");
+    rrgTake(p,"waiting",rrgResonator,"hand","共鳴者を回収",()=>{
+      stellaChoose(p,"レベル"+x+"以下を登場",b.hand.filter(a=>sfnCharacter(a)&&stellaLevel(a)<=x),a=>
+        fullPlace(p,"hand",a,()=>x>=3?sfnStockTop(p,1,done):done()),{optional:true});
+    });
+  });
+}
+function fullSwap(p,c,done){
+  const b=players[p],slot=stellaStageSlot(b,c),reo=rrgIs(c,7);
+  if(!slot?.startsWith("front")||(!reo&&c.orientation!==0)||sfnActive(c,"cpkLock")){done();return}
+  stellaConfirm(p,reo?"怜央を思い出にして交代？":"レストして記憶の欠片と交換？",yes=>{
+    if(!yes){done();return}
+    if(!reo)c.orientation=90;
+    stellaMove(b,slot,c,"memory");
+    stellaChoose(p,"同じ枠に登場",b.memory.filter(a=>rrgIs(a,reo?3:6)),a=>{
+      if(!a){done();return}
+      stellaMove(b,"memory",a,slot);
+      a.rrgSwap={turn:match.turn.number,uid:c.uid,reo};
+      botStageEntry(p,a,"memory",done);
+    });
+  });
+}
+function fullAttackGifts(p,c,context){
+  const actions=[],add=(label,run)=>actions.push({label,location:botActionLocation(p,c),run});
+  for(let i=0;i<rrgMarkers(c,7);i++)add("怜央・山上2枚を並べ替え",next=>{
+    const deck=players[p].deck,top=deck.slice(-2).reverse();
+    sfnChooseMany(p,"山札の上から順に選択",top,top.length,order=>{
+      deck.splice(deck.length-top.length,top.length,...order.reverse());next();
+    },{optional:false});
+  });
+  if(rrgResonator(c))for(let i=0;i<rrgMarkers(c,80);i++)add("ニア・ツインドライブ",next=>navelDouble(p,c,next,context));
+  const count=rrgIs(c,82)?fullCount(p,91):rrgIs(c,3)&&fullCount(p,8)>=4?fullCount(p,8):0;
+  for(let i=0;i<count;i++)add("相手の山札の下を確認",next=>{
+    const r=players[1-p],card=r.deck[0];
+    if(!card){next();return}
+    stellaChoose(p,"相手の山札の下を控え室へ？",[card],pick=>{
+      if(pick)stellaMove(r,"deck",card,"waiting");
+      resolveBoardRules(1-p,next);
+    },{optional:true});
+  });
+  return actions;
+}
+function fullPhase(p,timing){
+  const b=players[p],actions=[];
+  const add=(c,label,run)=>actions.push({label,location:botActionLocation(p,c),run});
+  if(timing==="at_draw_start")for(const c of b.memory){
+    if(c.rrgReturn!=null&&match.turn.number>c.rrgReturn)add(c,"未来を読み解く者を登場",next=>{
+      delete c.rrgReturn;fullPlace(p,"memory",b.memory.includes(c)?c:null,next);
+    });
+  }
+  if(!sfnOwnEncore(p))return actions;
+  if(timing==="at_encore_start"){
+    for(const a of b.memory)actions.push(...botTriggeredActions(p,a,"rrg_memory_encore"));
+    for(const a of stellaStage(p)){
+      const swap=a.rrgSwap;
+      if(swap?.turn===match.turn.number)add(a,"交代したキャラを思い出へ",next=>{
+        const slot=stellaStageSlot(b,a),old=b.memory.find(x=>x.uid===swap.uid);
+        if(!slot||!old&&!swap.reo){next();return}
+        delete a.rrgSwap;stellaMove(b,slot,a,"memory");
+        if(!swap.reo){
+          stellaMove(b,"memory",old,slot);botStageEntry(p,old,"memory",next);
+        }else next();
+      });
+      if(a.rrgGiftTurn===match.turn.number)for(let i=0;i<a.rrgGifts;i++)add(a,"陽菜・①で山上を控え室へ",next=>
+        sfnPay(p,"①で山上を控え室へ",1,0,()=>true,()=>frierenMill(p,1,false,([x])=>
+          x&&(sfnCharacter(x)||sfnEvent(x))?fullBurn(p,a,1,1,next):next()),next));
+    }
+  }
+  if(timing==="at_end_start"){
+    for(const c of b.memory.filter(a=>rrgIs(a,7)))add(c,"決戦を前に・控え室へ",next=>{stellaMove(b,"memory",c,"waiting");next()});
+    for(const a of stellaStage(p))for(const m of a.markers??[])if(m.faceUp&&rrgIs(m.card,4))
+      add(a,"交わした約束・思い出へ",next=>{
+        if(a.markers?.includes(m)){a.markers.splice(a.markers.indexOf(m),1);b.memory.push(m.card)}
+        next();
+      });
+  }
+  return actions;
+}
+function fullCancel(p,c,done){
+  if(!c||sfnActive(c,"fullCancel"))return false;
+  if(rrgIs(c,79)&&c.markers?.length){
+    sfnApply(c,"fullCancel");
+    sfnPay(p,"手札2枚で再スタンド",0,2,()=>true,()=>{c.orientation=0;done()},done);
+    return true;
+  }
+  if(rrgIs(c,86)&&rrgCx(p,99)&&fullCount(p,87)){
+    sfnApply(c,"fullCancel");
+    const b=players[p];
+    sfnChooseMany(p,"ストックに置く順番",b.waiting.filter(fullEligible),2,picks=>{
+      for(const a of picks)stellaMove(b,"waiting",a,"stock");
+      stellaLookAndTake(p,4,fullEligible,false,()=>done());
+    });return true;
+  }
+  return false;
+}
+function fullDamageTaken(p,result,done){
+  if(result.cancelled||result.cards.length<3||!isAutoRules()){done();return}
+  const b=players[p];
+  botResolveTriggered(p,b.memory.filter(a=>rrgIs(a,87)).map(c=>({
+    label:"仮想楽園・共鳴者を2枚まで探す",location:labels.memory,
+    run:next=>stellaConfirm(p,"エデンを控え室に置く？",yes=>{
+      if(!yes||!stellaMove(b,"memory",c,"waiting")){next();return}
+      sfnChooseMany(p,"山札から共鳴者を選択",b.deck.filter(rrgResonator),2,picks=>stellaShow(p,"選んだカードを公開",picks,()=>{
+        for(const a of picks)stellaMove(b,"deck",a,"hand");
+        rrgTake(p,"hand",()=>true,"stock","ストックに置く手札",()=>{
+          shuffle(b.deck);resolveBoardRules(p,next);
+        },false);
+      }));
+    })
+  })),done);
+}
+const fullDiscounts=p=>stellaStage(p).filter(a=>rrgIs(a,81)&&!sfnActive(a,"blueDiscount"));
+const fullBaseCost=(p,d)=>Math.max(0,d.stats.cost-(d.cardNumber==="RRG/S01-084"?stellaMemoryTotal(p):0));
+const fullEventCost=(p,d)=>Math.max(0,fullBaseCost(p,d)-fullDiscounts(p).length);
+function fullPayEvent(p,d,done){
+  const base=fullBaseCost(p,d),sources=fullDiscounts(p);
+  fullNumber(p,"軽減に使うニアの枚数",Math.min(base,sources.length),n=>{
+    sfnChooseMany(p,"軽減するニア",sources,n,chosen=>{
+      for(const a of chosen)sfnApply(a,"blueDiscount");
+      autoRulePay(p,base-chosen.length);done();
+    },{optional:false});
+  },Math.max(0,base-players[p].stock.length));
+}
+function fullEvent(p,done,c,{attacker}={}){
+  const b=players[p],r=players[1-p],finish=()=>done();
+  switch(rrgPrints[c.id]){
+    case 18:return frierenMill(p,3,false,milled=>rrgTake(p,"waiting",a=>rrgResonator(a)&&stellaLevel(a)<=milled.filter(rrgResonator).length,"hand","集中・回収",finish,false));
+    case 19:{
+      const memory=()=>rrgTake(p,"waiting",a=>rrgIs(a,15),"memory","忘れられない時間を思い出に",()=>
+        sfnPay(p,"黄色の手札を捨てて再利用",0,1,fullYellow,()=>done("hand"),finish));
+      return stellaStage(p).every(rrgResonator)?fullAnyLook(p,memory):memory();
+    }
+    case 20:return stellaLookAndTake(p,4,fullEligible,false,finish);
+    case 21:return fullSearch(p,a=>a.cx&&botDefinition(a)?.triggers.includes("チョイス"),1,()=>
+      botLookUpTo(p,2,cards=>stellaChoose(p,"山上に残すカード",cards,a=>{
+        for(const x of cards)if(x!==a)stellaMove(b,"deck",x,"waiting");
+        resolveBoardRules(p,finish);
+      })));
+    case 84:return fullBurn(p,c,5,1,finish);
+    case 87:return stellaDraw(p,1,()=>done("memory"));
+    case 88:return frierenMill(p,3,false,cards=>{
+      if(!cards.some(a=>a.cx)){done("memory");return}
+      sfnChooseMany(p,"回復するクロック",b.clock,2,picks=>{
+        for(const a of picks)stellaMove(b,"clock",a,"waiting");
+        done("memory");
+      });
+    });
+    case 89:return fullRepeat(2,next=>sfnPay(p,"手札を捨てイベント回収",0,1,()=>true,()=>
+      rrgTake(p,"waiting",sfnEvent,"hand","回収するイベント",next,false),next),finish);
+    case 90:
+      for(let i=0;i<2&&b.clock.length;i++)stellaMove(b,"clock",b.clock.at(-1),"waiting");
+      return done("memory");
+    case 94:return fullNumber(p,"引く枚数",2,n=>stellaDraw(p,n,()=>
+      sfnChooseMany(p,"山札の上から順に選択",b.hand,2,order=>{
+        for(const a of order.reverse())stellaMove(b,"hand",a,"deck");
+        done("stock");
+      },{optional:false})));
+    case 95:return frierenMill(p,3,false,cards=>{
+      if(!cards.some(a=>a.cx)){done("deck");return}
+      if(attacker&&stellaCanTarget(attacker))sfnApply(attacker,"noDamage");
+      done();
+    });
+    case 96:return botLookUpTo(p,3,cards=>{
+      sfnChooseMany(p,"相手山札の上に残す順番",cards,cards.length,order=>{
+        const cut=cards.filter(a=>!order.includes(a));
+        for(const a of cut)stellaMove(r,"deck",a,"waiting");
+        r.deck.splice(r.deck.length-order.length,order.length,...order.reverse());
+        resolveBoardRules(1-p,()=>cut.some(a=>a.cx)?stellaDraw(p,1,()=>done("stock")):finish());
+      });
+    },{owner:1-p});
+  }
+}
+function fullLevel(p,c,done){
+  stellaChoose(p,"レベル＋1",stellaStage(p).filter(a=>a!==c),a=>{
+    if(a){a.botLevel=(a.botLevel??botDefinition(a).stats.level)+1;a.turnLevelBonus=(a.turnLevelBonus??0)+1}
+    done();
+  });
+}
+function fullThree(p,c,done){
+  const b=players[p],options=[];
+  if(b.stock.length&&b.hand.length)options.push(["①と手札で3点",()=>sfnPay(p,"捨てる手札",1,1,()=>true,()=>fullBurn(p,c,1,3,done),done)]);
+  if(b.stock.length>=3&&b.hand.some(fullYellow))options.push(["③と黄色の手札で1点を繰り返す",()=>sfnPay(p,"黄色の手札",3,1,fullYellow,
+    ()=>fullBurn(p,c,players[1-p].waiting.filter(a=>a.cx).length-2,1,done),done)]);
+  sfnChoice(p,"運命を超えて",options,done,{optional:true});
+}
+function fullResonate(p,c,done){
+  const b=players[p];
+  stellaChoose(p,"公開する選ばれし者たち",b.hand.filter(a=>rrgIs(a,19)),show=>{
+    if(!show){done();return}
+    sfnPay(p,"捨てる手札",0,1,a=>a!==show,()=>stellaShow(p,"共鳴",[show],()=>{
+      sfnChooseMany(p,"1枚目を手札、2枚目をストックへ",b.waiting.filter(rrgResonator),2,picks=>{
+        picks.forEach((a,i)=>stellaMove(b,"waiting",a,i?"stock":"hand"));done();
+      });
+    }),done);
+  },{optional:true});
+}
+function fullGrant(p,c,done){
+  for(const a of stellaStage(p).filter(x=>!sfnFront(p,x))){
+    a.rrgGifts=a.rrgGiftTurn===match.turn.number?a.rrgGifts+1:1;
+    a.rrgGiftTurn=match.turn.number;
+  }
+  done();
+}
+const fullBackClear=p=>stellaStage(1-p).every(a=>!sfnFront(1-p,a)||a.orientation===180);
+Object.assign(rrgConditions,{
+  "full-2-0":(p,c)=>rrgOthers(p,c)>=2,
+  "full-2-1":(p,c)=>rrgCx(p,24)&&rrgOthers(p,c)>=4,
+  "full-3-2":(p,c)=>rrgCx(p,23)&&c.markers?.length&&rrgOthers(p,c)>=2,
+  "full-5-2":(p,c)=>rrgCx(p,22)&&rrgOthers(p,c)>=2,
+  "full-6-1":fullMemory6,"full-6-2":fullMemory6,
+  "full-6-3":(p,c,{opposingUid})=>stellaStage(1-p).some(a=>a.uid===opposingUid&&stellaLevel(a)>players[1-p].level.length),
+  "full-7-1":(p,c)=>rrgCx(p,23)&&sfnFront(p,c)&&fullCount(p,4)>0,
+  "full-9-1":sfnFront,"full-9-2":p=>rrgCx(p,25),
+  "full-10-0":p=>players[p].memory.length<=2,
+  "full-10-1":(p,c)=>sfnFront(p,c)&&players[p].cx.length&&fullCount(p,6)&&c.orientation===0,
+  "full-14-1":(p,c)=>sfnOwnEncore(p)&&sfnFront(p,c)&&fullBackClear(p),
+  "full-15-0":(p,c,{opposingUid})=>!!opposingUid,
+  "full-15-1":p=>stellaStage(p).filter(a=>sfnNamed(a,"陽菜")).length>=2,
+  "full-16-1":(p,c)=>!sfnActive(c,"fullDraw"),
+  "full-16-2":(p,c)=>!sfnActive(c,"fullMarker"),
+  "full-16-3":(p,c)=>c.orientation===0,
+  "full-78-1":p=>rrgCx(p,97),
+  "full-79-2":(p,c)=>rrgCx(p,98)&&c.markers?.length,
+  "full-80-2":(p,c)=>sfnOwnEncore(p)&&rrgCx(p,97)&&rrgOthers(p,c)>0,
+  "full-82-2":p=>rrgCx(p,100),
+  "full-92-1":(p,c)=>rrgOthers(p,c)>=2
+});
+Object.assign(rrgActions,{
+  "full-1-0":(p,c,done)=>stellaChoose(p,"共鳴者をマーカーに",players[p].waiting.filter(rrgResonator),a=>{
+    if(a&&stellaStage(p).includes(c)){
+      const b=players[p];b.waiting.splice(b.waiting.indexOf(a),1);
+      a.faceUp=false;(c.markers??=[]).push({card:a,faceUp:false});
+    }
+    done();
+  }),
+  "full-2-0":(p,c,done)=>stellaConfirm(p,"山上を公開？",yes=>yes?stellaRevealTop(p,a=>{
+    if(!a||!fullEligible(a)){done();return}
+    const r=players[1-p];
+    stellaChoose(p,"相手前列を控え室へ",stellaStage(1-p).filter(x=>sfnFront(1-p,x)&&stellaCanTarget(x)&&botStats(1-p,x).power<=8000),x=>{
+      if(x)stellaMove(r,stellaStageSlot(r,x),x,"waiting");done();
+    });
+  }):done()),
+  "full-2-1":(p,c,done)=>botLookUpTo(p,3,cards=>sfnChooseMany(p,"共鳴者かイベントを2枚まで",cards.filter(fullEligible),2,picks=>
+    stellaShow(p,"選んだカードを公開",picks,()=>{
+      for(const a of cards)stellaMove(players[p],"deck",a,picks.includes(a)?"hand":"waiting");
+      resolveBoardRules(p,done);
+    }),{shown:cards})),
+  "full-3-0":stellaHealOnPlay,"full-3-1":stellaHealOnPlay,"full-3-2":fullThree,
+  "full-5-1":navelDouble,
+  "full-5-2":(p,c,done)=>{
+    const b=players[p],x=b.memory.length;
+    rrgTake(p,"waiting",a=>sfnCharacter(a)&&stellaLevel(a)<=x,"hand","記憶回収",()=>{
+      if(!c.markers?.length){done();return}
+      stellaRevealTop(p,a=>{
+        if(!a||!a.cx&&stellaLevel(a)>x){done();return}
+        stellaConfirm(p,"公開カードをストックへ？",yes=>{
+          if(yes)stellaMove(b,"deck",a,"stock");resolveBoardRules(p,done);
+        });
+      });
+    });
+  },
+  "full-6-1":fullLevel,"full-6-2":fullLevel,
+  "full-6-3":(p,c,done,{opposingUid})=>{
+    const r=players[1-p],a=stellaStage(1-p).find(x=>x.uid===opposingUid);
+    if(!a){done();return}
+    stellaConfirm(p,"バトル相手をストックへ？",yes=>{
+      if(yes&&stellaMove(r,stellaStageSlot(r,a),a,"stock"))botMove(r,"stock",0,"waiting");
+      done();
+    });
+  },
+  "full-7-0":(p,c,done)=>rrgTake(p,"waiting",a=>rrgIs(a,3),"memory","怜央を思い出へ",done),
+  "full-7-1":fullSwap,
+  "full-8-0":(p,c,done)=>{
+    const r=players[1-p];while(r.deck.length>1)botMove(r,"deck",r.deck.length-1,"waiting");done();
+  },
+  "full-9-0":stellaHealOnPlay,"full-9-1":fullGrant,
+  "full-9-2":(p,c,done)=>fullNumber(p,"ストックに置く枚数",2,n=>sfnStockTop(p,n,()=>fullSalvage(p,rrgResonator,done))),
+  "full-10-0":(p,c,done)=>rrgTake(p,"waiting",a=>rrgIs(a,6),"memory","記憶の欠片を思い出へ",done),
+  "full-10-1":fullSwap,
+  "full-11-0":(p,c,done)=>{autoRuleAddTurnStat(c,"power",1000*stellaStage(p).filter(rrgResonator).length);done()},
+  "full-11-1":fullResonate,
+  "full-14-1":(p,c,done)=>sfnPay(p,"①と手札1枚で山上を控え室へ",1,1,()=>true,()=>frierenMill(p,1,false,([a])=>
+    a?fullBurn(p,c,1,1+(a.cx?0:stellaLevel(a)),done):done()),done),
+  "full-15-0":(p,c,done)=>sfnPay(p,"①と手札1枚で思い出へ",1,1,()=>true,()=>{
+    const slot=stellaStageSlot(players[p],c);
+    if(slot&&stellaMove(players[p],slot,c,"memory"))fullSearch(p,rrgResonator,1,done);else done();
+  },done),
+  "full-15-1":(p,c,done)=>sfnPay(p,"③と手札で1点と回収",3,1,()=>true,()=>fullBurn(p,c,1,1,()=>fullSalvage(p,sfnCharacter,done)),done),
+  "full-16-0":(p,c,done)=>sfnPay(p,"手札で聖夜の約束を回収",0,1,()=>true,()=>rrgTake(p,"waiting",a=>rrgIs(a,20),"hand","聖夜の約束",done,false),done),
+  "full-16-1":(p,c,done)=>{sfnApply(c,"fullDraw");fullLoot(p,done)},
+  "full-16-2":(p,c,done)=>{
+    sfnApply(c,"fullMarker");
+    sfnChoice(p,"マーカー操作",[
+      ["山上をマーカーに",()=>c.markers?.length?done():botRevealTop(p,a=>{
+        a.faceUp=true;(c.markers??=[]).push({card:a,faceUp:true});
+      },()=>done())],
+      ["マーカーをストックに",()=>fullStockMarker(p,c,done)]
+    ],done);
+  },
+  "full-16-3":(p,c,done)=>sfnPay(p,"①レストでストックとイベント回収",1,0,()=>true,()=>{
+    c.orientation=90;sfnStockTop(p,1,()=>fullSalvage(p,sfnEvent,done));
+  },done),
+  "full-17-0":(p,c,done)=>sfnPay(p,"手札1枚で4ルック",0,1,()=>true,()=>redLook(p,4,done),done)
+});
+function fullParadise(p,c,done){
+  const b=players[p],cx=b.cx.find(a=>rrgIs(a,97)),slot=stellaStageSlot(b,c);
+  if(!cx||!slot||sfnActive(c,"cpkLock")){done();return}
+  stellaConfirm(p,"観測された未来とこのカードを支払う？",yes=>{
+    if(!yes){done();return}
+    stellaMove(b,"cx",cx,"waiting");stellaMove(b,slot,c,"memory");
+    fullSalvage(p,rrgResonator,()=>stellaChoose(p,"次のドロー時に登場させるニア",b.waiting.filter(a=>rrgIs(a,78)),a=>{
+      if(a){stellaMove(b,"waiting",a,"memory");a.rrgReturn=match.turn.number}
+      rrgTake(p,"waiting",rrgResonator,"stock","ストックに置く共鳴者",done);
+    },{optional:true}));
+  });
+}
+function fullRagnarok(p,c,done){
+  const b=players[p];
+  autoRuleAddTurnStat(c,"power",2000);
+  const options=[["相手の山下5枚を控え室へ",()=>frierenMill(1-p,5,true,cards=>fullBurn(p,c,cards.filter(a=>a.cx).length,1,done))]];
+  if(fullCount(p,91)>=4)options.push(["設計者を控え室に置いてラグナロク",()=>
+    stellaChoose(p,"控え室に置く設計者",b.memory.filter(a=>rrgIs(a,91)),a=>{
+      if(!a){done();return}
+      stellaMove(b,"memory",a,"waiting");
+      stellaChoose(p,"無料でプレイするラグナロク",b.hand.filter(x=>rrgIs(x,84)),x=>x?sfnFreeEvent(p,x,done):done(),{optional:true});
+    },{optional:true})]);
+  sfnChoice(p,"神さえ知らない結末",options,done);
+}
+const fullEventRecovery=(p,c,done)=>fullSalvage(p,sfnEvent,done);
+Object.assign(rrgActions,{
+  "full-78-1":(p,c,done)=>fullNumber(p,"控え室に置く枚数",3,n=>frierenMill(p,n,false,cards=>{
+    const limit=cards.filter(rrgResonator).length;
+    fullSalvage(p,a=>rrgResonator(a)&&stellaLevel(a)<=limit,()=>
+      c.markers?.length?rrgTake(p,"waiting",rrgResonator,"stock","ストックに置く共鳴者",done):done());
+  })),
+  "full-79-1":stellaHealOnPlay,
+  "full-79-2":(p,c,done)=>sfnPay(p,"①で山上を控え室へ",1,0,()=>true,()=>frierenMill(p,1,false,([a])=>{
+    if(!a){done();return}
+    const [count,amount]=a.cx?[4,1]:stellaLevel(a)>=2?[2,2]:[1,3];
+    fullBurn(p,c,count,amount,done);
+  }),done),
+  "full-80-2":fullParadise,
+  "full-82-1":(p,c,done)=>fullSalvage(p,fullEligible,done),
+  "full-82-2":fullRagnarok,
+  "full-84-0":(p,c,done)=>sfnPay(p,"アラーム・手札を1枚捨てる",0,1,()=>true,()=>stellaLookAndTake(p,3,fullEligible,false,()=>done()),done),
+  "full-85-0":(p,c,done)=>sfnPay(p,"手札1枚でレベル1以上を探す",0,1,()=>true,()=>fullHighLook(p,done),done),
+  "full-92-0":(p,c,done)=>stellaRevealTop(p,a=>{
+    if(!a||!fullEligible(a)){done();return}
+    stellaMove(players[p],"deck",a,"hand");resolveBoardRules(p,()=>stellaDiscard(p,()=>done()));
+  }),
+  "full-92-1":(p,c,done)=>stellaConfirm(p,"1枚引いて手札を1枚捨てる？",yes=>yes?fullLoot(p,done):done()),
+  "full-93-0":(p,c,done)=>frierenMill(p,2,false,cards=>{if(cards.some(a=>a.cx))c.orientation=90;done()}),
+  "full-93-1":(p,c,done)=>stellaConfirm(p,"山上を控え室へ？",yes=>{
+    if(!yes){done();return}
+    frierenMill(p,1,false,([a])=>{
+      const b=players[p],slot=stellaStageSlot(b,c);
+      if(!a||!fullEligible(a)||!slot){done();return}
+      sfnChoice(p,"移動する枠",botSlots.slice(0,3).filter(z=>!b[z].length).map(z=>[labels[z],()=>{
+        stellaMove(b,slot,c,z);done();
+      }]),done,{optional:true});
+    });
+  }),
+  "full-99-0":fullEventRecovery,"full-100-0":fullEventRecovery
 });
