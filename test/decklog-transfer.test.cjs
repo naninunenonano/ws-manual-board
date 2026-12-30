@@ -10873,3 +10873,23 @@ test("黄新版・003が舞台を離れると交代の戻しは失効し007だ�
     assert.equal(page.run('b.waiting.includes(src)&&!b.memory.includes(hero)&&(b.hand.includes(hero)||b.front1.includes(hero))'),true);
   }
 });
+
+test("黄新版・006は自身を除く両舞台を選べ、相手のレベル上昇でストック相殺が成立",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const src=put("front0",6),ally=put("back0",42),rival=rr(42),other=rr(6),bottom=rr(17);
+    b.memory.push(rr(4));own.front2.push(rival);own.back0.push(other);own.stock.push(bottom);
+    const normal=stellaLevel(rival);
+    for(let i=0;i<normal;i++)own.level.push(rr(17));
+    const context={opposingUid:rival.uid};
+    const before=botTriggeredActions(1,src,"on_self_reverse",context).length;
+    let seen=[];
+    const choose=stellaChoose;
+    stellaChoose=(p,t,cards,d)=>{seen=cards;d(cards.find(a=>a===rival))};
+    fire(src,"from_hand_to_stage");stellaChoose=choose;
+  `);
+  assert.equal(page.run('seen.length===3&&!seen.includes(src)&&[ally,rival,other].every(a=>seen.includes(a))'),true);
+  assert.equal(page.run('before===0&&stellaLevel(rival)===normal+1&&!ally.turnLevelBonus'),true);
+  page.run('fire(src,"on_self_reverse",context)');
+  assert.equal(page.run('own.stock.includes(rival)&&own.waiting.includes(bottom)&&stellaLevel(rival)===normal'),true);
+});

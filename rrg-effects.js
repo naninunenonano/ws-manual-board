@@ -1765,7 +1765,8 @@ function fullEvent(p,done,c,{attacker}={}){
   }
 }
 function fullLevel(p,c,done){
-  stellaChoose(p,"レベル＋1",stellaStage(p).filter(a=>a!==c),a=>{
+  const targets=[...stellaStage(p).filter(a=>a.uid!==c.uid),...stellaStage(1-p)];
+  stellaChoose(p,"他のキャラを1枚選択（相手も可）・レベル＋1",targets,a=>{
     if(a){a.botLevel=(a.botLevel??botDefinition(a).stats.level)+1;a.turnLevelBonus=(a.turnLevelBonus??0)+1}
     done();
   });
