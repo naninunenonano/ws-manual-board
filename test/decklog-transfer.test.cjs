@@ -10893,3 +10893,29 @@ test("黄新版・006は自身を除く両舞台を選べ、相手のレベル�
   page.run('fire(src,"on_self_reverse",context)');
   assert.equal(page.run('own.stock.includes(rival)&&own.waiting.includes(bottom)&&stellaLevel(rival)===normal'),true);
 });
+
+test("黄新版・001全版の登場マーカーは裏向き、回想は表向きから裏向きストック",async()=>{
+  const page=await greenPage();
+  page.run(`
+    const a=put("front0",1),target=rr(5);
+    b.waiting.push(target);
+    fire(a,"from_hand_to_stage");
+  `);
+  assert.equal(page.run('a.markers[0].card===target&&!a.markers[0].faceUp&&!target.faceUp'),true);
+  for(const suffix of ["","S","SP"]){
+    const text=page.run('botDefinition(green(1,"'+suffix+'")).sourceText');
+    assert.match(text,/裏向きでマーカーとして置く/);
+    assert.match(text,/回想.*表向き.*ストック置場に裏向き/);
+  }
+  page.run(`
+    const second=put("back0",1),recall=rr(7);b.memory.push(recall);
+    let visible=false;
+    const stock=fullStockMarker;
+    fullStockMarker=(p,c,d)=>{
+      visible=c.markers[0].faceUp&&recall.faceUp;
+      stock(p,c,d);
+    };
+    rrgRecallActions(1,second)[0].run(finish);
+  `);
+  assert.equal(page.run("visible&&b.stock.includes(recall)&&!recall.faceUp&&!second.markers.length"),true);
+});

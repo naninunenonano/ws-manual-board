@@ -990,7 +990,7 @@ function rrgRecallActions(p,host){
     label:"回想・"+stellaName(c),location:botActionLocation(p,c),
     run:next=>{
       if(host.markers?.length||!stellaStage(p).includes(host)||!players[p].memory.includes(c)){next();return}
-      stellaChoose(p,stellaName(host)+"のマーカーにする？",[c],pick=>{
+      stellaChoose(p,stellaName(host)+"のマーカーにする？"+(rrgIs(host,1)?"（表向き）":""),[c],pick=>{
         if(pick){rrgAttach(p,host,c);if(rrgIs(host,1))return fullStockMarker(p,host,next)}
         next();
       },{optional:true});
@@ -1517,7 +1517,7 @@ function fullNumber(p,title,max,fn,min=0){
   sfnChoice(p,title,Array.from({length:max-min+1},(_,i)=>[max-i+"枚",()=>fn(max-i)]),()=>fn(min));
 }
 function fullStockMarker(p,c,done){
-  stellaChoose(p,"ストックに置くマーカー",(c.markers??[]).map(m=>m.card),a=>{
+  stellaChoose(p,"ストックに裏向きで置くマーカー",(c.markers??[]).map(m=>m.card),a=>{
     if(a){
       c.markers.splice(c.markers.findIndex(m=>m.card===a),1);
       a.faceUp=false;players[p].stock.push(a);
@@ -1821,7 +1821,7 @@ Object.assign(rrgConditions,{
   "full-92-1":(p,c)=>rrgOthers(p,c)>=2
 });
 Object.assign(rrgActions,{
-  "full-1-0":(p,c,done)=>stellaChoose(p,"共鳴者をマーカーに",players[p].waiting.filter(rrgResonator),a=>{
+  "full-1-0":(p,c,done)=>stellaChoose(p,"共鳴者を裏向きでマーカーに",players[p].waiting.filter(rrgResonator),a=>{
     if(a&&stellaStage(p).includes(c)){
       const b=players[p];b.waiting.splice(b.waiting.indexOf(a),1);
       a.faceUp=false;(c.markers??=[]).push({card:a,faceUp:false});
