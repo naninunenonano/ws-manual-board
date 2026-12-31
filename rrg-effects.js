@@ -1921,7 +1921,15 @@ function fullRagnarok(p,c,done){
     },{optional:true})]);
   sfnChoice(p,"神さえ知らない結末",options,done);
 }
-const fullEventRecovery=(p,c,done)=>fullSalvage(p,sfnEvent,done);
+function fullEventRecovery(p,c,done){
+  fullSalvage(p,sfnEvent,()=>{
+    const targets=stellaStage(p);
+    sfnChooseMany(p,"ソウル＋1・異なるキャラを2枚選択",targets,Math.min(2,targets.length),picks=>{
+      for(const ally of picks)autoRuleAddTurnStat(ally,"soul",1);
+      done();
+    },{optional:false});
+  });
+}
 Object.assign(rrgActions,{
   "full-78-1":(p,c,done)=>fullNumber(p,"控え室に置く枚数",3,n=>frierenMill(p,n,false,cards=>{
     const limit=cards.filter(rrgResonator).length;
