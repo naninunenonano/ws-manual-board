@@ -10919,3 +10919,30 @@ test("黄新版・001全版の登場マーカーは裏向き、回想は表向�
   `);
   assert.equal(page.run("visible&&b.stock.includes(recall)&&!recall.faceUp&&!second.markers.length"),true);
 });
+
+test("青新版・099と100の通常版とRRRは任意回収後に異なる2体へソウル＋1",async()=>{
+  for(const [n,s,count,mode] of [[99,"",0,"take"],[100,"R",1,"empty"],[99,"R",3,"decline"],[100,"",2,"take"]]){
+    const page=await greenPage();
+    page.run(`
+      const song=green(${n},"${s}"),event=rr(84),mode="${mode}";
+      const stage=["front0","back1","front1"].slice(0,${count}).map(slot=>put(slot,42));
+      const base=stage.map(a=>botStats(1,a).soul);
+      if(mode!=="empty")b.waiting.push(event);
+      const choose=stellaChoose,seen=[];
+      stellaChoose=(p,t,cards,d,o)=>{
+        if(o?.optional&&mode==="decline")return d(null);
+        if(t.startsWith("ソウル＋1")){
+          if(o.optional||cards.some(a=>!stage.includes(a)||seen.includes(a)))throw Error("対象不正");
+          seen.push(cards[0]);
+        }
+        choose(p,t,cards,d,o);
+      };
+      b.hand.push(song);autoRuleResolvePlay(1,0,"cx",finish);
+    `);
+    assert.equal(page.run('resolved===1&&b.hand.includes(event)===(mode==="take")&&b.waiting.includes(event)===(mode==="decline")'),true);
+    assert.equal(page.run('seen.length===Math.min(2,stage.length)&&stage.every((a,i)=>botStats(1,a).soul===base[i]+Number(seen.includes(a)))'),true);
+    assert.equal(page.run('botTriggerIcons(1,song).join()==="ソウル,ソウル"&&botDefinition(song).sourceText.endsWith("あなたは自分のキャラを2枚選び、そのターン中、ソウルを＋1。")'),true);
+    page.run("botEndTurn(1)");
+    assert.equal(page.run('stage.every((a,i)=>!a.turnSoulBonus&&autoRuleStat(a,"soul")===base[i])'),true);
+  }
+});
