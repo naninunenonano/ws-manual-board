@@ -1270,6 +1270,7 @@ function personaDigitalImageUrl(id){
 }
 
 function isKnownClimaxImage(id){
+  if(/^RRG\/S01-099A$/i.test(id))return true;
   if(/^RRG\/S01-(?:02[2-5]|04[7-9]|050|07[2-5]|09[7-9]|100)R?$/i.test(id))return true;
   if(/^AZL\/S102-(?:03[1-5]|069|07[0-2]|09[4-8]|13[7-9]|14\d|15[0-8]|T(?:[1357][89]|[2468]0))[A-Z]*$/i.test(String(id)))return true;
   if(/^AZL\/S119-(?:03[2-4]|06[3-6]|09[4-6]|12[789]|130|131A)[A-Z]*$/i.test(String(id)))return true;

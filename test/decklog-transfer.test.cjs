@@ -9647,17 +9647,17 @@ async function regaliaPage(){
   return page;
 }
 
-test("残響のレガリア・全版照合・通常100種と別版130種の定義と画像、CXの補正",async()=>{
+test("残響のレガリア・全版照合・通常100種と別版131種の定義と画像、CXの補正",async()=>{
   const page=await regaliaPage();
   assert.equal(page.run('botCatalog.cards.filter(c=>c.title==="オリジナル2").length'),100);
   assert.equal(page.run('botDefinition(rr(73)).name'),"残響のレガリア");
   const catalog=JSON.parse(read("card-data/original-catalog.json")).cards.filter(c=>c.title==="オリジナル2");
-  assert.equal(catalog.flatMap(c=>c.variants).length,230);
+  assert.equal(catalog.flatMap(c=>c.variants).length,231);
   for(const c of catalog)for(const id of c.variants){
     const url="original-card/rrg/"+"full/"+id.replace("/","-")+".png";
     assert.equal(page.run('cardImageUrl("'+id+'")'),url);
     const png=fs.readFileSync(path.join(__dirname,"..",url));
-    assert.equal(png.readUInt32BE(16)>png.readUInt32BE(20),c.type==="climax");
+    assert.equal(png.readUInt32BE(16)>png.readUInt32BE(20),c.type==="climax"&&id!=="RRG/S01-099A");
     page.run('var print={...rr(26),id:"'+id+'",cx:'+String(c.type==="climax")+'}');
     assert.equal(page.run('botDefinition(print).cardNumber'),c.cardNumber);
     assert.equal(page.run('rrgIs(print,'+Number(c.cardNumber.slice(-3))+')'),true);
@@ -10507,16 +10507,16 @@ test("全版照合・全色の連番、レアリティと各トリガー、全�
   const page=await greenPage();
   const rows=JSON.parse(read("card-data/original-catalog.json")).cards.filter(c=>c.title==="オリジナル2");
   const ids=rows.flatMap(c=>c.variants);
-  assert.equal(new Set(ids).size,230);
+  assert.equal(new Set(ids).size,231);
   const rarities=rows.flatMap(c=>Object.values(c.variantRarities));
-  assert.deepEqual(["SR","RRR","SP","SSP","SEC"].map(r=>rarities.filter(v=>v===r).length),[84,16,18,8,4]);
+  assert.deepEqual(["SR","RRR","SP","SSP","SEC","AGR"].map(r=>rarities.filter(v=>v===r).length),[84,16,18,8,4,1]);
   for(const [i,c] of rows.entries()){
     assert.equal(c.cardNumber,"RRG/S01-"+String(i+1).padStart(3,"0"));
     assert.equal(c.color,"黄緑赤青"[Math.floor(i/25)]);
     assert.deepEqual(c.variants,Object.keys(c.variantRarities));
     for(const id of c.variants)assert.equal(page.run('botDefinition({id:"'+id+'"})===botDefinition(rr('+(i+1)+'))'),true);
   }
-  assert.deepEqual(["黄","緑","赤","青"].map(k=>rows.filter(c=>c.color===k).flatMap(c=>c.variants).length),[56,58,58,58]);
+  assert.deepEqual(["黄","緑","赤","青"].map(k=>rows.filter(c=>c.color===k).flatMap(c=>c.variants).length),[56,58,58,59]);
   for(const n of [74,75])assert.deepEqual(rows[n-1].triggers,["スタンバイ","ソウル"]);
   for(const n of [99,100])assert.deepEqual(rows[n-1].triggers,["ソウル","ソウル"]);
   assert.equal(rows[41].effects.length,0);
@@ -10920,8 +10920,8 @@ test("黄新版・001全版の登場マーカーは裏向き、回想は表向�
   assert.equal(page.run("visible&&b.stock.includes(recall)&&!recall.faceUp&&!second.markers.length"),true);
 });
 
-test("青新版・099と100の通常版とRRRは任意回収後に異なる2体へソウル＋1",async()=>{
-  for(const [n,s,count,mode] of [[99,"",0,"take"],[100,"R",1,"empty"],[99,"R",3,"decline"],[100,"",2,"take"]]){
+test("青新版・099と100の通常版・RRRと099のAGRは任意回収後に異なる2体へソウル＋1",async()=>{
+  for(const [n,s,count,mode] of [[99,"A",3,"take"],[99,"",0,"take"],[100,"R",1,"empty"],[99,"R",3,"decline"],[100,"",2,"take"]]){
     const page=await greenPage();
     page.run(`
       const song=green(${n},"${s}"),event=rr(84),mode="${mode}";
