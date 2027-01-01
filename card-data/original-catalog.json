@@ -6132,11 +6132,13 @@
       ],
       "variantRarities": {
         "RRG/S01-099": "CR",
-        "RRG/S01-099R": "RRR"
+        "RRG/S01-099R": "RRR",
+        "RRG/S01-099A": "AGR"
       },
       "variants": [
         "RRG/S01-099",
-        "RRG/S01-099R"
+        "RRG/S01-099R",
+        "RRG/S01-099A"
       ]
     },
     {

@@ -229,6 +229,7 @@ const rrgPrints=Object.freeze({
   "RRG/S01-098R": 98,
   "RRG/S01-099": 99,
   "RRG/S01-099R": 99,
+  "RRG/S01-099A": 99,
   "RRG/S01-100": 100,
   "RRG/S01-100R": 100
 });
