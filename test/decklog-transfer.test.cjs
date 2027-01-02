@@ -100,6 +100,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("mjs-effects.js"),context);
   vm.runInContext(read("cpk-effects.js"),context);
   vm.runInContext(read("rrg-effects.js"),context);
+  vm.runInContext(read("azl-effects.js"),context);
   vm.runInContext(read("gbf-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
@@ -10945,4 +10946,534 @@ test("青新版・099と100の通常版・RRRと099のAGRは任意回収後に�
     page.run("botEndTurn(1)");
     assert.equal(page.run('stage.every((a,i)=>!a.turnSoulBonus&&autoRuleStat(a,"soul")===base[i])'),true);
   }
+});
+
+async function launchAzlEffects(){
+  const page=await launchStellaAbility();
+  page.run(`
+    const az=(n,uid=n,cx=false)=>({...card("001",uid,cx),id:"AZL/S139-"+n});
+    const reserve=(n,key="d")=>Array.from({length:n},(_,i)=>az("001",key+i));
+    own.deck.push(...reserve(10,"own"));opponent.deck.push(...reserve(6));
+    match.turn.player=1;
+    const trigger=(source,timing="on_attack")=>botDispatch(source,timing,()=>{},1);
+  `);
+  return page;
+}
+
+test("アズールレーンRR イラストリアスは山上を選んで残し、登場と退場で山札を探せる",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("001EX");
+    own.front1.push(c);
+    own.deck.push(az("002","lower"),az("003","higher"));
+    botTriggeredActions(0,c,"from_hand_to_stage")[0].run(()=>{});
+  `);
+  ruleButton(page,"2．駆逐艦 ル・マラン");
+  ruleButton(page,"選ばない");
+  assert.equal(page.run("own.deck.at(-1).uid+':'+own.waiting.at(-1).uid"),"lower:higher");
+  page.run(`
+    const ship=az("001S","other");
+    opponent.front1.push(ship);
+    opponent.hand.push(az("064","cost"));
+    opponent.stock.push(...reserve(2,"pay"));
+    botStageEntry(1,ship,"hand",()=>{});
+    botMove(opponent,"front1",0,"waiting");
+    autoRuleResolveWaiting(()=>{});
+  `);
+  assert.equal(page.run("opponent.stock.length"),0);
+  assert.equal(page.run("opponent.hand.length"),1);
+  assert.equal(page.run("opponent.deck.length"),4);
+});
+
+test("アズールレーンRR ル・マランは公開後に手札交換し、退場時は手札をクロックに置く",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("002");opponent.front0.push(c);
+    opponent.deck.push(az("030","cx",true),az("064","take"));
+    opponent.hand.push(az("003","drop"));
+    botStageEntry(1,c,"hand",()=>{});
+  `);
+  assert.equal(page.run("botStats(1,c).power"),3000);
+  assert.equal(page.run("opponent.hand[0].uid"),"take");
+  assert.equal(page.run("opponent.waiting.map(x=>x.uid).join()"),"cx,drop");
+  page.run('botMove(opponent,"front0",0,"waiting");autoRuleResolveWaiting(()=>{})');
+  assert.equal(page.run("opponent.clock[0]?.uid"),"take");
+  assert.equal(page.run("opponent.hand.length"),1);
+});
+
+test("アズールレーンRR フォーミダブルは対応CX時だけ山上を確認し残りを戻せる",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("003S");opponent.front0.push(c);opponent.front1.push(az("035"));
+    opponent.back0.push(az("002"));opponent.level.push(...reserve(2,"level"));
+    trigger(c);
+  `);
+  assert.equal(page.run("botStats(1,c).power"),8000);
+  assert.equal(page.run("opponent.hand.length"),0);
+  page.run('opponent.cx.push(az("030R","cx",true));trigger(c)');
+  assert.equal(page.run("botStats(1,c).power"),10000);
+  assert.equal(page.run("botStats(1,c).soul"),2);
+  assert.equal(page.run("opponent.deck.length"),5);
+  assert.equal(page.run("opponent.hand.length"),1);
+});
+
+test("アズールレーンRR デ・ゼーヴェンは登場で回復し山上のレベル＋1点を与える",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("004");opponent.front1.push(c);
+    opponent.clock.push(az("002"));opponent.stock.push(...reserve(2,"pay"));
+    opponent.hand.push(az("003"));opponent.deck.push(az("035","top"));
+    botStageEntry(1,c,"hand",()=>{});trigger(c);
+  `);
+  assert.equal(page.run("opponent.clock.length+opponent.stock.length+opponent.hand.length"),0);
+  assert.equal(page.run("opponent.deck.at(-1).uid"),"top");
+  assert.equal(page.run("own.clock.length"),4);
+});
+
+test("アズールレーンRR 樫野のCX連動と後列付与はストックを消費し、12枚未満では再発しない",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("034");opponent.front0.push(c);opponent.back0.push(az("002"));
+    opponent.stock.push(...reserve(11,"pay"));opponent.waiting.push(...reserve(3,"pick"),az("061","excluded",true));
+    opponent.cx.push(az("061R","cx",true));trigger(c);
+  `);
+  assert.equal(page.run("opponent.stock.length"),14);
+  assert.equal(page.run("opponent.waiting[0].uid"),"excluded");
+  page.run('autoRuleDispatchBoard(1,"at_encore_start",()=>{})');
+  assert.equal(page.run("own.clock.length"),1);
+  page.run('own.clock.length=0;autoRuleDispatchBoard(1,"at_turn_end",()=>{})');
+  assert.equal(page.run("own.clock.length"),6);
+  assert.equal(page.run("opponent.stock.length"),1);
+  assert.equal(page.run('azlBackActions(1,"at_turn_end").length'),0);
+});
+
+test("アズールレーンRR 大鳳の早出しは相手控え室のCXを参照し回復先はストック",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("035"),lv=()=>autoRuleHandLevel(1,c,botDefinition(c));
+    own.waiting.push(az("061","a",true),az("091","b",true));
+  `);
+  assert.equal(page.run("lv()"),2);
+  page.run('own.waiting.push(az("030","c",true))');
+  assert.equal(page.run("lv()"),3);
+  page.run(`
+    opponent.front0.push(c);opponent.back0.push(az("001"));opponent.back1.push(az("002"));
+    opponent.hand.push(az("003"));opponent.clock.push(az("004"));botStageEntry(1,c,"hand",()=>{});
+    match.turn.player=0;
+  `);
+  assert.equal(page.run("botStats(1,c).power"),14000);
+  assert.equal(page.run("opponent.stock.at(-1).uid"),"004");
+});
+
+test("アズールレーンRR ファンシーは攻撃終了時のストック3枚以下でストックに移動",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("064");opponent.front1.push(c);opponent.back0.push(az("001"));
+    botStageEntry(1,c,"hand",()=>{});opponent.stock.push(...reserve(4,"pay"));trigger(c,"on_attack_end");
+  `);
+  assert.equal(page.run("botStats(1,c).power"),3500);
+  page.run('autoRulePay(1,1);trigger(c,"on_attack_end")');
+  assert.equal(page.run("opponent.stock.at(-1)===c"),true);
+  assert.equal(page.run("opponent.front1.length"),0);
+});
+
+test("アズールレーンRR ビスマルクはドロー前にストックを増やし連動2回の艦船だけを回収",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("065");opponent.front1.push(c);opponent.back0.push(az("001"));
+    autoRuleDispatchBoard(1,"at_draw_start",()=>{});
+    opponent.cx.push(az("091","cx",true));
+    opponent.deck.push(az("061","miss",true),az("096","hit"));trigger(c,"on_battle_opponent_reverse");
+  `);
+  assert.equal(page.run("opponent.stock.length"),1);
+  assert.equal(page.run("opponent.hand[0].uid"),"hit");
+  assert.equal(page.run("opponent.waiting[0].uid"),"miss");
+  assert.equal(page.run("botStats(1,c).power"),7500);
+});
+
+test("アズールレーンRR プリンツ・オイゲンはレベル置場の重複を除外し経験6で3点",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("066");opponent.front0.push(c);
+    opponent.level.push(az("066S","level"),az("066","copy"));
+  `);
+  assert.equal(page.run("azlLevelActions(1).length"),0);
+  page.run(`
+    opponent.level[1]=az("035");opponent.deck.push(az("064","red"));
+    match.turn.number++;match.turn.player=0;setTurnPhase("main");
+  `);
+  assert.ok(page.run('sfnActive(c,"noReverse")'));
+  page.run('match.turn.player=1;opponent.cx.push(az("093A","cx",true));opponent.stock.push(az("001"));trigger(c,"on_attack_end")');
+  assert.equal(page.run("own.clock.length"),3);
+});
+
+test("アズールレーンRR アンカレッジは正面リバース時に味方をレストして空き後列へ",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("095");opponent.front0.push(c);opponent.front2.push(az("001"));
+    own.front2.push(az("003"));botStageEntry(1,c,"hand",()=>{});trigger(c,"on_attack_end");
+  `);
+  assert.equal(page.run("botStats(1,c).power"),3500);
+  assert.equal(page.run("opponent.front2.length"),1);
+  page.run('own.front2[0].orientation=180;trigger(c,"on_attack_end")');
+  assert.equal(page.run("opponent.back0[0].orientation"),90);
+});
+
+test("アズールレーンRR ボルチモアは非キャンセル時だけ次の相手ターンまで回避能力を付与",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("096");opponent.front0.push(c);opponent.cx.push(az("123R","cx",true));trigger(c);
+    azlDamage(1,c,{cards:["x"],cancelled:true},()=>{});
+  `);
+  assert.equal(page.run("opponent.deck.length"),1);
+  assert.equal(page.run("azlFrontActions(1,c).length"),0);
+  page.run('azlDamage(1,c,{cards:["x"],cancelled:false},()=>{});match.turn.number++;match.turn.player=0;azlFrontActions(1,c)[0].run(()=>{})');
+  assert.equal(page.run("opponent.hand.includes(c)"),true);
+  assert.equal(page.run("azlFrontActions(1,c).length"),0);
+});
+
+test("アズールレーンRR ナヒーモフは手札からの登場ターンだけ追加打点を処理",async()=>{
+  const page=await launchAzlEffects();
+  page.run(`
+    const c=az("097");
+    botSlots.forEach((slot,i)=>opponent[slot].push(i?az("001","ally"+i):c));
+    opponent.waiting.push(az("002"));opponent.hand.push(az("003"));
+    botStageEntry(1,c,"hand",()=>{});
+  `);
+  assert.equal(page.run("botStats(1,c).power"),13500);
+  assert.equal(page.run("opponent.stock.length"),1);
+  page.run('trigger(c);match.turn.number++;opponent.stock.push(az("064"));opponent.hand.push(az("035"));trigger(c)');
+  assert.equal(page.run("own.clock.length"),2);
+  assert.equal(page.run("opponent.stock.length"),1);
+});
+
+test("アズールレーンRR 全12種と対応CX5種を両席に読み込んで1人回しを開始できる",async()=>{
+  const numbers=["001EX","002","003","004","034","035","064","065","066","095","096","097"];
+  const list=numbers.map((n,i)=>({card_number:"AZL/S139-"+n,num:i<6?4:3,cx:false}));
+  for(const [i,n] of ["030R","061","091","093A","123"].entries()){
+    list.push({card_number:"AZL/S139-"+n,num:i<3?2:1,cx:true});
+  }
+  const saved={id:"azl-solo",deck:{title:"アズレン RR",list}};
+  const page=launch("",new Map([[libraryKey,JSON.stringify([saved])]]),null,101,null,true);
+  await page.click("openBotDeckEditor");
+  for(const tab of ["editOwnBotDeck","editOpponentBotDeck"]){
+    page.click(tab);
+    const select=page.get("loadBuilderDeck");
+    select.value=saved.id;
+    select.onchange();
+    page.click("applyBuilderDeck");
+    assert.equal(page.get("builderTitleFilter").value,"AZL");
+  }
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  assert.equal(page.get("startSoloPractice").disabled,false);
+  page.click("startSoloPractice");
+  assert.equal(page.run("isSoloPractice()"),true);
+  page.click("confirmMulligan");
+  page.click("confirmMulligan");
+  assert.equal(page.run("match.phase"),"active");
+  assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+});
+
+async function launchEarlierAzl(){
+  const page=await launchAzlEffects();
+  page.run(`
+    let serial=0;
+    const old=(number,uid="old"+(++serial))=>{
+      const id="AZL/S"+number;
+      return {...card("001",uid,findBotCard(id).type==="climax"),id};
+    };
+    const b=opponent,stage=(number,slot="front0")=>{
+      const x=old(number);b[slot].push(x);return x;
+    };
+    const play=x=>botStageEntry(1,x,"hand",()=>{});
+    const fire=(x,t="on_attack",ctx={})=>botDispatch(x,t,()=>{},1,ctx);
+    const cx=n=>{b.cx.length=0;return stage(n,"cx")};
+    const exp=n=>{b.level.length=0;for(let i=0;i<n;i++)stage("102-004","level")};
+    const pay=n=>b.stock.push(...reserve(n,"pay"+serial++));
+  `);
+  return page;
+}
+
+test("アズールレーン旧弾RR 全29種と対応CX14種の各版が同一の実装を参照する",async()=>{
+  const page=await launchEarlierAzl();
+  const entries=page.run(`
+    const earlier=botCatalog.cards.filter(c=>/^AZL\\/S1(02|19)-/.test(c.cardNumber)&&!c.catalogOnly);
+    earlier.filter(c=>c.rarity==="RR").length
+  `);
+  assert.equal(entries,29);
+  assert.equal(page.run("earlier.length"),43);
+  assert.ok(page.run('earlier.every(c=>c.variants.every(id=>botDefinition({id})===c))'));
+  assert.equal(page.run('earlier.flatMap(c=>c.effects).filter(e=>e.type==="auto"&&!azlActions[e.id]).map(e=>e.id).join()'),"");
+});
+
+test("アズールレーン旧弾RR ユニコーンの集中とアンコール開始時の1点・回復",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const u=stage("102-001");pay(4);b.deck.push(old("102-031"));
+    resolveBrainstorm(1,u,botDefinition(u).effects.find(e=>e.brainstorm).brainstorm,()=>{});
+  `);
+  assert.equal(page.run("u.orientation+':'+b.hand.length+':'+b.stock.length"),"90:1:3");
+  page.run(`
+    for(const slot of botSlots.slice(1))stage("102-002",slot);
+    b.clock.push(old("119-001"));fire(u,"at_encore_start");
+  `);
+  assert.equal(page.run("own.clock.length"),0);
+  page.run('u.orientation=0;fire(u,"at_encore_start")');
+  assert.equal(page.run("own.clock.length+':'+b.clock.length+':'+u.orientation"),"1:0:90");
+});
+
+test("アズールレーン旧弾RR 初弾ベルファストは箱特典CXでも回収し、被フロントで2枚戻す",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-003");stage("102-002","back0");cx("102-141");fire(c);
+  `);
+  assert.equal(page.run("b.hand.length"),1);
+  assert.equal(page.run("botStats(1,c).power"),7500);
+  page.run('pay(1);fire(c,"palette_front_defence")');
+  assert.equal(page.run("b.hand.length+':'+stellaStage(1).length"),"2:0");
+});
+
+test("アズールレーン旧弾RR チェシャーは前列かつ経験6以上のCX配置時に山上のレベル＋1点",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-004"),placedCx=cx("102-142");exp(1);
+    b.deck.push(old("102-037"));fire(c,"own_cx_placed",{placedCx});
+  `);
+  assert.equal(page.run("own.clock.length"),0);
+  page.run('exp(2);fire(c,"own_cx_placed",{placedCx})');
+  assert.equal(page.run("own.clock.length"),4);
+});
+
+test("アズールレーン旧弾RR 長門の早出しと重桜応援、島風の返しまでの補正",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-036"),n=old("102-037");exp(1);
+    for(const slot of ["front2","back0","back1"])stage("119-035",slot);
+  `);
+  assert.equal(page.run("autoRuleHandLevel(1,n,botDefinition(n))"),2);
+  page.run('b.front1.push(n);cx("102-147");fire(c);fire(c,"on_attack_end")');
+  assert.equal(page.run("botStats(1,c).power"),11000);
+  assert.equal(page.run("b.hand.length"),1);
+  page.run("match.turn.player=0;match.turn.number++;botEndTurn(1)");
+  assert.equal(page.run("botStats(1,c).power"),5000);
+  assert.equal(page.run("match.turn.number++;botStats(1,c).power"),4000);
+});
+
+test("アズールレーン旧弾RR 信濃は9枚中のCXごとに1点を別々に処理",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-038");exp(2);cx("102-146");b.hand.push(...reserve(2,"cost"));
+    b.deck.push(...reserve(2,"more"),old("102-031"),old("102-032"));
+    own.deck.push(old("102-031"));fire(c);
+  `);
+  assert.equal(page.run("b.deck.length+':'+own.clock.length+':'+own.waiting.length"),"1:1:1");
+});
+
+test("アズールレーン旧弾RR ザラは他の艦船がフロントされた場合だけ退避できる",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-073","back0"),defender=stage("102-036");pay(1);
+    fire(c,"palette_other_front",{defender,defending:()=>defender});
+  `);
+  assert.ok(page.run("b.hand.includes(defender)&&b.waiting.includes(c)&&!b.stock.length"));
+});
+
+test("アズールレーン旧弾RR 魔女の宴の手貼りとトリガーでスタンド・移動制限を区別",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    match.turn.phase="climax";exp(1);const c=old("102-074"),enemy=old("119-039");
+    own.front1.push(enemy);b.waiting.push(c);b.hand.push(old("102-150"),old("102-001"));
+    autoRuleResolvePlay(1,0,"cx",()=>{});
+  `);
+  assert.ok(page.run("b.front0[0]===c&&c.orientation===0&&!b.cx.length&&!oshiCanMove(enemy)"));
+  assert.equal(page.run("autoRuleHandEncoreCards(1,c).length"),1);
+  page.run('match.turn.number+=2;match.turn.phase="attack";b.waiting.push(old("102-074"));oshiStandby(1,()=>{})');
+  assert.ok(page.run("oshiCanMove(enemy)&&b.front1[0].orientation===90"));
+});
+
+test("アズールレーン旧弾RR ブレマートンは落ちた2枚のレベル合計で回収範囲とソウルを判定",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-101");stage("102-003","back0");stage("102-003","back1");cx("102-155");
+    b.deck.push(old("102-031"),old("102-074"));fire(c);
+  `);
+  assert.equal(page.run("azlNumber(b.hand[0])+':'+c.turnSoulBonus"),"102-074:1");
+});
+
+test("アズールレーン旧弾RR ニュージャージーはVol.2の別名を打点に数えずユニオンを強化",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-102");stage("102-102","front2");const other=stage("119-097","back0");
+    exp(2);pay(1);cx("102-156");fire(c);
+  `);
+  assert.equal(page.run("own.clock.length"),2);
+  assert.equal(page.run("botStats(1,other).power"),3500);
+  assert.equal(page.run("b.cx.pop();botStats(1,other).power"),2500);
+});
+
+test("アズールレーン旧弾RR ローンはレベル置場を強化し、チェシャーの交換で補正が消える",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const r=stage("119-067","back0"),c=stage("119-002");const low=stage("102-003","level");
+    fire(r,"lily_main_start");
+  `);
+  assert.equal(page.run("botStats(1,c).power"),6500);
+  page.run('b.waiting.push(old("102-037"));play(c)');
+  assert.equal(page.run("azlExp(1)+':'+stellaLevel(low)"),"3:1");
+  page.run('pay(1);let checks=1;fire(c,"on_attack",{setTriggerChecks:n=>checks=n})');
+  assert.equal(page.run("checks"),2);
+});
+
+test("アズールレーン旧弾RR 軽空母ユニコーンは中央3回・端2回でソウルアイコンを確認",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-004","front1"),d=stage("119-004");cx("119-032");
+    for(let i=0;i<5;i++)b.deck.push(old("102-004"));
+    fire(c);
+  `);
+  assert.equal(page.run("own.clock.length"),3);
+  page.run("fire(d)");
+  assert.equal(page.run("own.clock.length"),5);
+});
+
+test("アズールレーン旧弾RR 信濃の山札戻しと同名コスト、綾波の再スタンドは1回まで",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-038","back0"),a=stage("119-039");
+    b.waiting.push(old("119-001"));play(c);b.hand.push(old("119-038"));
+  `);
+  assert.ok(page.run("b.deck.length===7&&azlShinanoReady(1)"));
+  page.run('azlShinanoStock(1,()=>{});exp(3);cx("119-064");b.hand.push(...reserve(2,"cost"));fire(a,"on_attack_end")');
+  assert.ok(page.run("a.orientation===0&&azlBlocksEvent(1,a)&&b.stock.length===1"));
+  page.run('a.orientation=90;fire(a,"on_attack_end")');
+  assert.equal(page.run("a.orientation"),90);
+});
+
+test("アズールレーン旧弾RR エンタープライズのトリガーは黄青の艦船だけ、最大2回",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-099");exp(2);pay(2);cx("119-128");b.hand.push(old("119-001"));
+    let checks=1;fire(c,"on_attack",{setTriggerChecks:n=>checks=n});
+    const check=n=>botResolveAttackTrigger(1,old(n),()=>c,()=>{});
+    check("119-035");check("119-001");check("119-097");check("102-001");
+  `);
+  assert.equal(page.run("checks+':'+own.clock.length+':'+b.stock.length"),"2:6:4");
+});
+
+test("アズレン旧RR クリーブランドとシリアスは控え室の艦船をクロックの一番下に置きサーチ",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-100"),s=stage("119-001","back0");pay(2);
+    b.clock.push(old("119-067"));b.waiting.push(old("102-037"),old("102-004"));
+    play(c);play(s);b.deck.push(old("119-003"));fire(c,"azl_climax_start");
+  `);
+  assert.equal(page.run("b.hand.length+':'+b.stock.length+':'+azlNumber(b.clock[0])"),"2:0:102-004");
+  assert.equal(page.run("botStats(1,s).power"),2500);
+  assert.equal(page.run("c.turnPowerBonus"),500);
+});
+
+test("アズレン旧RR ジャン・バールはコスト支払い後のストックでパワーを再計算",async()=>{
+  const page=await launchEarlierAzl();
+  page.run('const c=stage("102-002");pay(3);b.hand.push(old("119-035"))');
+  assert.equal(page.run("botStats(1,c).power"),2000);
+  page.run("play(c)");
+  assert.equal(page.run("botStats(1,c).power+':'+b.hand.length"),"3500:1");
+});
+
+test("アズレン旧RR ローンのソウル減少とフリードリヒの経験8による4点",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-075"),f=stage("102-076","front1"),enemy=old("119-003");own.front2.push(enemy);
+    exp(2);pay(4);b.hand.push(old("102-099"));match.turn.player=0;
+    autoRuleDispatchBoard(1,"at_opponent_attack_start",()=>{});
+    match.turn.player=1;cx("102-095");fire(f);
+  `);
+  assert.equal(page.run("enemy.turnSoulBonus"),-2);
+  assert.equal(page.run("own.clock.length"),0);
+  assert.equal(page.run("exp(3);fire(f);own.clock.length"),4);
+});
+
+test("アズレン旧RR パーミャチの初弾はレベル、Vol.2の連動後は艦船判定で戻る",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const a=stage("102-099"),d=stage("119-098","front1");exp(2);
+    b.deck.push(old("119-001"));fire(a,"on_self_reverse");
+    b.waiting.push(old("102-002"));fire(d,"own_cx_placed",{placedCx:cx("119-127")});
+    match.turn.number++;fire(d,"on_self_reverse");
+  `);
+  assert.ok(page.run("b.hand.includes(d)&&b.front0.includes(a)&&b.hand.length===2"));
+  assert.ok(page.run('b.deck.push(old("102-036"));fire(a,"on_self_reverse");b.hand.includes(a)'));
+});
+
+test("アズレン旧RR 軽巡洋艦ベルファストは経験6でリバースした相手を山上送り",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-003"),enemy=old("119-035");exp(2);own.front2.push(enemy);
+    b.clock.push(old("102-031"));b.hand.push(old("102-101"));play(c);
+    autoRuleResolveReversals(botBattle(1,"front0",c.uid,enemy.uid,"front2"),()=>{});
+  `);
+  assert.equal(page.run("botStats(1,c).power"),11500);
+  assert.ok(page.run("own.deck.at(-1)===enemy&&b.stock.length===1&&!b.clock.length"));
+});
+
+test("アズレン旧RR 戦艦長門は単独かつ手札4枚以上のときだけリバースしない",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-035"),enemy=old("119-003");own.front2.push(enemy);
+    b.hand.push(...reserve(4,"hand"));play(c);
+    botBattle(1,"front0",c.uid,enemy.uid,"front2");
+  `);
+  assert.equal(page.run("c.orientation"),0);
+  assert.equal(page.run('b.hand.pop();botBattle(1,"front0",c.uid,enemy.uid,"front2");c.orientation'),180);
+});
+
+test("アズレン旧RR 駆逐艦島風は登場ターンに手札2枚を使って艦船2枚まで補充",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-036");b.hand.push(...reserve(2,"cost"));
+    b.deck.push(old("102-031"),old("102-004"));play(c);fire(c);
+  `);
+  assert.equal(page.run("b.hand.length+':'+b.waiting.length+':'+c.turnPowerBonus"),"2:4:1500");
+  assert.equal(page.run('match.turn.number++;fire(c);b.deck.length'),4);
+});
+
+test("アズレン旧RR 能代はイベントも回収、エーギルは残ったカードを山上に戻す",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-037"),d=stage("119-068","front1");stage("102-003","level");
+    b.deck.push(old("102-030"),old("102-001"));cx("119-063");fire(c,"on_battle_opponent_reverse");
+    cx("119-094");fire(d);
+  `);
+  assert.equal(page.run("b.hand.length+':'+b.deck.length+':'+b.waiting.length"),"3:5:0");
+  assert.equal(page.run("botStats(1,d).power"),8000);
+});
+
+test("アズレン旧RR 戦艦ニュージャージーは山上Lv2以上で回収後に手札交換",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("119-097");b.deck.push(old("102-074"));
+    b.hand.push(old("102-031"));b.waiting.push(old("102-004"),old("102-003"));play(c);
+  `);
+  assert.equal(page.run("b.hand.map(azlNumber).join()"),"102-074");
+  assert.equal(page.run("azlNumber(b.waiting.at(-1))"),"102-003");
+});
+
+test("アズレン旧RR 新旧混成・箱特典CX入りのデッキを両席に読み込める",async()=>{
+  const numbers=["102-001","102-002","102-003","102-036","102-037","119-067","119-068","119-039","119-099","139-001EX","139-002"];
+  const list=numbers.map((n,i)=>({card_number:"AZL/S"+n,num:i<10?4:2,cx:false}));
+  for(const n of ["102-141","119-064"])list.push({card_number:"AZL/S"+n,num:4,cx:true});
+  const saved={id:"azl-all",deck:{title:"アズレン混成",list}};
+  const page=launch("",new Map([[libraryKey,JSON.stringify([saved])]]),null,101,null,true);
+  await page.click("openBotDeckEditor");
+  for(const tab of ["editOwnBotDeck","editOpponentBotDeck"]){
+    page.click(tab);
+    const select=page.get("loadBuilderDeck");
+    select.value=saved.id;select.onchange();page.click("applyBuilderDeck");
+    assert.equal(page.get("builderTitleFilter").value,"AZL");
+  }
+  assert.equal(page.get("startEditedBotBattle").disabled,false);
+  assert.equal(page.get("startSoloPractice").disabled,false);
+  page.click("startSoloPractice");page.click("confirmMulligan");page.click("confirmMulligan");
+  assert.ok(page.run('isSoloPractice()&&match.phase==="active"'));
+  assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
 });

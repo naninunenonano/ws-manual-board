@@ -69,7 +69,7 @@ function paletteSanaMemory(p,source,done){
 function paletteSanaTrade(p,source,done,{opposingUid}){
   const rival=players[1-p];
   const target=stellaStage(1-p).find(card=>card.uid===opposingUid);
-  if(!target||target.orientation===180||stellaLevel(target)>1||sfnActive(target,"noReverse")){done();return}
+  if(!target||target.orientation===180||stellaLevel(target)>1||autoRuleCannotReverse(1-p,target)){done();return}
   stellaConfirm(p,"レベル1以下のバトル相手をリバースする？",use=>{
     if(!use){done();return}
     target.orientation=180;
@@ -869,7 +869,7 @@ Object.assign(paletteCommonActions,{
   }]),done),
   "palette-c-anzu-reverse":(p,source,done,context)=>{
     const target=paletteBattleOpponent(p,context);
-    if(!target||target.orientation===180||sfnActive(target,"noReverse")){done();return}
+    if(!target||target.orientation===180||autoRuleCannotReverse(1-p,target)){done();return}
     stellaConfirm(p,"早出しのバトル相手をリバースする？",use=>{
       if(!use){done();return}
       target.orientation=180;

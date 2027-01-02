@@ -94,6 +94,7 @@ function botMove(board,from,index,to,position="top",{faceUp=!["deck","stock"].in
   if(isStageZone(from)&&(to==="memory"||to==="hand")&&sfnActive(board[from][index],"cpkLock"))return null;
   if(from!==to&&isStageZone(from)&&isStageZone(to)&&!oshiCanMove(board[from][index]))return null;
   const card=board[from].splice(index,1)[0];
+  if(card&&from==="level"&&to!=="level"){delete card.azlLevelCount;delete card.azlLevelUntil}
   if(!card)return null;
   card.faceUp=faceUp;
   if(isStageZone(from)&&!isStageZone(to)){
@@ -148,7 +149,7 @@ function startBotMatch(deck,scenario,editedOpponent,{solo=false}={}){
   else if(rules)deck=Object.hasOwn(practiceTitles,scenario)?practiceDeck(botDeck,scenario):{...botDeck,title:"共通ルール確認用デッキ"};
   if(!deck){message("プレイヤー1の使用デッキを選択してください");return}
   if(!custom&&deck.cards.some(card=>/^AZL\/S(?:102|119|139)-/i.test(card.id))){
-    message("アズールレーンは手動対戦用です。保存したデッキを手動対戦で選んでください");
+    message("アズールレーンのBot戦は対応カードだけで組んだデッキをデッキ作成・管理から選んでください");
     return;
   }
   if(!custom&&deck.cards.some(card=>/^CPK\//i.test(card.id))){
@@ -417,7 +418,7 @@ function botStats(p,card){
   }
   if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card)+palettePower(p,card);
   if(isAutoRules()){
-    if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card)+rrgPower(p,card);
+    if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card)+rrgPower(p,card)+azlPower(p,card)+azlFleetPower(p,card);
     if(soul!=null)soul+=(rrgIs(card,86)?fullCount(p,87):0)+frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
@@ -581,6 +582,7 @@ function botTriggeredActions(p,card,timing,context={}){
   const effects=botDefinition(card)?.effects?.filter(item=>item.timing===timing&&item.type==="auto"
     &&(timing!=="on_own_climax_trigger"||item.id==="sfn-examiner-genau-trigger"||card.gainedAbilities?.includes(item.id))
     &&(!Object.hasOwn(rrgConditions,item.id)||rrgConditions[item.id](p,card,context))
+    &&(!Object.hasOwn(azlConditions,item.id)||azlConditions[item.id](p,card,context))
     &&(!Object.hasOwn(cpkConditions,item.id)||cpkConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteTriggeredConditions,item.id)||paletteTriggeredConditions[item.id](p,card,context))
     &&(!Object.hasOwn(paletteRareConditions,item.id)||paletteRareConditions[item.id](p,card,context))
@@ -619,6 +621,7 @@ function botTriggeredActions(p,card,timing,context={}){
     else if(Object.hasOwn(gbfActions,effect.id))gbfActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(thpActions,effect.id))thpActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(rrgActions,effect.id))rrgActions[effect.id](p,card,resume,context);
+    else if(Object.hasOwn(azlActions,effect.id))azlActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(cpkActions,effect.id))cpkActions[effect.id](p,card,resume,{...context,effectId:effect.id});
     else if(Object.hasOwn(mjsActions,effect.id))mjsActions[effect.id](p,card,resume,context);
     else if(Object.hasOwn(paletteCommonActions,effect.id))paletteCommonActions[effect.id](p,card,resume,context);
@@ -880,7 +883,7 @@ function botResolveTriggerIcons(p,trigger,done,{attacker=()=>null,icons=botTrigg
 function botResolveAttackTrigger(p,trigger,attacker,done,icons=botTriggerIcons(p,trigger)){
   botResolveTriggerIcons(p,trigger,()=>{
     const source=attacker();
-    const frieren=[...frierenTriggerActions(p,trigger,attacker),...thpTriggerActions(p,trigger)];
+    const frieren=[...azlEnterpriseTriggers(p,source,trigger),...frierenTriggerActions(p,trigger,attacker),...thpTriggerActions(p,trigger)];
     if(trigger.cx!==true){
       if(frierenIs(trigger,"S136-073")&&players[p].stock.length)frieren.push({
         location:"トリガーしたカード",label:"穏やかな時間・ストックの上を手札へ",
@@ -1441,8 +1444,8 @@ function botBattle(p,zone,attackUid,defenceUid,opposite=zone){
     return;
   }
   const reversals=[];
-  const attackerLoses=attack<=defence&&!sfnActive(attacker,"noReverse");
-  const defenderLoses=defence<=attack&&!sfnActive(defender,"noReverse");
+  const attackerLoses=attack<=defence&&!autoRuleCannotReverse(p,attacker);
+  const defenderLoses=defence<=attack&&!autoRuleCannotReverse(1-p,defender);
   if(defenderLoses&&defender.orientation!==180)reversals.push({owner:p,source:attacker,target:defender,slot:opposite,sourceSlot:zone});
   if(attackerLoses&&attacker.orientation!==180)reversals.push({owner:1-p,source:defender,target:attacker,slot:zone,sourceSlot:opposite});
   if(attackerLoses)attacker.orientation=180;
@@ -1558,6 +1561,7 @@ function botDefinitionForAbilities(card,p=side){
     oshiTournamentAbilityReady(p,card,ability.id)&&oshiRareMainReady(p,card,ability.id)&&stellaCanActivate(p,card,ability)&&
     rrgReady(p,card,ability.id)&&
     (!rrgIs(card,51)||card.orientation===0&&(ability.brainstorm?players[p].stock.length>0:rrgOthers(p,card)>=4))&&
+    (ability.id!=="azl-119-038-main"||azlShinanoReady(p))&&
     (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
     paletteRareActivationReady(p,card,ability.id)&&cpkActivationReady(p,card,ability.id)&&
     (ability.id!=="oshi-tsukuyomi-clock"||oshiTsukuyomiReady(p,card))&&
@@ -1655,6 +1659,7 @@ function openBotAbility(){
     if(ability.id?.startsWith("full-")){runBotActivatedAbility(done=>fullActivate(p,card,done));return}
     if(ability.id?.startsWith("red-")){runBotActivatedAbility(done=>redActivate(p,card,done));return}
     if(ability.id?.startsWith("green-")){runBotActivatedAbility(done=>rrgActivate(p,card,done));return}
+    if(ability.id==="azl-119-038-main"){runBotActivatedAbility(done=>azlShinanoStock(p,done));return}
     if(ability.id==="rrg-2-3"){runBotActivatedAbility(done=>rrgLoot(p,card,done));return}
     if(ability.brainstorm){activateBrainstorm(p,card,ability.brainstorm);return}
     if(ability.id==="replace-with-natsuka"){runBotActivatedAbility(done=>botReplaceWithNatsuka(p,card,done));return}

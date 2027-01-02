@@ -544,7 +544,7 @@ const cpkActions=Object.freeze({
   "cpk-14-reverse":(p,source,done,{opposingUid})=>{
     const rival=players[1-p],target=stellaStage(1-p).find(card=>card.uid===opposingUid);
     const slot=target&&stellaStageSlot(rival,target),sourceSlot=stellaStageSlot(players[p],source);
-    if(!slot||target.orientation===180){done();return}
+    if(!slot||target.orientation===180||autoRuleCannotReverse(1-p,target)){done();return}
     stellaConfirm(p,"バトル相手をリバースする？",use=>{
       if(!use){done();return}
       target.orientation=180;
