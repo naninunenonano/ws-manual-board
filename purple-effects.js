@@ -113,7 +113,7 @@ function purpleSelfMemory(p,source,done,limited){
 
 function purpleReverseOpponent(p,source,uid,max,done){
   const rival=players[1-p],target=stellaStage(1-p).find(card=>card.uid===uid);
-  if(!target||navelProtectedMeryl(1-p,target)||sfnActive(target,"noReverse")||target.orientation===180||stellaLevel(target)>max){done();return}
+  if(!target||navelProtectedMeryl(1-p,target)||autoRuleCannotReverse(1-p,target)||target.orientation===180||stellaLevel(target)>max){done();return}
   stellaConfirm(p,"バトル相手をリバースする？",use=>{
     if(!use){done();return}
     target.orientation=180;

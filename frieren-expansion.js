@@ -351,7 +351,7 @@ const frierenExpansionActions={
   "sfn-bracelet-reorder":(p,source,done)=>sfnSortTop(p,p,2,done),
   "sfn-bracelet-reverse":(p,source,done,{opposingUid}={})=>{
     const other=stellaStage(1-p).find(c=>c.uid===opposingUid);
-    if(!other||stellaLevel(other)>0||other.orientation===180||sfnActive(other,"noReverse")){done();return}
+    if(!other||stellaLevel(other)>0||other.orientation===180||autoRuleCannotReverse(1-p,other)){done();return}
     stellaConfirm(p,"バトル相手をリバースする？",use=>{
       if(!use){done();return}
       other.orientation=180;
@@ -772,7 +772,7 @@ Object.assign(frierenExpansionActions,{
 });
 
 function autoRuleHandEncoreCards(p,card){
-  return [...new Set([...((rrgIs(card,65)||rrgIs(card,82)&&fullCount(p,91))?players[p].hand.filter(rrgResonator):rrgIs(card,69)?players[p].hand.filter(sfnCharacter):[]),...oshiEncoreHand(p,card),...frierenExpansionHandEncore(p,card),...purpleHandEncore(p,card),...navelHandEncore(p,card),...paletteHandEncore(p,card),...((cpkHandEncore(p,card)||(cpkIs(card,"23")&&cpkFrontNamed(p,"61")))?players[p].hand.filter(sfnCharacter):[]),...(mjsIs(card,"T05")?players[p].hand.filter(mjsMagic):[])])];
+  return [...new Set([...((rrgIs(card,65)||rrgIs(card,82)&&fullCount(p,91))?players[p].hand.filter(rrgResonator):rrgIs(card,69)?players[p].hand.filter(sfnCharacter):[]),...azlHandEncore(p,card),...oshiEncoreHand(p,card),...frierenExpansionHandEncore(p,card),...purpleHandEncore(p,card),...navelHandEncore(p,card),...paletteHandEncore(p,card),...((cpkHandEncore(p,card)||(cpkIs(card,"23")&&cpkFrontNamed(p,"61")))?players[p].hand.filter(sfnCharacter):[]),...(mjsIs(card,"T05")?players[p].hand.filter(mjsMagic):[])])];
 }
 function frierenExpansionBotEvent(p,card){
   const board=players[p],rival=players[1-p];

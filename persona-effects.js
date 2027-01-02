@@ -204,7 +204,7 @@ function personaReverseActions(owner,source,target,slot,sourceSlot){
       owner:p,location:labels[slot],label:stellaName(target)+"・相手をリバース",
       run:next=>{
         const card=board[sourceSlot].find(card=>card.uid===source.uid);
-        if(!card||card.orientation===180){next();return}
+        if(!card||card.orientation===180||autoRuleCannotReverse(owner,card)){next();return}
         stellaConfirm(p,"バトル相手をリバースする？",use=>{
           if(!use){next();return}
           card.orientation=180;

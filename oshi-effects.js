@@ -24,7 +24,7 @@ function oshiPower(p,card){
       500*players[p].memory.filter(entry=>entry.faceUp&&oshiIs(entry,"S121-022")).length:0);
 }
 
-function oshiStandby(p,done){
+function oshiStandby(p,done,cx=null){
   const board=players[p];
   const candidates=board.waiting.filter(card=>botDefinition(card)?.type==="character"&&
     botEffectCard(card).level<=board.level.length+1);
@@ -37,7 +37,11 @@ function oshiStandby(p,done){
       const entrant=stellaMove(board,"waiting",card,slot);
       if(!entrant){done();return}
       entrant.orientation=90;
-      botStageEntry(p,entrant,"standby",()=>resolveBoardRules(p,done));
+      botStageEntry(p,entrant,"standby",()=>{
+        const finish=()=>resolveBoardRules(p,done);
+        if(cx&&azlNumber(entrant)==="102-074")botDispatch(entrant,"azl_standby",finish,p,{cx});
+        else finish();
+      });
     }
     if(isBotControlled(p)){
       const slot=botSlots.find(zone=>!board[zone].length);

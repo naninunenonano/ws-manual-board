@@ -23,7 +23,7 @@ test("ぱれっとの美桜SRは公式カード詳細が返す画像ファイル
 test("implemented normal cards prefer Card Labo when an exact scan is registered",()=>{
   for(const {cardNumber,catalogOnly} of require("../card-data/catalog.json").cards){
     if(catalogOnly||cardNumber==="OSK/S133-P01"||/^(PRS|P5)\//.test(cardNumber))continue;
-    if(cardNumber.startsWith("CPK/")){
+    if(cardNumber.startsWith("CPK/")||cardNumber.startsWith("AZL/")){
       assert.equal(effectChoiceImageUrl(cardNumber),officialImageUrl(cardNumber));
       continue;
     }
@@ -452,7 +452,9 @@ test("アズールレーン Vol.3の通常125種と各版は同じカードを�
   const urls=new Set(),backups=new Set();
   for(const [index,card] of cards.entries()){
     assert.equal(card.cardNumber,"AZL/S139-"+String(index+1).padStart(3,"0"));
-    assert.ok(card.manualDeckOnly&&card.catalogOnly);
+    const supported=card.rarity==="RR"||["030","061","091","093","123"].includes(card.cardNumber.slice(-3));
+    assert.equal(Boolean(card.manualDeckOnly||card.catalogOnly),!supported);
+    if(supported)assert.ok(card.effects.length&&card.effects.every(e=>e.implementationStatus==="implemented"));
     for(const id of C.cardNumbers(card)){
       assert.equal(C.findCard(cards,id),card);
       assert.equal(isKnownClimaxImage(id),card.type==="climax",id);
@@ -481,7 +483,9 @@ test("アズールレーン初弾・Vol.2・TD・PRの全版で画像とCXを判
   assert.equal(cards.filter(c=>c.type==="climax").length,45);
   const ids=new Set();
   for(const card of cards){
-    assert.ok(card.manualDeckOnly&&card.catalogOnly);
+    const supported=card.rarity==="RR"||/^(?:AZL\/S102-(031|032|069|070|094|095|137|138)|AZL\/S119-(032|063|064|094|127|128))$/.test(card.cardNumber);
+    assert.equal(Boolean(card.manualDeckOnly||card.catalogOnly),!supported);
+    if(supported)assert.ok(card.effects.length&&card.effects.every(e=>e.implementationStatus==="implemented"));
     for(const id of C.cardNumbers(card)){
       assert.equal(C.findCard(cards,id),card,id);
       assert.equal(isKnownClimaxImage(id),card.type==="climax",id);

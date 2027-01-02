@@ -421,6 +421,9 @@ function autoRuleHandLevel(p,card,definition){
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
   if(rrgIs(card,46)&&stellaMemoryTotal(p)>=3)return level-1;
   if((rrgIs(card,13)||rrgIs(card,58)||rrgIs(card,59))&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
+  if(azlNumber(card)==="102-037"&&stellaStage(p).filter(azlShip).length>=4)return level-1;
+  if(azlNumber(card)==="119-003"&&board.waiting.filter(c=>c.cx).length<=2)return level-1;
+  if(azlIs(card,"035")&&players[1-p].waiting.filter(x=>x.cx).length<=2)return Math.max(0,level-1);
   if(cpkIs(card,"24")&&stellaStage(p).filter(cpkAlly).length>=4)return Math.max(0,level-1);
   if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
   if(paletteIs(card,"044")&&board.level.some(entry=>paletteIs(entry,"044")))return Math.max(0,level-1);
@@ -641,6 +644,7 @@ function autoRulePlayFromHand(p,index){
 function autoRuleBoardActions(p,timing){
   const actions=stellaStage(p).flatMap(card=>botTriggeredActions(p,card,timing));
   actions.push(...fullPhase(p,timing));
+  actions.push(...azlBackActions(p,timing));
   if(timing==="at_draw_start")actions.push(...purpleDrawStart(p),...paletteTinaDrawActions(p));
   if(timing==="at_encore_start")actions.push(...cpkReturnActions(p),...navelEncStart(p),...sakuraEncoreActions(p),...paletteYuriEncoreActions(p));
   if(timing==="at_encore_start"&&p===match.turn.player)actions.push(
@@ -842,7 +846,7 @@ function autoRuleCounter(p,attacker,target,done){
         sbyOwnTurnBonus(1-p,attacker)||lilyBackupBlocked(1-p,attacker);
       return !blocked&&board.level.length>=def.stats.level&&board.stock.length>=(def.backup.cost??def.stats.cost);
     }
-    return !sfnActive(attacker,"oshiEventsLocked")&&def?.counter&&!autoRuleLegalPlay(p,card,"attack",def.type);
+    return !azlBlocksEvent(1-p,attacker)&&!sfnActive(attacker,"oshiEventsLocked")&&def?.counter&&!autoRuleLegalPlay(p,card,"attack",def.type);
   });
   if(!target||!candidates.length){done();return}
   function play(card){
@@ -987,6 +991,9 @@ function autoRuleTriggerCount(p,cost,done){
   deckButton(body,cost+"ストック払う",()=>{closeResolution();pay()});
   deckButton(body,"払わない",()=>{closeResolution();done(1)});
 }
+function autoRuleCannotReverse(p,card){
+  return sfnActive(card,"noReverse")||azlCannotReverse(p,card);
+}
 function autoRuleResolveReversals(reversals,done){
   const pending=reversals.flatMap(({owner,source,target,slot,sourceSlot})=>{
     const backup=source.botBackupReverse;
@@ -1020,7 +1027,7 @@ function autoRuleResolveReversals(reversals,done){
       ...gbfAngelReverse(1-owner,target),
       ...cpkExperienceReversals(owner,source),
       ...redReversals(owner,source,target),
-      ...(/^(CCS|PRD|THP|GBF|MJS|OS14|CPK|RRG)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
+      ...(/^(CCS|PRD|THP|GBF|MJS|OS14|CPK|RRG|AZL)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
       ...(source.gainedAbilities??[]).filter(id=>id==="palette-airi-retreat").map(()=>({owner,
@@ -1339,7 +1346,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
         botDamage(1-p,amount,result=>{
           uncancelled||=!result.cancelled&&result.cards.length>0;
           autoRuleCollectDirectDamage(1-p,active,result);
-          oshiRrDamageCancel(1-p,active,result,()=>cpkYachiyoCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(battle))));
+          oshiRrDamageCancel(1-p,active,result,()=>cpkYachiyoCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>azlDamage(p,active,result,()=>checkpoint(battle)))));
         });
         return;
       }
@@ -1349,7 +1356,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
         botDamage(1-p,1,result=>{
           uncancelled||=!result.cancelled&&result.cards.length>0;
           autoRuleCollectDirectDamage(1-p,active,result);
-          oshiRrDamageCancel(1-p,active,result,()=>cpkYachiyoCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>checkpoint(()=>repeat(left-1)))));
+          oshiRrDamageCancel(1-p,active,result,()=>cpkYachiyoCancel(1-p,active,result,()=>autoRuleResolveShots(active,result,()=>azlDamage(p,active,result,()=>checkpoint(()=>repeat(left-1))))));
         });
       }
       repeat(amount);
@@ -1437,7 +1444,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
           next();
         };
         const targetAtDeclaration=defender();
-        const frontActions=[...navelFrontDefence(1-p,targetAtDeclaration,arrived),
+        const frontActions=[...azlFrontActions(1-p,targetAtDeclaration),...navelFrontDefence(1-p,targetAtDeclaration,arrived),
           ...botTriggeredActions(1-p,targetAtDeclaration,"palette_front_defence",{arrived}),
           ...stellaStage(1-p).filter(card=>card!==targetAtDeclaration).flatMap(card=>
             botTriggeredActions(1-p,card,"palette_other_front",{defender:targetAtDeclaration,defending:defender}))];

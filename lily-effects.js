@@ -173,8 +173,9 @@ function lilyStartMain(){
     ...(players[p].clock.at(-1)?botTriggeredActions(p,players[p].clock.at(-1),"lily_clock_main_start"):[]),
     ...players[p].clock.filter(card=>card.faceUp).flatMap(card=>botTriggeredActions(p,card,"lily_shift"))
   ];
-  if(!actions.length)return false;
-  runRuleOperation(done=>botResolveTriggered(p,actions,done));
+  const defending=azlLevelActions(1-p);
+  if(!actions.length&&!defending.length)return false;
+  runRuleOperation(done=>botResolveTriggered(p,actions,()=>botResolveTriggered(1-p,defending,done)));
   return true;
 }
 function lilyCompress(p,done){
