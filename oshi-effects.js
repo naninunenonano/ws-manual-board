@@ -39,7 +39,7 @@ function oshiStandby(p,done,cx=null){
       entrant.orientation=90;
       botStageEntry(p,entrant,"standby",()=>{
         const finish=()=>resolveBoardRules(p,done);
-        if(cx&&azlNumber(entrant)==="102-074")botDispatch(entrant,"azl_standby",finish,p,{cx});
+        if(cx&&["102-074","102-080"].includes(azlNumber(entrant)))botDispatch(entrant,"azl_standby",finish,p,{cx});
         else finish();
       });
     }

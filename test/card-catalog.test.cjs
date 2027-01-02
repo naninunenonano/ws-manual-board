@@ -452,7 +452,7 @@ test("アズールレーン Vol.3の通常125種と各版は同じカードを�
   const urls=new Set(),backups=new Set();
   for(const [index,card] of cards.entries()){
     assert.equal(card.cardNumber,"AZL/S139-"+String(index+1).padStart(3,"0"));
-    const supported=card.rarity==="RR"||["030","061","091","093","123"].includes(card.cardNumber.slice(-3));
+    const supported=["RR","R"].includes(card.rarity)||["030","031","061","062","063","091","092","093","123","124"].includes(card.cardNumber.slice(-3));
     assert.equal(Boolean(card.manualDeckOnly||card.catalogOnly),!supported);
     if(supported)assert.ok(card.effects.length&&card.effects.every(e=>e.implementationStatus==="implemented"));
     for(const id of C.cardNumbers(card)){
@@ -483,7 +483,7 @@ test("アズールレーン初弾・Vol.2・TD・PRの全版で画像とCXを判
   assert.equal(cards.filter(c=>c.type==="climax").length,45);
   const ids=new Set();
   for(const card of cards){
-    const supported=card.rarity==="RR"||/^(?:AZL\/S102-(031|032|069|070|094|095|137|138)|AZL\/S119-(032|063|064|094|127|128))$/.test(card.cardNumber);
+    const supported=["RR","R"].includes(card.rarity)||/^(?:AZL\/S102-(031|032|033|034|069|070|071|094|095|096|097|137|138|139)|AZL\/S119-(032|033|063|064|065|066|094|095|096|127|128|129))$/.test(card.cardNumber);
     assert.equal(Boolean(card.manualDeckOnly||card.catalogOnly),!supported);
     if(supported)assert.ok(card.effects.length&&card.effects.every(e=>e.implementationStatus==="implemented"));
     for(const id of C.cardNumbers(card)){

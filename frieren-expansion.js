@@ -657,7 +657,7 @@ function frierenExpansionSoul(p,card){
 }
 function frierenExpansionGreatPerformance(p){
   const center=players[1-p].front1.at(-1);
-  return center?.faceUp&&center.orientation!==180&&sfnActive(center,"greatPerformance");
+  return center?.faceUp&&center.orientation!==180&&(sfnActive(center,"greatPerformance")||azrGreat(1-p,center));
 }
 function frierenExpansionStandout(p,slot){
   return frierenExpansionGreatPerformance(p)?"front1":autoRuleOpposite(slot);
