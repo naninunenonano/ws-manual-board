@@ -140,6 +140,11 @@ function azlRetreat(p,c,done){
   });
 }
 function azlDamage(p,c,result,done){
+  if(result.cancelled&&sfnActive(c,"azrShot")&&!sfnActive(c,"azrShotUsed")){
+    sfnApply(c,"azrShotUsed");
+    const n=azlNumber(c)==="119-044"?1:2;
+    return stellaConfirm(p,"キャンセル時に"+n+"ダメージ？",yes=>yes?sfnDamage(p,[n],done,c):done());
+  }
   if(!sfnActive(c,"azlBaltimore")||result.cancelled||!result.cards.length)return done();
   stellaChoose(p,"次の相手ターンまで手札に戻る能力を付与",stellaStage(p).filter(azlShip),x=>{
     if(x)sfnApply(x,"azlReturn",1);
@@ -219,7 +224,7 @@ const azlYellowBlue=x=>["黄","青"].includes(botDefinition(x)?.color);
 const azlSingle=p=>players[p].hand.length>=4&&stellaStage(p).length===1;
 const azlCannotReverse=(p,c)=>azlNumber(c)==="119-035"&&azlSingle(p);
 const azlBlocksEvent=(p,c)=>azlNumber(c)==="119-039"&&azlExp(p)>=7;
-const azlHandEncore=(p,c)=>azlNumber(c)==="102-074"&&azlExp(p)>=3?players[p].hand.filter(azlShip):[];
+const azlHandEncore=(p,c)=>azrEncore(p,c)?players[p].hand.filter(sfnCharacter):azlNumber(c)==="102-074"&&azlExp(p)>=3?players[p].hand.filter(azlShip):[];
 const azlInLevel=x=>x?.azlLevelUntil>=(match?.turn?.number??Infinity)?x.azlLevelCount:0;
 
 function azlFleetPower(p,c){

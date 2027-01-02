@@ -418,8 +418,8 @@ function botStats(p,card){
   }
   if(power!=null)power+=autoRuleCeliaInvitingPower(p,card)+stellaPower(p,card)+frierenPower(p,card)+oshiPower(p,card)+personaPower(p,card)+sbyPower(p,card)+lilyPower(p,card)+navelPower(p,card)+purplePower(p,card)+sakuraPower(p,card)+prdPower(p,card)+thpPower(p,card)+gbfPower(p,card)+mjsPower(p,card)+palettePower(p,card);
   if(isAutoRules()){
-    if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card)+rrgPower(p,card)+azlPower(p,card)+azlFleetPower(p,card);
-    if(soul!=null)soul+=(rrgIs(card,86)?fullCount(p,87):0)+frierenExpansionSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
+    if(power!=null)power+=frierenExpansionPower(p,card)+cpkPower(p,card)+rrgPower(p,card)+azlPower(p,card)+azlFleetPower(p,card)+azrPower(p,card);
+    if(soul!=null)soul+=(rrgIs(card,86)?fullCount(p,87):0)+frierenExpansionSoul(p,card)+azrSoul(p,card)+oshiOpposingSoul(p,card)+navelSoul(p,card)+purpleOpposingSoul(p,card)+sakuraSoul(p,card)+mjsSoul(p,card)+paletteCommonSoul(p,card)+(sfnActive(card,"lilyShenlinGift")?card.lilyShenlinGifts??0:0);
   }
   return {power,soul};
 }
@@ -727,11 +727,11 @@ function botResolveWind(p,done){
   });
   deckButton(body,"戻さない",()=>{closeResolution();done()});
 }
-function botRecoverTrigger(p,title,eligible,done){
+function botRecoverTrigger(p,title,eligible,done,onPick){
   const board=players[p];
   const candidates=autoRuleBotOrderOpening(p,board.waiting.filter(eligible));
   stellaChoose(p,title,candidates,card=>{
-    if(card)stellaMove(board,"waiting",card,"hand");
+    if(card&&stellaMove(board,"waiting",card,"hand"))onPick?.(card);
     done();
   },{optional:true});
 }
@@ -770,7 +770,7 @@ function botResolveTriggerIcon(p,icon,context,done){
     case "チョイス":
       frierenChoiceTrigger(p,done);return;
     case "カムバック":
-      botRecoverTrigger(p,"カムバック・控え室から手札に戻すキャラ",sfnCharacter,done);return;
+      botRecoverTrigger(p,"カムバック・控え室から手札に戻すキャラ",sfnCharacter,done,card=>context.azrRecovered=card);return;
     case "ゲート":
       botRecoverTrigger(p,"ゲート・控え室から手札に戻すカード",c=>c.cx||frierenIs(c,"S136-095"),done);return;
     case "プール":
@@ -821,7 +821,7 @@ function botResolveTriggerIcon(p,icon,context,done){
   }
 }
 
-function botResolveTriggerIcons(p,trigger,done,{attacker=()=>null,icons=botTriggerIcons(p,trigger)}={}){
+function botResolveTriggerIcons(p,trigger,done,{attacker=()=>null,icons=botTriggerIcons(p,trigger),recovered=[]}={}){
   const board=players[p];
   let inResolution=true;
   const context={trigger,attacker,moveTrigger(to){
@@ -844,6 +844,7 @@ function botResolveTriggerIcons(p,trigger,done,{attacker=()=>null,icons=botTrigg
 
   function finish(){
     context.moveTrigger("stock");
+    if(context.azrRecovered)recovered.push(context.azrRecovered);
     resolveBoardRules(p,done);
   }
   function next(remaining){
@@ -881,9 +882,10 @@ function botResolveTriggerIcons(p,trigger,done,{attacker=()=>null,icons=botTrigg
 }
 
 function botResolveAttackTrigger(p,trigger,attacker,done,icons=botTriggerIcons(p,trigger)){
+  const recovered=[];
   botResolveTriggerIcons(p,trigger,()=>{
     const source=attacker();
-    const frieren=[...azlEnterpriseTriggers(p,source,trigger),...frierenTriggerActions(p,trigger,attacker),...thpTriggerActions(p,trigger)];
+    const frieren=[...azlEnterpriseTriggers(p,source,trigger),...azrTriggers(p,source,trigger),...azrRecoveryActions(p,recovered[0]),...frierenTriggerActions(p,trigger,attacker),...thpTriggerActions(p,trigger)];
     if(trigger.cx!==true){
       if(frierenIs(trigger,"S136-073")&&players[p].stock.length)frieren.push({
         location:"トリガーしたカード",label:"穏やかな時間・ストックの上を手札へ",
@@ -906,7 +908,7 @@ function botResolveAttackTrigger(p,trigger,attacker,done,icons=botTriggerIcons(p
       run:next=>botStockAndLootTrigger(p,next)
     });
     botResolveTriggered(p,[...actions,...oshiRareTriggerActions(p,source,trigger),...sbyTriggerActions(p),...stellaMemoryActions(p),...frieren],done);
-  },{attacker,icons});
+  },{attacker,icons,recovered});
 }
 
 function botStockAndLootTrigger(p,done){
@@ -1557,10 +1559,11 @@ function botDefinitionForAbilities(card,p=side){
   if(!cpkCanActivate(card))return [];
   if(!card?.faceUp||match.turn.player!==p||match.turn.phase!=="main"||ruleBusy)return [];
   const paletteGranted=paletteHasSanaAbility(p,card)?[paletteSanaGrantedAbility]:[];
-  return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
+  return [...(botDefinition(card)?.effects??[]),...navelGrantedMainAbilities(p,card),...paletteGranted].filter(ability=>ability.type==="activated"&&ability.timing!=="backup"&&ability.timing!=="hand_main"&&(players[p].memory.includes(card)?ability.id==="purple-keiko-deploy-singer":ability.id!=="purple-keiko-deploy-singer")&&navelActivationReady(p,card,ability.id)&&
     oshiTournamentAbilityReady(p,card,ability.id)&&oshiRareMainReady(p,card,ability.id)&&stellaCanActivate(p,card,ability)&&
     rrgReady(p,card,ability.id)&&
     (!rrgIs(card,51)||card.orientation===0&&(ability.brainstorm?players[p].stock.length>0:rrgOthers(p,card)>=4))&&
+    (!azrReady[ability.id]||azrReady[ability.id](p,card))&&
     (ability.id!=="azl-119-038-main"||azlShinanoReady(p))&&
     (ability.id!=="palette-ranka-pump"||card.orientation===0)&&
     paletteRareActivationReady(p,card,ability.id)&&cpkActivationReady(p,card,ability.id)&&
@@ -1659,6 +1662,7 @@ function openBotAbility(){
     if(ability.id?.startsWith("full-")){runBotActivatedAbility(done=>fullActivate(p,card,done));return}
     if(ability.id?.startsWith("red-")){runBotActivatedAbility(done=>redActivate(p,card,done));return}
     if(ability.id?.startsWith("green-")){runBotActivatedAbility(done=>rrgActivate(p,card,done));return}
+    if(ability.id.startsWith("azr-")&&!ability.brainstorm){runBotActivatedAbility(done=>azlActions[ability.id](p,card,done));return}
     if(ability.id==="azl-119-038-main"){runBotActivatedAbility(done=>azlShinanoStock(p,done));return}
     if(ability.id==="rrg-2-3"){runBotActivatedAbility(done=>rrgLoot(p,card,done));return}
     if(ability.brainstorm){activateBrainstorm(p,card,ability.brainstorm);return}

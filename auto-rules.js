@@ -421,8 +421,8 @@ function autoRuleHandLevel(p,card,definition){
   const level=bonus||early||rareEarly ? definition.stats.level+bonus+early-Number(rareEarly) : definition.stats.level;
   if(rrgIs(card,46)&&stellaMemoryTotal(p)>=3)return level-1;
   if((rrgIs(card,13)||rrgIs(card,58)||rrgIs(card,59))&&stellaStage(p).filter(rrgAlly).length>=4)return level-1;
-  if(azlNumber(card)==="102-037"&&stellaStage(p).filter(azlShip).length>=4)return level-1;
-  if(azlNumber(card)==="119-003"&&board.waiting.filter(c=>c.cx).length<=2)return level-1;
+  if(["102-037","119-073","119-104","139-041","139-101"].includes(azlNumber(card))&&stellaStage(p).filter(azlShip).length>=4)return level-1;
+  if(["102-110","119-003"].includes(azlNumber(card))&&board.waiting.filter(c=>c.cx).length<=2)return level-1;
   if(azlIs(card,"035")&&players[1-p].waiting.filter(x=>x.cx).length<=2)return Math.max(0,level-1);
   if(cpkIs(card,"24")&&stellaStage(p).filter(cpkAlly).length>=4)return Math.max(0,level-1);
   if(cpkIs(card,"64")&&cpkExperience(p)>=8000)return Math.max(0,level-1);
@@ -453,6 +453,7 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
   if(rrgIs(card,95)&&phase!=="attack")return "カウンターで使用してください";
   if(def?.eventEffect==="purple-nest-event"&&!stellaStage(p).some(c=>purpleIs(c,"028")))return "楽しい日々 ひなが舞台に必要です";
   if(!def||def.type!==type)return "このカードは現在の操作ではプレイできません";
+  if(type==="event"&&azrBlocked(p))return "イベントと助太刀は使用できません";
   if(type==="event"&&paletteCannotUseCounters(p))return "かまってほしい ティナがいる間はイベントをプレイできません";
   if(!planning&&(match.turn.phase!==phase||(phase!=="attack"&&match.turn.player!==p)))return "現在のフェイズではプレイできません";
   const level=autoRuleHandLevel(p,card,def),cost=autoRulePlayCost(p,def);
@@ -478,6 +479,7 @@ function autoRuleLegalPlay(p,card,phase,type,{planning=false,ignoreColor=false,i
   return "";
 }
 function autoRulePlayCost(p,definition){
+  if(definition?.cardNumber==="AZL/S139-073"&&azlExp(p)>=3)return definition.stats.cost-1;
   if(definition?.type==="event"&&definition.color==="青"&&definition.cardNumber.startsWith("RRG/"))return fullEventCost(p,definition);
   if(definition.type==="climax")return 0;
   if(definition.cardNumber==="RRG/S01-027"&&!match.bot.uses[rrgDiscountKey(p)])
@@ -534,6 +536,7 @@ function autoRuleResolvePlay(p,index,zone,done){
 }
 const autoRuleEventEffects=Object.freeze({"navel-contest":(p,done,card)=>navelContest(p,done,card),"navel-dj":(p,done)=>navelDj(p,done),"purple-arrival":(p,done,card)=>purpleArrival(p,done,card),"purple-nest-event":(p,done)=>purpleNestEvent(p,done),"purple-hapimare":(p,done)=>purpleHapimare(p,done),"purple-kotodama":(p,done)=>purpleKotodama(p,done),"navel-ama":(p,done)=>navelAma(p,done),"光景":resolveKoukei,"ヴェルジュ":(p,done)=>stellaVerge(p,done),"銅像の錆":(p,done)=>frierenRustMagic(p,done),"未来予知":(p,done)=>frierenProphecy(p,done),"個人間オーディション":(p,done)=>oshiAudition(p,done),"反逆の炎":(p,done)=>personaEvent(p,done)});
 function autoRuleEventEffect(definition){
+  if(definition?.eventEffect==="azr-bulin")return azrBulin;
   if(definition?.eventEffect?.startsWith("full-"))return fullEvent;
   if(definition?.eventEffect==="red-71")return redEvent;
   if(definition?.eventEffect==="green-39")return rrgEvent;
@@ -635,7 +638,11 @@ function autoRulePlayFromHand(p,index){
   }
   if(phase!=="main")return;
   if(type==="character"){
-    if(!autoRuleLegalPlay(p,card,"main","character"))beginHandPlacement(p,index);
+    if(azlNumber(card)==="139-005"&&board.hand.length>=2){
+      const actions=[["手札から起動・艦船を回収",()=>runBotActivatedAbility(d=>azlActions["azr-139-005-hand_main"](p,card,d))]];
+      if(!autoRuleLegalPlay(p,card,"main","character"))actions.unshift(["舞台に置く",()=>beginHandPlacement(p,index)]);
+      sfnChoice(p,"ボア・ベロー",actions,()=>{},{optional:true});
+    }else if(!autoRuleLegalPlay(p,card,"main","character"))beginHandPlacement(p,index);
   }else if(autoRuleEventEffect(definition)&&!autoRuleLegalPlay(p,card,"main","event")){
     autoRulePlayEvent(p,card.uid);
   }
@@ -645,6 +652,7 @@ function autoRuleBoardActions(p,timing){
   const actions=stellaStage(p).flatMap(card=>botTriggeredActions(p,card,timing));
   actions.push(...fullPhase(p,timing));
   actions.push(...azlBackActions(p,timing));
+  if(timing==="at_turn_end"&&p===match.turn.player)actions.push(...azrReturns(p));
   if(timing==="at_draw_start")actions.push(...purpleDrawStart(p),...paletteTinaDrawActions(p));
   if(timing==="at_encore_start")actions.push(...cpkReturnActions(p),...navelEncStart(p),...sakuraEncoreActions(p),...paletteYuriEncoreActions(p));
   if(timing==="at_encore_start"&&p===match.turn.player)actions.push(
@@ -775,11 +783,17 @@ function autoRuleStageChange(card,from,to,owner){
     if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"lilyShenlinGift")){
       for(let i=0;i<(card.lilyShenlinGifts??0);i++)waitingAbilities.push({p:owner,card,location:labels[from],run:done=>lilyWaitingGift(owner,card,done)});
     }
+    if(isAutoRules()&&owner>=0&&to==="waiting"&&azlShip(card)){
+      for(const x of stellaStage(owner))if(azlNumber(x)==="139-037"&&!sfnFront(owner,x)){
+        waitingAbilities.push({p:owner,card:x,run:d=>botDispatch(x,"azr_save",d,owner,{departed:card})});
+      }
+    }
     delete card.lilyShenlinGifts;
     if(isAutoRules()&&owner>=0)frierenExpansionLeave(owner,card,from,to);
     if(isAutoRules()&&owner>=0&&to==="waiting"&&sfnActive(card,"mjs-hiro-stock"))
       waitingAbilities.push({p:owner,card,location:labels[from],run:done=>mjsActions["mjs-hiro-stock"](owner,card,done)});
     delete card.frierenUntil;
+    delete card.azrBonuses;
     delete card.cpkChangeMarkerUid;
     delete card.stellaEntryTurn;
     delete card.rrgSwap;delete card.rrgGifts;delete card.rrgGiftTurn;
@@ -848,7 +862,7 @@ function autoRuleCounter(p,attacker,target,done){
     }
     return !azlBlocksEvent(1-p,attacker)&&!sfnActive(attacker,"oshiEventsLocked")&&def?.counter&&!autoRuleLegalPlay(p,card,"attack",def.type);
   });
-  if(!target||!candidates.length){done();return}
+  if(!target||!candidates.length||azrBlocked(p)){done();return}
   function play(card){
     const {backup,counter,stats}=botDefinition(card);
     if(botDefinition(card).type==="event"&&autoRuleEventEffect(botDefinition(card))){
@@ -1027,6 +1041,7 @@ function autoRuleResolveReversals(reversals,done){
       ...gbfAngelReverse(1-owner,target),
       ...cpkExperienceReversals(owner,source),
       ...redReversals(owner,source,target),
+      ...azrReverse(owner,source,target),
       ...(/^(CCS|PRD|THP|GBF|MJS|OS14|CPK|RRG|AZL)\//.test(source.id)?botTriggeredActions(owner,source,"on_battle_opponent_reverse",
         {opposingUid:target.uid}).map(action=>({owner,...action})):[]),
       ...prdReverseGifts(owner,source),
@@ -1369,6 +1384,9 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
     function trigger(remaining){
       if(!remaining){
         if(completedChecks===2&&(oshiIs(attacker,"S107-035")||personaIs(attacker,"063")||sfnActive(attacker,"fernStarkDouble")||sfnActive(attacker,"sbyDouble")||thpIs(attacker,"089"))&&board.stock.length)botMove(board,"stock",board.stock.length-1,"waiting");
+        if(completedChecks===2)for(const id of attacker.gainedAbilities??[]){
+          if(id==="azrDouble"&&board.stock.length)botMove(board,"stock",board.stock.length-1,"waiting");
+        }
         checkpoint(counter);return
       }
       let revealed;
@@ -1395,6 +1413,7 @@ function autoRuleAttack(p,zone,uid,type,rearSlot){
     const context={opposingUid:targetUid,attackType:type,attackNumber,setTriggerChecks:n=>{triggerChecks=n},hasDoubleTrigger:()=>triggerChecks===2,
       splitAttackDamage:()=>{splitDamage=true}};
     const attackActions=botTriggeredActions(p,attacker,"on_attack",context);
+    attackActions.push(...azrAttackActions(p,attacker,context));
     for(let i=0;i<(attacker.purpleAkaneOrders??0);i++)attackActions.push({location:botActionLocation(p,attacker),label:"共鳴・山札の上を並べ替える",run:next=>autoRuleReorderTop(p,next,true)});
     if(rrgAlly(attacker))for(const ally of stellaStage(p))if(ally!==attacker&&rrgIs(ally,32))attackActions.push(...botTriggeredActions(p,ally,"own_other_attack"));
     if(purpleAlly(attacker))attackActions.push(...purpleOthers(p,attacker).flatMap(card=>botTriggeredActions(p,card,"own_other_attack")));

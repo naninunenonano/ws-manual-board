@@ -101,6 +101,7 @@ function launch(hash = "", storage = new Map(), replaceState = null, randomValue
   vm.runInContext(read("cpk-effects.js"),context);
   vm.runInContext(read("rrg-effects.js"),context);
   vm.runInContext(read("azl-effects.js"),context);
+  vm.runInContext(read("azl-rare-effects.js"),context);
   vm.runInContext(read("gbf-effects.js"),context);
   vm.runInContext(read("bot-match.js"),context);
   vm.runInContext(read("bot-deck-editor.js"),context);
@@ -11197,7 +11198,7 @@ async function launchEarlierAzl(){
 test("アズールレーン旧弾RR 全29種と対応CX14種の各版が同一の実装を参照する",async()=>{
   const page=await launchEarlierAzl();
   const entries=page.run(`
-    const earlier=botCatalog.cards.filter(c=>/^AZL\\/S1(02|19)-/.test(c.cardNumber)&&!c.catalogOnly);
+    const earlier=botCatalog.cards.filter(c=>/^AZL\\/S1(02|19)-/.test(c.cardNumber)&&!c.catalogOnly&&c.effects[0].id.startsWith("azl-"));
     earlier.filter(c=>c.rarity==="RR").length
   `);
   assert.equal(entries,29);
@@ -11476,4 +11477,388 @@ test("アズレン旧RR 新旧混成・箱特典CX入りのデッキを両席に
   page.click("startSoloPractice");page.click("confirmMulligan");page.click("confirmMulligan");
   assert.ok(page.run('isSoloPractice()&&match.phase==="active"'));
   assert.deepEqual(ruleCounts(snapshot(page)),[50,50]);
+});
+
+test("アズレンR 初弾・共鳴と経験の持続、退場後の解除",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-110"),a=stage("102-009","front1");
+    stage("102-102","hand");exp(2);fire(c,"azl_climax_start");
+  `);
+  assert.equal(page.run("azrPower(1,c)+':'+azrPower(1,a)"),"2000:0");
+  page.run("match.turn.number++;exp(3)");
+  assert.equal(page.run("azrPower(1,c)+':'+azrPower(1,a)"),"2000:1500");
+  page.run('azrMove(1,c,"hand");stellaMove(b,"hand",c,"front0")');
+  assert.equal(page.run("azrPower(1,c)"),0);
+});
+
+test("アズレンR 初弾・宝配置と再スタンドの回数制限",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-108"),a=stage("102-043","back0");
+    fire(a,"own_cx_placed",{placedCx:cx("102-071")});
+    cx("102-139");pay(4);stage("102-005","deck");c.orientation=90;fire(c,"on_attack_end");
+  `);
+  assert.ok(page.run('c.gainedAbilities.includes("azrClock")&&c.orientation===0&&b.stock.length===2'));
+  page.run('c.orientation=90;fire(c,"on_attack_end")');
+  assert.equal(page.run("c.orientation+':'+b.stock.length"),"90:2");
+});
+
+test("アズレンR 初弾・汎用型ブリの強化と起動回収",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`
+    const c=stage("102-009"),a=stage("102-077","back0");
+    autoRuleEventEffect(botDefinition(old("102-030")))(1,()=>{});
+    stage("102-005","hand");azlActions["azr-102-077-main"](1,a,()=>{});
+  `);
+  assert.equal(page.run('stellaLevel(c)+":"+azrPower(1,c)+":"+b.back0.length+":"+b.hand.length'),"4:3000:0:1");
+  page.run("match.turn.number+=2");
+  assert.equal(page.run("stellaLevel(c)"),3);
+});
+
+test("アズレンR Vol.2・イベント制限と前列中央への移動",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const c=stage("119-007","back0");fire(c,"at_opponent_attack_start")`);
+  assert.ok(page.run('b.front1[0]===c&&azrBlocked(1)&&!azrBlocked(0)'));
+  assert.match(page.run('autoRuleLegalPlay(1,old("102-030"),"main","event")'),/助太刀/);
+  page.run('azrMove(1,c,"waiting")');
+  assert.equal(page.run("azrBlocked(1)"),false);
+});
+
+test("アズレンR Vol.2・登場ターン補正と正面ソウル減少",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const c=stage("119-010"),a=stage("119-075","front1"),x=old("102-010");own.front1.push(x);play(c)`);
+  assert.equal(page.run('c.turnPowerBonus+":"+azrSoul(0,x)'),"10500:-1");
+  page.run("match.turn.player=0");
+  assert.equal(page.run("azrPower(1,c)"),10500);
+  page.run('azrMove(1,a,"waiting")');
+  assert.equal(page.run("azrPower(1,c)+azrSoul(0,x)"),0);
+});
+
+test("アズレンR Vol.2・早出しとクロックからの山札下回復",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const c=stage("119-104"),x=stage("102-005","clock");
+    stage("119-008","front1");stage("119-009","back0");stage("119-010","back1");exp(2);play(c)`);
+  assert.equal(page.run("autoRuleHandLevel(1,c,botDefinition(c))"),2);
+  assert.ok(page.run("b.deck[0]===x&&c.turnPowerBonus===4500"));
+});
+
+test("アズレンR 全83種と対応CX17種の効果が各版に登録されている",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const rares=botCatalog.cards.filter(x=>x.cardNumber.startsWith("AZL/")&&x.rarity==="R");
+    const addedCx=botCatalog.cards.filter(x=>x.type==="climax"&&x.effects?.some(e=>e.id.startsWith("azr-")))`);
+  assert.equal(page.run('["102","119","139"].map(n=>rares.filter(x=>x.cardNumber.startsWith("AZL/S"+n)).length).join()'),"29,27,27");
+  assert.equal(page.run("addedCx.length"),17);
+  assert.ok(page.run('[...rares,...addedCx].every(x=>!x.catalogOnly&&!x.manualDeckOnly&&x.variants.every(id=>botDefinition({id})===x))'));
+  assert.equal(page.run(`[...rares,...addedCx].flatMap(x=>x.effects).filter(e=>
+    (e.type==="auto"||e.type==="activated"&&!e.brainstorm&&e.timing!=="backup")&&!azlActions[e.id]).map(e=>e.id).join()`),"");
+});
+
+test("アズレンR Vol.3・ボア・ベローは手札から起動し自身も回収できる",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`match.turn.phase="main";const c=stage("139-005","hand");stage("102-030","hand");
+    azlActions["azr-139-005-hand_main"](1,c,()=>{})`);
+  assert.ok(page.run("b.hand.length===1&&b.hand[0]===c&&b.waiting.length===1"));
+  assert.equal(page.run('stellaMove(b,"hand",c,"front0");botDefinitionForAbilities(c,1).length'),0);
+});
+
+test("アズレンR Vol.3・彰武の付与とルメイの経験コスト、対応CXで回収とストック",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const a=stage("139-009"),c=stage("139-073","front1");let checks=1;
+    fire(a,"azl_climax_start");azrAttackActions(1,c,{setTriggerChecks:n=>checks=n})[0].run(()=>{})`);
+  assert.equal(page.run('checks+":"+autoRulePlayCost(1,botDefinition(a))+":"+autoRulePlayCost(1,botDefinition(c))'),"2:1:1");
+  page.run('exp(1);pay(1);cx("139-092");stage("102-005","waiting");stage("119-005","waiting");fire(c)');
+  assert.equal(page.run('autoRulePlayCost(1,botDefinition(c))+":"+b.hand.length+":"+b.stock.length+":"+azrPower(1,c)'),"0:1:1:3000");
+});
+
+test("アズレンR Vol.3・藤波の再登場と後列条件",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const a=stage("139-037","back0"),c=stage("139-010");
+    autoRuleCollectWaiting();azrMove(1,c,"waiting");autoRuleResolveWaiting(()=>{})`);
+  assert.ok(page.run("b.waiting.includes(a)&&stellaStage(1).includes(c)&&c.orientation===90"));
+});
+
+test("アズレンR Vol.3・扉で回収したキャラと同名だけを追加回収",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const a=stage("139-067","back0"),c=stage("139-010");exp(1);
+    stage("139-005","waiting");stage("139-005","waiting");autoRuleCollectWaiting();
+    botResolveAttackTrigger(1,old("139-093"),()=>c,()=>autoRuleResolveWaiting(()=>{}))`);
+  assert.equal(page.run('b.hand.map(azlNumber).join()'),"139-005,139-005");
+});
+
+test("アズレンR Vol.3・オイゲンへの大活躍と応援は配置によって変化する",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const a=stage("139-070","back0"),c=stage("139-066","front1"),s=stage("139-099","back1")`);
+  assert.ok(page.run("frierenExpansionGreatPerformance(0)&&azrPower(1,c)===2500"));
+  page.run('azrMove(1,a,"waiting");stellaMove(b,"front1",c,"front0")');
+  assert.ok(page.run("!frierenExpansionGreatPerformance(0)&&!azrPower(1,c)"));
+});
+
+test("アズレンR Vol.3・白雪は前列でCXを消費して3枚まで回収",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const a=stage("139-041","back0");cx("139-062");fire(a,"at_encore_start")`);
+  assert.equal(page.run("b.cx.length"),1);
+  page.run('stellaMove(b,"back0",a,"front0");fire(a,"at_encore_start")');
+  assert.ok(page.run("b.hand.length===3&&!b.cx.length"));
+});
+
+test("アズレンR フッテンは相手が選んだイベントを加え、残りを控え室へ",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const c=stage("102-078"),ev=stage("102-030","deck"),x=stage("102-005","deck");
+    pay(1);play(c);let finished=0;botDispatch(c,"on_battle_opponent_reverse",()=>finished++,1)`);
+  assert.equal(page.run("finished"),0);
+  const choice=page.get("dialogBody").children.find(el=>el.textContent.includes("汎用型ブリ"));
+  assert.ok(choice);choice.onclick();
+  assert.ok(page.run("finished===1&&b.hand.includes(ev)&&b.waiting.includes(x)&&!b.stock.length"));
+});
+
+test("アズレンR ヒンデンブルクは相手がクロック順を決め、CX2枚以上なら控え室へ",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const c=stage("119-075");cx("119-096");pay(4);b.hand.push(...reserve(8,"h"));
+    const xs=[old("102-005"),old("102-030"),old("102-031")];own.deck.push(...xs);
+    let finished=0;const attack=()=>botDispatch(c,"on_attack",()=>finished++,1);attack()`);
+  ruleButton(page,"確認して進む");
+  for(const name of ["汎用型ブリ","シェフィールド","メイド隊のご奉仕"]){
+    const choice=page.get("dialogBody").children.find(el=>el.textContent.includes(name));
+    assert.ok(choice,name);choice.onclick();
+  }
+  assert.ok(page.run("finished===1&&own.clock[0]===xs[1]&&own.clock[1]===xs[0]&&own.clock[2]===xs[2]"));
+  page.run('own.deck.push(old("102-005"),old("139-091"),old("139-093"));attack()');
+  ruleButton(page,"確認して進む");
+  assert.ok(page.run("finished===2&&own.clock.length===3&&own.waiting.length===3&&!b.stock.length&&!b.hand.length"));
+});
+
+test("アズレンR 共鳴はCXフェイズ開始時に1回だけ解決する",async()=>{
+  const page=await launchEarlierAzl();
+  page.run('const c=stage("102-106");stage("102-102","hand");setTurnPhase("climax")');
+  assert.equal(page.run("c.turnPowerBonus"),2000);
+});
+
+test("アズレンR シリアスは他の艦船がいる場合だけチョイス連動を解決する",async()=>{
+  const page=await launchEarlierAzl();
+  page.run('const c=stage("102-008");cx("102-033");fire(c,"on_battle_opponent_reverse")');
+  assert.equal(page.run("b.stock.length+b.hand.length"),0);
+  page.run('stage("139-006","back0");fire(c,"on_battle_opponent_reverse")');
+  assert.equal(page.run('b.stock.length+":"+b.hand.length'),"1:1");
+});
+
+test("アズレンR 山札上1枚の操作と門配置時の3枚確認",async()=>{
+  const page=await launchEarlierAzl();
+  page.run('const a=stage("102-044"),c=stage("102-107","front1");fire(a)');
+  assert.equal(page.run('b.deck.length+":"+b.waiting.length'),"5:1");
+  page.run('cx("102-139");fire(c,"on_battle_opponent_reverse")');
+  assert.equal(page.run('b.deck.length+":"+b.waiting.length+":"+b.hand.length'),"2:4:0");
+});
+
+// 各カードの固有条件と解決結果を、同じ初期盤面から独立して確認する。
+async function checkAzlCards(t,set,cases){
+  const page=await launchEarlierAzl();
+  page.run(`
+    const noop=()=>{},ship="139-005",add=(zone,id=ship)=>stage(id,zone),
+      foe=(id=ship,zone="front2")=>{const x=old(id);own[zone].push(x);return x},
+      ally=()=>add("front1"),hand=()=>add("hand"),wait=()=>add("waiting"),
+      reverse=c=>fire(c,"on_battle_opponent_reverse"),leave=c=>{azrMove(1,c,"waiting");autoRuleResolveWaiting(noop)},
+      combo=(c,n)=>fire(c,"own_cx_placed",{placedCx:cx(n)}),
+      triggerCard=(c,n)=>botResolveAttackTrigger(1,old(n),()=>c,noop),
+      defend=(c,x)=>fire(c,"palette_other_front",{defender:x,defending:()=>x}),
+      power=c=>botStats(1,c).power,level=c=>autoRuleHandLevel(1,c,botDefinition(c)),
+      main=c=>{const a=botDefinitionForAbilities(c,1).find(x=>!x.brainstorm);azlActions[a.id](1,c,noop)},
+      concentrate=c=>resolveBrainstorm(1,c,botDefinition(c).effects.find(x=>x.brainstorm).brainstorm,noop),
+      resetAzl=()=>{
+        for(const board of players)for(const z of zones)board[z]=[];
+        match.turn.player=1;match.turn.number=5;match.turn.phase="main";
+        waitingAbilities.length=0;match.bot.uses={};
+        for(let j=0;j<10;j++){add("deck");foe(ship,"deck")}
+        autoRuleCollectWaiting();
+      };
+  `);
+  for(const [number,script] of Object.entries(cases)){
+    const id=set+"-"+number;
+    await t.test(id+" "+page.run('stellaName(old("'+id+'"))'),()=>{
+      const result=page.run('(()=>{resetAzl();const c=stage("'+id+'");'+script+'})()');
+      assert.equal(result,true,id);
+    });
+  }
+}
+test("アズレン個別 初弾",t=>checkAzlCards(t,102,{
+  "005":`pay(1);hand();play(c);return !b.stock.length&&b.deck.length===6&&b.hand.length===1&&b.waiting.length===5`,
+  "006":`ally();const x=foe();pay(1);hand();play(c);match.turn.number++;return power(c)===3500&&own.hand.includes(x)&&!b.stock.length`,
+  "007":`const x=foe();play(c);const before=power(c);pay(3);return before===3000&&power(c)===1500&&!oshiCanMove(x)`,
+  "008":`ally();play(c);cx("102-033");reverse(c);return c.turnPowerBonus===1000&&b.stock.length===1&&b.hand.length===1`,
+  "009":`add("clock");play(c);exp(2);pay(2);hand();hand();reverse(c);if(!b.stock.length)return false;
+    exp(3);reverse(c);return power(c)===11500&&!b.clock.length&&!b.stock.length&&own.clock.length===4`,
+  "010":`add("clock");pay(2);hand();hand();autoRuleAttackStart(noop);return c.orientation===90&&own.clock.length===4&&!b.clock.length&&!b.stock.length`,
+  "011":`play(c);cx("102-034");fire(c);for(let i=0;i<2;i++)azlDamage(1,c,{cancelled:true,cards:["x"]},noop);
+    return own.clock.length===2&&b.hand.length===1&&b.deck.length===7`,
+  "030":`azrMove(1,c,"hand");const x=add("front1","102-009");autoRuleResolveEvent(1,0,botDefinition(c),autoRuleEventEffect(botDefinition(c)),noop);
+    return b.waiting.includes(c)&&stellaLevel(x)===4&&power(x)===13000`,
+  "039":`pay(1);add("deck","102-071");concentrate(c);const ok=c.orientation===90&&b.hand.length===1;
+    combo(c,"102-071");return ok&&b.hand.includes(c)&&b.stock.length===1`,
+  "040":`const a=ally(),x=foe(),y=foe(ship,"back0");combo(c,"102-071");return x.turnPowerBonus===-1000&&!y.turnPowerBonus&&azrPower(1,a)===500`,
+  "041":`pay(1);leave(c);return b.clock[0]===c&&b.front0[0]?.orientation===90&&!b.stock.length&&b.deck.length===9`,
+  "042":`azrMove(1,c,"hand");exp(1);hand();hand();const a=ally(),x=foe("119-010");foe(ship,"clock");
+    autoRuleCounter(1,x,a,noop);return a.turnPowerBonus===1000&&own.clock[0]===x&&own.waiting.length===1&&!b.hand.length`,
+  "043":`ally();const x=foe();foe(ship,"clock");combo(c,"102-071");fire(c);
+    azrReverse(1,c,x).forEach(a=>a.run(noop));return own.clock[0]===x&&c.turnPowerBonus===1500`,
+  "044":`exp(2);pay(1);hand();const n=b.stock.length;triggerCard(c,"102-071");return azrPower(1,c)===2500&&b.stock.length===n+3`,
+  "045":`exp(3);hand();add("clock");play(c);pay(2);hand();fire(c);return !b.clock.length&&!b.stock.length&&own.clock.length===2&&power(c)===11000`,
+  "046":`exp(3);const x=foe(),y=foe(ship,"back1");play(c);const h=hand();pay(1);const ok=autoRuleHandEncoreCards(1,c).includes(h);
+    fire(c,"on_attack",{attackType:"front"});if(!b.stock.length)return false;fire(c,"on_attack",{attackType:"direct"});
+    return ok&&own.hand.includes(x)&&own.hand.includes(y)&&own.clock.length===1`,
+  "077":`add("deck","102-031");play(c);const ok=c.turnPowerBonus===1500;hand();main(c);return ok&&!b.front0.length&&b.hand.length===1`,
+  "078":`exp(1);pay(1);reverse(c);return power(c)===6000&&b.stock.length===1`,
+  "079":`ally();const x=wait();combo(c,"102-096");return power(c)===7500&&stellaStage(1).includes(x)&&x.orientation===0`,
+  "080":`azrMove(1,c,"waiting");exp(2);pay(1);match.turn.phase="climax";const z=cx("102-097");fire(z,"on_cx_play");
+    const x=foe();azrReverse(1,c,x).forEach(a=>a.run(noop));return c.orientation===0&&!b.cx.length&&!b.stock.length&&power(c)===12000&&own.deck.at(-1)===x`,
+  "103":`const a=ally(),z=add("back0");play(c);const ok=sfnActive(c,"sbySide");add("deck","102-031");fire(c,"palette_front_defence");
+    return ok&&b.hand.includes(a)&&b.hand.includes(c)&&b.back0.includes(z)`,
+  "104":`add("deck","102-031");play(c);add("deck","102-031");fire(c);return c.turnPowerBonus===6000&&b.waiting.length===4`,
+  "105":`const a=ally(),x=wait();pay(1);hand();play(c);return c.turnPowerBonus===2000&&a.turnPowerBonus===1000&&b.hand.includes(x)`,
+  "106":`add("hand","102-102");fire(c,"azl_climax_start");cx("102-031");reverse(c);return c.turnPowerBonus===2000&&b.stock.length===1`,
+  "107":`const h=hand();const ok=autoRuleHandEncoreCards(1,c).includes(h);cx("102-139");reverse(c);return ok&&b.deck.length===7&&b.hand.length===1&&azrPower(1,c)===1500`,
+  "108":`add("hand","102-102");fire(c,"azl_climax_start");cx("102-139");pay(2);c.orientation=90;fire(c,"on_attack_end");
+    return c.orientation===0&&c.turnPowerBonus===6000&&!b.stock.length`,
+  "109":`exp(2);foe("119-104");fire(c);return power(c)===13500&&azrEncore(1,c)`,
+  "110":`const early=level(c);play(c);return early===2&&b.deck.length===7&&b.waiting.length===2&&b.stock.length===1`,
+  "111":`exp(2);for(const s of botSlots.slice(1))add(s);play(c);pay(2);hand();fire(c);c.orientation=90;fire(c,"on_attack_end");
+    return c.turnPowerBonus===3000&&c.orientation===0&&stellaStage(1).length===4&&!b.stock.length`
+}));
+test("アズレン個別 Vol.2",t=>checkAzlCards(t,119,{
+  "005":`const x=wait(),enemy=foe();pay(1);hand();play(c);fire(c);return b.hand.includes(x)&&!b.stock.length&&enemy.turnPowerBonus===-1000`,
+  "006":`const x=add("deck","102-005");add("deck","102-030");add("hand","102-031");play(c);return b.hand.includes(x)&&b.hand.length===1&&b.waiting.length===3`,
+  "007":`fire(c,"at_opponent_attack_start");return b.front1.includes(c)&&azrBlocked(1)&&!azrBlocked(0)`,
+  "008":`exp(1);play(c);triggerCard(c,"102-009");return power(c)===6500&&c.turnSoulBonus===2&&b.stock.length===1`,
+  "009":`ally();const x=wait();cx("119-033");reverse(c);const ok=b.hand.includes(x)&&azrPower(1,c)===3000;match.turn.number++;
+    return ok&&autoRuleHandEncoreCards(1,c).includes(x)`,
+  "010":`play(c);const a=power(c);clearBotTurnModifiers(c);match.turn.player=0;ally();return a===12000&&power(c)===12000`,
+  "011":`foe("102-010");fire(c);return c.turnPowerBonus===6000&&c.turnSoulBonus===2`,
+  "012":`for(let i=0;i<4;i++)foe(ship,"hand");add("clock");play(c);
+    if(own.memory.length!==1||own.hand.length!==3||b.clock.length)return false;
+    match.turn.number++;match.turn.player=0;autoRuleDispatchBoard(0,"at_turn_end",noop);return !own.memory.length&&own.hand.length===4`,
+  "040":`ally();fire(c);if(b.deck.length!==10)return false;add("back0");fire(c);return b.deck.length===9&&power(c)===3500&&b.waiting.length===1`,
+  "041":`const a=ally(),x=wait();hand();pay(1);play(c);fire(c);return c.turnPowerBonus===2000&&a.turnPowerBonus===1000&&b.hand.includes(x)`,
+  "042":`azrMove(1,c,"hand");exp(1);pay(1);const a=ally();autoRuleCounter(1,foe(),a,noop);
+    return !b.stock.length&&a.turnPowerBonus===2000&&own.waiting.length===3`,
+  "043":`exp(2);cx("119-065");for(const s of botSlots.slice(1))add(s);fire(c);
+    return azrPower(1,c)===6000&&own.clock.length===1&&own.waiting.length===4`,
+  "044":`add("clock");play(c);cx("119-066");fire(c);azlDamage(1,c,{cancelled:true,cards:["x"]},noop);
+    return !b.clock.length&&own.clock.length===1&&c.turnPowerBonus===1000`,
+  "045":`const a=ally();hand();add("clock");play(c);defend(c,a);return b.stock.length===1&&b.waiting.includes(c)&&a.turnPowerBonus===4500`,
+  "069":`add("clock");add("clock");ally();hand();play(c);return b.clock.length===3&&power(c)===3500&&b.hand.length===1&&b.deck.length===9`,
+  "070":`const x=wait();cx("119-095");fire(c,"at_encore_start");if(!b.hand.includes(x)||b.cx.length)return false;
+    const y=add("deck","102-009");leave(c);return b.hand.includes(y)&&b.deck.length===7`,
+  "071":`pay(1);combo(c,"119-033");fire(c,"at_opponent_attack_start");return b.hand.length===1&&!b.stock.length&&b.front1.includes(c)&&b.deck.length===5`,
+  "072":`ally();const x=add("waiting","102-009"),y=add("level");play(c);return b.level.includes(x)&&b.waiting.includes(y)&&c.turnPowerBonus===4000`,
+  "073":`exp(2);for(const s of botSlots.slice(1,4))add(s);hand();add("clock");play(c);
+    return level(c)===2&&power(c)===10000&&b.stock.length===1&&!b.clock.length`,
+  "074":`foe(ship,"waiting");play(c);exp(3);combo(c,"119-033");return !own.waiting.length&&own.deck.length===11&&b.stock.length===1`,
+  "075":`const x=foe();cx("119-096");pay(2);hand();hand();hand();fire(c);
+    return azrSoul(0,x)===-1&&b.stock.length===2&&b.hand.length===3&&!own.clock.length`,
+  "100":`const x=foe(),y=add("deck","102-031"),z=add("hand","119-096");pay(1);play(c);
+    return own.deck[0]===x&&b.hand.includes(y)&&b.deck.includes(z)&&!b.stock.length`,
+  "101":`const x=add("waiting","102-109");add("hand","102-031");triggerCard(c,"139-124");return b.hand.includes(x)&&!b.hand.some(y=>y.cx)`,
+  "102":`const x=add("deck","102-009");add("deck","102-005");hand();leave(c);return b.hand.includes(x)&&b.hand.length===1&&b.deck.length===9`,
+  "103":`const x=ally();wait();wait();hand();pay(1);play(c);reverse(c);
+    return x.orientation===90&&power(c)===6500&&b.hand.length===2&&!b.stock.length`,
+  "104":`exp(2);const x=add("clock");play(c);if(b.deck[0]!==x||c.turnPowerBonus!==4500)return false;
+    fire(c,"on_self_reverse");return b.hand.includes(c)`,
+  "105":`ally();const x=foe();play(c);pay(1);exp(3);cx("119-129");fire(c);
+    return x.turnPowerBonus===-1000&&own.clock.length===2&&!b.stock.length&&!b.hand.length`
+}));
+test("アズレン個別 Vol.3",t=>checkAzlCards(t,139,{
+  "005":`fire(c);const ok=c.turnPowerBonus===1500;azrMove(1,c,"hand");hand();const x=wait();
+    azlActions["azr-139-005-hand_main"](1,c,noop);return ok&&b.waiting.includes(c)&&b.hand.includes(x)`,
+  "006":`const x=ally();const ok=azrPower(1,x)===1000;azrAttackActions(1,x,{}).forEach(a=>a.run(noop));
+    pay(1);main(c);return ok&&b.deck.length===5&&b.hand.length===1&&b.waiting.includes(c)&&!b.stock.length`,
+  "007":`hand();fire(c,"on_own_event");fire(c,"on_own_event");if(b.deck.length!==9)return false;
+    pay(1);add("deck","139-124");concentrate(c);return c.orientation===90&&b.hand.length===2&&!b.stock.length`,
+  "008":`const x=add("waiting","102-033");hand();play(c);combo(c,"102-034");if(!b.hand.includes(x))return false;
+    leave(c);return b.deck.length===6&&b.hand.length===1&&azlShip(b.hand[0])`,
+  "009":`const a=ally();add("back1");fire(c,"azl_climax_start");return power(c)===5500&&[c,a].every(x=>x.gainedAbilities.includes("azrDouble"))&&!b.back1[0].gainedAbilities`,
+  "010":`hand();fire(c,"on_attack",{attackNumber:2});if(!b.hand.length)return false;fire(c,"on_attack",{attackNumber:3});
+    return power(c)===11500&&own.clock.length===1&&!b.hand.length`,
+  "011":`play(c);pay(1);ally();cx("139-031");foe("102-033","deck");foe(ship,"deck");fire(c);
+    return own.clock.length===1&&own.waiting.length===1&&!b.hand.length&&!b.stock.length`,
+  "012":`add("deck","102-031");play(c);return b.hand.length===1&&azlShip(b.hand[0])&&b.waiting[0].cx&&b.deck.length===9`,
+  "036":`const x=add("deck","102-009"),y=add("waiting","139-061");add("hand","102-033");play(c);
+    return b.waiting.includes(x)&&b.hand.includes(y)&&!b.stock.length`,
+  "037":`const a=ally();defend(c,a);return b.waiting.includes(c)&&a.turnPowerBonus===1000`,
+  "038":`const a=ally();add("clock");triggerCard(a,"139-062");return azrPower(1,a)===1000&&!b.clock.length&&!b.stock.length&&b.hand.length===1`,
+  "039":`pay(1);hand();ally();fire(c);if(!b.stock.length||b.deck.length!==10)return false;
+    add("back0");fire(c);return power(c)===7000&&b.hand.length===1&&b.stock.length===1&&b.deck.length===7`,
+  "040":`const x=ally();add("back0");const before=power(c);fire(c);return before===6500&&power(c)===4500&&b.waiting.includes(x)&&b.hand.length===1`,
+  "041":`exp(1);for(const s of botSlots.slice(1,4))add(s);cx("139-062");fire(c,"at_encore_start");
+    return power(c)===9500&&level(c)===1&&b.hand.length===3&&!b.cx.length`,
+  "042":`stellaMove(b,"front0",c,"back0");const x=add("front0","102-009"),y=wait();hand();play(c);
+    return azrPower(1,x)===2000&&b.hand.includes(y)`,
+  "043":`exp(2);add("clock");pay(2);hand();cx("139-063");fire(c);if(own.clock.length!==3||b.clock.length)return false;
+    foe("102-031","deck");fire(c);return own.clock.length===4&&own.waiting.length===1&&!b.stock.length&&azrPower(1,c)===4000`,
+  "067":`pay(1);add("deck","139-091");add("deck","139-124");concentrate(c);
+    return c.orientation===90&&b.hand.length===1&&b.deck.length===5&&!b.stock.length`,
+  "068":`const x=foe();c.orientation=180;fire(c,"on_self_reverse",{opposingUid:x.uid});hand();const y=add("deck","102-009");leave(c);
+    return x.orientation===180&&b.hand.includes(y)`,
+  "069":`const a=ally(),x=wait();pay(1);hand();play(c);return a.turnPowerBonus===3000&&b.hand.includes(x)&&!b.stock.length`,
+  "070":`const a=add("front1","139-066"),x=foe();exp(2);cx("139-093");
+    if(azrReverse(1,a,x).length)return false;add("waiting","139-091");
+    for(let i=0;i<2;i++)azrReverse(1,a,x).forEach(action=>action.run(noop));
+    return frierenExpansionGreatPerformance(0)&&own.clock.length===1&&azrPower(1,a)===1000`,
+  "071":`ally();add("back1");pay(1);let n=1;fire(c,"on_attack",{setTriggerChecks:k=>n=k});
+    return n===2&&!b.stock.length&&power(c)===6000`,
+  "072":`const x=ally();add("back0");wait();wait();triggerCard(x,"139-091");if(b.hand.length!==2)return false;
+    defend(c,x);return b.waiting.includes(c)&&autoRuleCannotReverse(1,x)&&b.hand.length===1&&!b.stock.length`,
+  "073":`exp(1);const a=wait(),s=wait();pay(1);cx("139-092");fire(c);
+    return b.hand.includes(a)&&b.stock.includes(s)&&power(c)===7500&&autoRulePlayCost(1,botDefinition(c))===0`,
+  "098":`const x=add("waiting","102-009"),y=add("level");play(c);hand();main(c);
+    return b.level.includes(x)&&b.hand.includes(y)&&b.waiting.includes(c)`,
+  "099":`stellaMove(b,"front0",c,"back0");const x=add("front0","102-009");add("hand","139-061");add("clock");triggerCard(x,"139-124");
+    return azrPower(1,x)===1500&&!b.hand.length&&!b.clock.length`,
+  "100":`wait();const x=add("waiting","102-009");hand();play(c);return b.hand.includes(x)&&power(c)===5000`,
+  "101":`for(const s of botSlots.slice(1,4))add(s);add("clock");play(c);cx("139-124");fire(c);
+    return level(c)===2&&!b.clock.length&&c.turnPowerBonus===1500&&own.clock.length===3`
+}));
+
+test("アズレン個別 対応CX",async t=>{
+  const page=await launchEarlierAzl();
+  const standby=["102-096","102-097","119-095","139-092"];
+  const normal=["102-033","102-034","102-071","102-139","119-033","119-065","119-066","119-096","119-129",
+    "139-031","139-062","139-063","139-124"];
+  for(const id of [...normal,...standby])await t.test(id,()=>{
+    const actual=page.run(`(()=>{
+      for(const z of [...botSlots,"cx","hand","waiting"])b[z]=[];
+      const a=stage("139-005"),x=stage("102-005","waiting"),z=stage("${id}","hand");
+      match.turn.phase="climax";autoRuleResolvePlay(1,0,"cx",()=>{});
+      const stats=botStats(1,a);
+      return [b.cx[0]===z,stats.power,stats.soul,b.front1.includes(x),x.orientation].join();
+    })()`);
+    assert.equal(actual,standby.includes(id)?"true,1500,1,true,90":"true,2500,2,false,0");
+  });
+});
+
+test("アズレンR 白鳳は3枚確認後に手札とストックを両方見送れる",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const c=stage("139-039");stage("139-005","front1");stage("139-005","back0");
+    stage("139-005","hand");pay(1);match.bot.solo=true;let finished=0;
+    botDispatch(c,"on_attack",()=>finished++,1)`);
+  const pick=page.get("dialogBody").children.find(el=>el.textContent.includes("ボア・ベロー"));
+  assert.ok(pick);pick.onclick();
+  for(const text of ["1枚見る","次の1枚を見る","次の1枚を見る","選ばない","選ばない"])ruleButton(page,text);
+  assert.ok(page.run('finished===1&&!b.hand.length&&!b.stock.length&&b.waiting.length===5&&c.turnPowerBonus===1000'));
+});
+
+test("アズレンR 定安は前列中央のアタック時に山上を残せる",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`stage("139-006","back0");const a=stage("139-005","front1"),top=b.deck.at(-1);
+    match.bot.solo=true;azrAttackActions(1,a,{})[0].run(()=>{})`);
+  ruleButton(page,"山札の上に戻す");
+  assert.ok(page.run("b.deck.at(-1)===top&&!b.waiting.length"));
+});
+
+test("アズレンR ルメイは経験3でもストックに置かずに終えられる",async()=>{
+  const page=await launchEarlierAzl();
+  page.run(`const c=stage("139-073");stage("139-005","waiting");stage("102-009","waiting");
+    exp(1);pay(1);cx("139-092");match.bot.solo=true;fire(c)`);
+  ruleButton(page,"使う");
+  const choice=page.get("dialogBody").children.find(el=>el.textContent.includes("ボア・ベロー"));
+  assert.ok(choice);choice.onclick();ruleButton(page,"選ばない");
+  assert.ok(page.run("b.hand.length===1&&!b.stock.length&&b.waiting.length===2"));
 });
